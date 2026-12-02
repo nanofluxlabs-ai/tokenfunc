@@ -2,8 +2,8 @@
 
 - 日期：2026-12-02
 - 分支：fix/pricing-anonymous-default-group
-- PR：
-- 关键 commit：
+- PR：#79
+- 关键 commit：10e9f6b22
 
 ## 背景
 

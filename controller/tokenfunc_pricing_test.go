@@ -17,9 +17,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// 分组定价迁移后基线 UserUsableGroups 只剩 auto。模型广场对未登录用户必须按 default 用户分组展示，
-// 否则空分组会把所有模型过滤掉；登录的企业用户仍只看到自己勾选的渠道分组。
-func TestGetPricingAnonymousUsesDefaultUserGroup(t *testing.T) {
+// 模型广场是公开目录：游客与任何用户都看到全部模型与全部渠道分组；
+// 分组倍率按当前用户分组（游客 = default）的覆盖价取，没有覆盖就是基准价，企业折扣不会串到别人。
+func TestGetPricingIsPublicCatalogWithViewerGroupRatio(t *testing.T) {
 	setupCreditBillingPostgres(t)
 	// 定价缓存要联 channels 表，并预加载模型与供应商元数据
 	extra := []any{&model.Channel{}, &model.Model{}, &model.Vendor{}}
@@ -92,12 +92,12 @@ func TestGetPricingAnonymousUsesDefaultUserGroup(t *testing.T) {
 	}
 
 	anonymous := call(0)
-	assert.Equal(t, []string{"auto", "default"}, keysOf(anonymous["usable_group"]), "游客可见分组与新注册用户一致")
-	assert.Equal(t, []string{"gpt-public"}, modelsOf(anonymous), "企业专属池的模型不对游客暴露")
-	assert.Equal(t, map[string]any{"default": 0.8}, anonymous["group_ratio"], "倍率按 GroupGroupRatio[default] 覆盖")
+	assert.Equal(t, []string{"auto", "default", "ent_pool"}, keysOf(anonymous["usable_group"]), "游客看到全部渠道分组")
+	assert.Equal(t, []string{"ent-only", "gpt-public"}, modelsOf(anonymous), "游客看到全部模型")
+	assert.Equal(t, map[string]any{"default": 0.8, "ent_pool": 1.5}, anonymous["group_ratio"], "default 用户分组的覆盖价 + 其余基准价")
 
 	enterprise := call(enterpriseUser.Id)
-	assert.Equal(t, []string{"auto", "ent_pool", "ent_std"}, keysOf(enterprise["usable_group"]))
-	assert.Equal(t, []string{"ent-only"}, modelsOf(enterprise), "登录用户不受游客回退影响")
-	assert.Equal(t, map[string]any{"ent_pool": 1.5}, enterprise["group_ratio"])
+	assert.Equal(t, []string{"auto", "default", "ent_pool", "ent_std"}, keysOf(enterprise["usable_group"]))
+	assert.Equal(t, []string{"ent-only", "gpt-public"}, modelsOf(enterprise))
+	assert.Equal(t, map[string]any{"default": 1.0, "ent_pool": 1.5}, enterprise["group_ratio"], "企业用户没有覆盖价时显示基准价，不沿用 default 的折扣")
 }

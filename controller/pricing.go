@@ -12,38 +12,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string]string) []model.Pricing {
-	if len(pricing) == 0 {
-		return pricing
-	}
-	if len(usableGroup) == 0 {
-		return []model.Pricing{}
-	}
-
-	filtered := make([]model.Pricing, 0, len(pricing))
-	for _, item := range pricing {
-		if common.StringsContains(item.EnableGroup, "all") {
-			filtered = append(filtered, item)
-			continue
-		}
-		for _, group := range item.EnableGroup {
-			if _, ok := usableGroup[group]; ok {
-				filtered = append(filtered, item)
-				break
-			}
-		}
-	}
-	return filtered
-}
-
+// GetPricing 模型广场数据。TokenFunc 二开：模型广场是公开目录，任何人都能看到平台全部启用渠道的模型
+// 和全部渠道分组的标价；每个分组的倍率按当前用户分组的覆盖价（GroupGroupRatio）取，没有就是基准价（GroupRatio）。
+// 能否真正下单由令牌分组、/v1/models 等权益入口按可见分组控制，与这里无关。
 func GetPricing(c *gin.Context) {
 	pricing := model.GetPricing()
 	userId, exists := c.Get("id")
-	usableGroup := map[string]string{}
 	groupRatio := map[string]float64{}
 	maps.Copy(groupRatio, ratio_setting.GetGroupRatioCopy())
-	// TokenFunc 二开：未登录按新注册用户的默认分组展示。分组定价把可见性改成按用户分组显式勾选后，
-	// 全局基线 UserUsableGroups 只剩 auto，空分组会把所有模型过滤掉。
+	// 未登录按新注册用户的默认分组取覆盖价
 	group := setting.DefaultGroupKey
 	if exists {
 		if user, err := model.GetUserCache(userId.(int)); err == nil {
@@ -56,20 +33,13 @@ func GetPricing(c *gin.Context) {
 		}
 	}
 
-	usableGroup = service.GetUserUsableGroups(group)
-	pricing = filterPricingByUsableGroups(pricing, usableGroup)
-	// check groupRatio contains usableGroup
-	for group := range ratio_setting.GetGroupRatioCopy() {
-		if _, ok := usableGroup[group]; !ok {
-			delete(groupRatio, group)
-		}
-	}
-
-	// TokenFunc 二开：渠道分组说明，模型广场在分组名称下方展示；只带可见且非空的
+	// 以用户可见分组为底（保留 auto 与上游同名分组规则），再补齐全部渠道分组及其说明
+	usableGroup := service.GetUserUsableGroups(group)
 	groupDescriptions := map[string]string{}
-	for group := range usableGroup {
-		if desc := setting.ChannelGroupDescription(group); desc != "" {
-			groupDescriptions[group] = desc
+	for _, entry := range setting.ListChannelGroups() {
+		usableGroup[entry.Key] = entry.Label
+		if entry.Description != "" {
+			groupDescriptions[entry.Key] = entry.Description
 		}
 	}
 

@@ -1591,6 +1591,22 @@
     "Do you offer dedicated resources or private deployment?": "専用リソースやプライベートデプロイは提供していますか？",
     "Yes. We can provide dedicated resource pools and your own domain, and support private deployment. Contact sales for an assessment.": "はい。専用リソースプールと独自ドメインを提供でき、プライベートデプロイにも対応します。詳細は営業担当にご相談ください。",
     "How do employees check their own usage?": "従業員は自分の利用量をどう確認しますか？",
-    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "ログインは不要です。[API キー利用量照会](/key-usage) ページに API キーを貼り付けると、クォータ、利用量、呼び出し記録を確認できます。"
+    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "ログインは不要です。[API キー利用量照会](/key-usage) ページに API キーを貼り付けると、クォータ、利用量、呼び出し記録を確認できます。",
+    "Model owner aliases": "モデル所有者エイリアス",
+    "Map a channel type to the owner name shown as owned_by in /v1/models. Unmapped channel types keep their adaptor name.": "チャネルタイプを /v1/models の owned_by に表示する名前に対応付けます。未設定のタイプはアダプター名のままです。",
+    "Relay pools such as Sub2API may serve models from several vendors at once; mapping the whole type to one vendor name will mislabel the others. Prefer a neutral value such as custom.": "Sub2API のような中継プールは複数ベンダーのモデルを同時に提供することがあり、タイプ全体を 1 つのベンダー名に対応付けると他のモデルが誤表示されます。custom などの中立的な値を推奨します。",
+    "Channel type": "チャネルタイプ",
+    "Public owner name": "公開所有者名",
+    "Add alias": "エイリアスを追加",
+    "No aliases configured": "エイリアスは未設定です",
+    "Unmapped channel types keep their adaptor name.": "未設定のチャネルタイプはアダプター名のままです。",
+    "Select a channel type": "チャネルタイプを選択",
+    "Owner name is required": "所有者名を入力してください",
+    "Owner name must be 64 characters or fewer with no spaces": "所有者名は 64 文字以内でスペースを含めないでください",
+    "Duplicate channel type": "チャネルタイプが重複しています",
+    "Fix the model owner aliases before saving": "保存する前にモデル所有者エイリアスを修正してください",
+    "Model owner aliases must be a JSON object of channel type to owner name": "モデル所有者エイリアスは「チャネルタイプ → 名前」の JSON オブジェクトである必要があります",
+    "Model owner aliases contain an unknown channel type {{key}}": "モデル所有者エイリアスに不明なチャネルタイプ {{key}} が含まれています",
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "チャネルタイプ {{key}} のエイリアスはスペースを含まない 1〜64 文字である必要があります"
   }
 }

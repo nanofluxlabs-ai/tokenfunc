@@ -1591,6 +1591,22 @@
     "Do you offer dedicated resources or private deployment?": "Do you offer dedicated resources or private deployment?",
     "Yes. We can provide dedicated resource pools and your own domain, and support private deployment. Contact sales for an assessment.": "Yes. We can provide dedicated resource pools and your own domain, and support private deployment. Contact sales for an assessment.",
     "How do employees check their own usage?": "How do employees check their own usage?",
-    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records."
+    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.",
+    "Model owner aliases": "Model owner aliases",
+    "Map a channel type to the owner name shown as owned_by in /v1/models. Unmapped channel types keep their adaptor name.": "Map a channel type to the owner name shown as owned_by in /v1/models. Unmapped channel types keep their adaptor name.",
+    "Relay pools such as Sub2API may serve models from several vendors at once; mapping the whole type to one vendor name will mislabel the others. Prefer a neutral value such as custom.": "Relay pools such as Sub2API may serve models from several vendors at once; mapping the whole type to one vendor name will mislabel the others. Prefer a neutral value such as custom.",
+    "Channel type": "Channel type",
+    "Public owner name": "Public owner name",
+    "Add alias": "Add alias",
+    "No aliases configured": "No aliases configured",
+    "Unmapped channel types keep their adaptor name.": "Unmapped channel types keep their adaptor name.",
+    "Select a channel type": "Select a channel type",
+    "Owner name is required": "Owner name is required",
+    "Owner name must be 64 characters or fewer with no spaces": "Owner name must be 64 characters or fewer with no spaces",
+    "Duplicate channel type": "Duplicate channel type",
+    "Fix the model owner aliases before saving": "Fix the model owner aliases before saving",
+    "Model owner aliases must be a JSON object of channel type to owner name": "Model owner aliases must be a JSON object of channel type to owner name",
+    "Model owner aliases contain an unknown channel type {{key}}": "Model owner aliases contain an unknown channel type {{key}}",
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Model owner alias for channel type {{key}} must be 1-64 characters without spaces"
   }
 }

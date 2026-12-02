@@ -1591,6 +1591,22 @@
     "Do you offer dedicated resources or private deployment?": "能提供专属资源或私有部署吗？",
     "Yes. We can provide dedicated resource pools and your own domain, and support private deployment. Contact sales for an assessment.": "可以。我们能提供专属资源池和自有域名，也支持私有化部署，具体方案请联系商务评估。",
     "How do employees check their own usage?": "员工怎么查自己的用量？",
-    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "不用登录，在 [API 密钥用量查询](/key-usage) 页面粘贴密钥，就能看到额度、用量和调用记录。"
+    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "不用登录，在 [API 密钥用量查询](/key-usage) 页面粘贴密钥，就能看到额度、用量和调用记录。",
+    "Model owner aliases": "模型归属别名",
+    "Map a channel type to the owner name shown as owned_by in /v1/models. Unmapped channel types keep their adaptor name.": "把渠道类型映射为 /v1/models 里 owned_by 展示的名字。未配置的渠道类型继续显示适配器名。",
+    "Relay pools such as Sub2API may serve models from several vendors at once; mapping the whole type to one vendor name will mislabel the others. Prefer a neutral value such as custom.": "Sub2API 这类号池渠道可能同时转发多家厂商的模型，把整个类型映射成某一家厂商名会把其他厂商的模型标错，建议使用 custom 这类中性值。",
+    "Channel type": "渠道类型",
+    "Public owner name": "对外名称",
+    "Add alias": "新增别名",
+    "No aliases configured": "尚未配置别名",
+    "Unmapped channel types keep their adaptor name.": "未配置的渠道类型继续显示适配器名。",
+    "Select a channel type": "请选择渠道类型",
+    "Owner name is required": "请填写对外名称",
+    "Owner name must be 64 characters or fewer with no spaces": "对外名称不能超过 64 个字符且不能含空格",
+    "Duplicate channel type": "渠道类型重复",
+    "Fix the model owner aliases before saving": "请先修正模型归属别名再保存",
+    "Model owner aliases must be a JSON object of channel type to owner name": "模型归属别名必须是「渠道类型 → 对外名」的 JSON 对象",
+    "Model owner aliases contain an unknown channel type {{key}}": "模型归属别名包含未知的渠道类型 {{key}}",
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "渠道类型 {{key}} 的对外名必须是 1-64 个不含空格的字符"
   }
 }

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -48,6 +48,7 @@ import {
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
+import { OwnedByAliasesEditor } from './owned-by-aliases-editor'
 
 const thinkingBlacklistExample = JSON.stringify(
   ['moonshotai/kimi-k2-thinking', 'kimi-k2-thinking', 're:.*@sha256:.*'],
@@ -97,6 +98,10 @@ const schema = z.object({
     ping_interval_enabled: z.boolean(),
     ping_interval_seconds: z.coerce.number().min(1),
   }),
+  // TokenFunc 二开：/v1/models owned_by 的渠道类型别名表，值为 JSON 字符串
+  tokenfunc_model_setting: z.object({
+    owned_by_aliases: jsonString,
+  }),
 })
 
 type GlobalModelSettingsFormValues = z.output<typeof schema>
@@ -108,6 +113,7 @@ type FlatGlobalModelSettings = {
   'global.chat_completions_to_responses_policy': string
   'general_setting.ping_interval_enabled': boolean
   'general_setting.ping_interval_seconds': number
+  'tokenfunc_model_setting.owned_by_aliases': string
 }
 
 const flattenGlobalValues = (
@@ -127,6 +133,10 @@ const flattenGlobalValues = (
     values.general_setting.ping_interval_enabled,
   'general_setting.ping_interval_seconds':
     values.general_setting.ping_interval_seconds,
+  'tokenfunc_model_setting.owned_by_aliases': normalizeJsonText(
+    values.tokenfunc_model_setting.owned_by_aliases,
+    '{}'
+  ),
 })
 
 function normalizeJsonText(value: string, fallback: string) {
@@ -156,8 +166,14 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
   }, [defaultValues, form])
 
   const pingEnabled = form.watch('general_setting.ping_interval_enabled')
+  // 别名表的行级校验（未选类型 / 空别名 / 重复）不在 JSON 里，由编辑器上报，用于拦截保存
+  const [ownedByAliasesValid, setOwnedByAliasesValid] = useState(true)
 
   const onSubmit = async (values: GlobalModelSettingsFormValues) => {
+    if (!ownedByAliasesValid) {
+      toast.error(t('Fix the model owner aliases before saving'))
+      return
+    }
     const flattenedDefaults = flattenGlobalValues(defaultValues)
     const flattenedValues = flattenGlobalValues(values)
     const updates = Object.entries(flattenedValues).filter(
@@ -185,6 +201,7 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
+            isSaveDisabled={!ownedByAliasesValid}
           />
           <FormField
             control={form.control}
@@ -315,6 +332,32 @@ export function GlobalSettingsCard({ defaultValues }: GlobalSettingsCardProps) {
               )}
             />
           </div>
+
+          <Separator />
+
+          <FormField
+            control={form.control}
+            name='tokenfunc_model_setting.owned_by_aliases'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Model owner aliases')}</FormLabel>
+                <OwnedByAliasesEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  onValidityChange={setOwnedByAliasesValid}
+                />
+                <FormDescription>
+                  {t(
+                    'Map a channel type to the owner name shown as owned_by in /v1/models. Unmapped channel types keep their adaptor name.'
+                  )}{' '}
+                  {t(
+                    'Relay pools such as Sub2API may serve models from several vendors at once; mapping the whole type to one vendor name will mislabel the others. Prefer a neutral value such as custom.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           <Separator />
 

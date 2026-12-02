@@ -1591,6 +1591,22 @@
     "Do you offer dedicated resources or private deployment?": "Proposez-vous des ressources dédiées ou un déploiement privé ?",
     "Yes. We can provide dedicated resource pools and your own domain, and support private deployment. Contact sales for an assessment.": "Oui. Nous pouvons fournir des pools de ressources dédiés et votre propre domaine, et prenons en charge le déploiement privé. Contactez l'équipe commerciale pour une évaluation.",
     "How do employees check their own usage?": "Comment les employés consultent-ils leur propre consommation ?",
-    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "Aucune connexion n'est nécessaire : collez la clé API sur la page [Consommation de la clé API](/key-usage) pour voir son quota, sa consommation et ses appels."
+    "No login is needed: paste the API key on the [API key usage](/key-usage) page to see its quota, usage and call records.": "Aucune connexion n'est nécessaire : collez la clé API sur la page [Consommation de la clé API](/key-usage) pour voir son quota, sa consommation et ses appels.",
+    "Model owner aliases": "Alias de propriétaire des modèles",
+    "Map a channel type to the owner name shown as owned_by in /v1/models. Unmapped channel types keep their adaptor name.": "Associe un type de canal au nom affiché dans owned_by de /v1/models. Les types non mappés gardent le nom de l'adaptateur.",
+    "Relay pools such as Sub2API may serve models from several vendors at once; mapping the whole type to one vendor name will mislabel the others. Prefer a neutral value such as custom.": "Les pools de relais comme Sub2API peuvent servir des modèles de plusieurs fournisseurs ; mapper tout le type sur un seul nom de fournisseur étiquettera mal les autres. Préférez une valeur neutre comme custom.",
+    "Channel type": "Type de canal",
+    "Public owner name": "Nom public du propriétaire",
+    "Add alias": "Ajouter un alias",
+    "No aliases configured": "Aucun alias configuré",
+    "Unmapped channel types keep their adaptor name.": "Les types de canal non mappés gardent le nom de l'adaptateur.",
+    "Select a channel type": "Sélectionnez un type de canal",
+    "Owner name is required": "Le nom du propriétaire est requis",
+    "Owner name must be 64 characters or fewer with no spaces": "Le nom du propriétaire doit faire au plus 64 caractères sans espaces",
+    "Duplicate channel type": "Type de canal en double",
+    "Fix the model owner aliases before saving": "Corrigez les alias de propriétaire des modèles avant d'enregistrer",
+    "Model owner aliases must be a JSON object of channel type to owner name": "Les alias de propriétaire des modèles doivent être un objet JSON type de canal → nom",
+    "Model owner aliases contain an unknown channel type {{key}}": "Les alias de propriétaire des modèles contiennent un type de canal inconnu {{key}}",
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "L'alias du type de canal {{key}} doit faire de 1 à 64 caractères sans espaces"
   }
 }

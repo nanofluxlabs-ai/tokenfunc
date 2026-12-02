@@ -124,7 +124,7 @@ func Distribute() func(c *gin.Context) {
 				message := selectErr.Message
 				if selectErr.NoAvailableChannel {
 					c.Set(abortErrorClassKey, "no_available_channel")
-					message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model)
+					message = noAvailableChannelMessage(c, usingGroup, modelRequest.Model, selectErr.MessageID)
 				} else if selectErr.MessageID != "" {
 					message = i18n.T(c, selectErr.MessageID, selectErr.Params)
 				}
@@ -144,7 +144,8 @@ func Distribute() func(c *gin.Context) {
 // noAvailableChannelMessage explains a 503 for a task-plugin-claimed model.
 // The response tells the caller the model is plugin-claimed without naming the
 // plugin; the candidate plugin keys go to the server log under the request id.
-func noAvailableChannelMessage(c *gin.Context, group, modelName string) string {
+// fallbackID 是非任务插件场景的文案键：选渠道阶段已区分「没有该模型（404）」与「无可用渠道（503）」
+func noAvailableChannelMessage(c *gin.Context, group, modelName string, fallbackID string) string {
 	value, exists := c.Get(jsplugin.ContextKeyPinnedPlugin)
 	pinned, ok := value.(jsplugin.PinnedPlugin)
 	if exists && ok && pinned.Plugin != nil {
@@ -160,7 +161,10 @@ func noAvailableChannelMessage(c *gin.Context, group, modelName string) string {
 		logger.LogWarn(c, common.LogText("task_plugin subsystem=distribution event=no_available_channel group=%q model=%q plugins=%q reason=no_eligible_channel", group, modelName, strings.Join(keys, ",")))
 		return i18n.T(c, i18n.MsgDistributorNoAvailableChannelTaskPlugin, map[string]any{"Group": group, "Model": modelName})
 	}
-	return i18n.T(c, i18n.MsgDistributorNoAvailableChannel, map[string]any{"Group": group, "Model": modelName})
+	if fallbackID == "" {
+		fallbackID = i18n.MsgDistributorNoAvailableChannel
+	}
+	return i18n.T(c, fallbackID, map[string]any{"Group": group, "Model": modelName})
 }
 
 func channelMatchesExpectedTaskPlugin(c *gin.Context, channel *model.Channel, expected string) bool {

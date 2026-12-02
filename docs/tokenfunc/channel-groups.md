@@ -132,6 +132,7 @@ Bedrock 四格的关系：
 | 模型广场 `GET /api/pricing` 的 `data` / `usable_group` / `group_ratio` | `ListChannelGroups` 全量 | 全部出现，模型不过滤；倍率按当前用户分组（游客 = `default`）的覆盖价，没有就是基准价。模型广场是公开目录，不是权益入口 |
 | `/v1/models`、企业留空令牌 auto 候选 | `ResolveUsingGroupCandidates` | 不进候选 |
 | 令牌保存时的分组校验 | `IsUserSelectableGroup` | 拒绝 |
+| 令牌请求分组内选不到渠道的模型 | `SelectChannelForRequest` + `ClassifyGroupModelAvailability` | 分组里没挂过该模型、或全部渠道被管理员手动禁用 → `404 model_not_found`（客户端不该重试）；渠道因上游故障自动禁用、健康态暂停派发、被过滤器拒绝 → `503`（暂时不可用，SDK 会重试） |
 | 管理员渠道编辑的分组下拉 `GET /api/tokenfunc/groups/channel` | `ListChannelGroups` 全量注册表 | 出现，可以挂渠道 |
 
 例外：用户分组 key 与渠道分组 key 同名时永远可见（上游规则），只影响 `default`。

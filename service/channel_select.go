@@ -385,8 +385,18 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			}
 		}
 		if channel == nil {
+			// TokenFunc 二开：候选为空时回头看配置。没配过或管理员手动下架 → 404，客户端不该重试；
+			// 上游故障自动禁用、调度暂停 → 503 暂时不可用。
+			configuredGroups := []string{usingGroup}
+			if usingGroup == "auto" {
+				configuredGroups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+			}
+			statusCode, messageID := http.StatusServiceUnavailable, i18n.MsgDistributorNoAvailableChannel
+			if model.ClassifyGroupModelAvailability(configuredGroups, modelName) != model.GroupModelTemporarilyUnavailable {
+				statusCode, messageID = http.StatusNotFound, i18n.MsgDistributorModelNotInGroup
+			}
 			return nil, selectGroup, &ChannelSelectError{
-				StatusCode: http.StatusServiceUnavailable, Code: types.ErrorCodeModelNotFound, MessageID: i18n.MsgDistributorNoAvailableChannel,
+				StatusCode: statusCode, Code: types.ErrorCodeModelNotFound, MessageID: messageID,
 				Params: map[string]any{"Group": usingGroup, "Model": modelName}, NoAvailableChannel: true,
 			}
 		}

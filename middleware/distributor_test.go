@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,8 +20,10 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/gin-gonic/gin"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 type streamedBodyStorage struct {
@@ -281,6 +284,7 @@ func TestTokenModelLimitAllowsExemptAtNameByFullName(t *testing.T) {
 
 func TestDistributeHidesTaskPluginDetailsButLogsDiagnostics(t *testing.T) {
 	require.NoError(t, i18n.Init())
+	newDistributorSQLite(t)
 	previousCacheEnabled := common.MemoryCacheEnabled
 	common.MemoryCacheEnabled = true
 	t.Cleanup(func() { common.MemoryCacheEnabled = previousCacheEnabled })
@@ -336,7 +340,8 @@ func TestDistributeHidesTaskPluginDetailsButLogsDiagnostics(t *testing.T) {
 				recorder := httptest.NewRecorder()
 				router.ServeHTTP(recorder, request)
 
-				require.Equal(t, http.StatusServiceUnavailable, recorder.Code)
+				// 分组里没有任何渠道挂过该模型 = 没配过，按 404 让客户端别重试；插件诊断文案不变
+				require.Equal(t, http.StatusNotFound, recorder.Code)
 				requestID := recorder.Header().Get(common.RequestIdKey)
 				require.NotEmpty(t, requestID)
 				assert.JSONEq(t, fmt.Sprintf(`{"error":{"message":%q,"type":"new_api_error","code":"model_not_found"}}`,
@@ -408,7 +413,7 @@ func TestNoAvailableChannelMessageWithoutPlugin(t *testing.T) {
 	plain, _ := gin.CreateTestContext(nil)
 	plain.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 	plain.Request.Header.Set("Accept-Language", "en")
-	generic := noAvailableChannelMessage(plain, "default", "gpt-4o")
+	generic := noAvailableChannelMessage(plain, "default", "gpt-4o", i18n.MsgDistributorNoAvailableChannel)
 	assert.NotContains(t, generic, "task plugin")
 	assert.Contains(t, generic, "gpt-4o")
 }
@@ -524,4 +529,99 @@ func TestSharedEndpointRebindsToBoundNewAPIExtension(t *testing.T) {
 	require.Nil(t, SetupContextForSelectedChannel(c, channel, "task-model"))
 	assert.Equal(t, "alpha", c.GetString("task_plugin_key"), "the first bound candidate executes regardless of the earlier pin")
 	assert.Equal(t, "alpha", c.MustGet(jsplugin.ContextKeyPinnedEndpoint).(jsplugin.PinnedEndpoint).Plugin.Meta.Key)
+}
+
+// newDistributorSQLite 给分发器用例一个内存库：ClassifyGroupModelAvailability 选渠道失败后要回头查 abilities / channels
+func newDistributorSQLite(t *testing.T) *gorm.DB {
+	t.Helper()
+	previousDB, previousType := model.DB, common.MainDatabaseType()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}, &model.ChannelHealthState{}))
+	model.DB = db
+	common.SetMainDatabaseType(common.DatabaseTypeSQLite)
+	t.Cleanup(func() {
+		model.DB = previousDB
+		common.SetMainDatabaseType(previousType)
+	})
+	return db
+}
+
+// 选不到渠道时的状态码跟配置走：没配过 / 手动禁用 → 404 让客户端别重试；
+// 上游故障自动禁用、健康态暂停派发 → 503 暂时不可用；有启用渠道则正常放行。
+func TestDistributeModelNotFoundStatusFollowsChannelConfiguration(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	db := newDistributorSQLite(t)
+	previousCacheEnabled := common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = true
+	t.Cleanup(func() { common.MemoryCacheEnabled = previousCacheEnabled })
+
+	const group = "pool-status-test"
+	external := true
+	channels := []*model.Channel{
+		{Name: "manual", Status: common.ChannelStatusManuallyDisabled, Group: group, Models: "gpt-manual", Key: "k1"},
+		{Name: "auto", Status: common.ChannelStatusAutoDisabled, Group: group, Models: "gpt-auto", Key: "k2"},
+		{Name: "paused", Status: common.ChannelStatusEnabled, Group: group, Models: "gpt-paused", Key: "k3", IsExternal: &external},
+		{Name: "ok", Status: common.ChannelStatusEnabled, Group: group, Models: "gpt-ok", Key: "k4"},
+	}
+	require.NoError(t, db.Create(&channels).Error)
+	abilities := make([]model.Ability, 0, len(channels))
+	for _, channel := range channels {
+		abilities = append(abilities, model.Ability{Group: group, Model: channel.Models, ChannelId: channel.Id, Enabled: channel.Status == common.ChannelStatusEnabled})
+	}
+	require.NoError(t, db.Create(&abilities).Error)
+	// 外部渠道任一维度 failed 即暂停派发，模型仍在候选缓存里
+	require.NoError(t, db.Create(&model.ChannelHealthState{ChannelId: channels[2].Id, ApiHealth: model.ChannelHealthFailed, InferenceHealth: model.ChannelHealthUnknown}).Error)
+	model.InitChannelCache()
+
+	call := func(modelName string) (int, map[string]any) {
+		gin.SetMode(gin.TestMode)
+		router := gin.New()
+		router.POST("/v1/chat/completions", RequestId(), func(c *gin.Context) {
+			common.SetContextKey(c, constant.ContextKeyUsingGroup, group)
+			common.SetContextKey(c, constant.ContextKeyUserGroup, group)
+		}, Distribute(), func(c *gin.Context) {
+			c.Status(http.StatusNoContent)
+		})
+		request := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewBufferString(`{"model":"`+modelName+`"}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept-Language", "zh-CN")
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		body := map[string]any{}
+		if recorder.Body.Len() > 0 {
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body), recorder.Body.String())
+		}
+		return recorder.Code, body
+	}
+	errorOf := func(body map[string]any) (code string, message string) {
+		errorBody, _ := body["error"].(map[string]any)
+		code, _ = errorBody["code"].(string)
+		message, _ = errorBody["message"].(string)
+		return code, message
+	}
+
+	for _, tc := range []struct {
+		name, modelName string
+		status          int
+		messageContains string
+	}{
+		{"not configured", "gpt-missing", http.StatusNotFound, "没有模型 gpt-missing"},
+		{"manually disabled", "gpt-manual", http.StatusNotFound, "没有模型 gpt-manual"},
+		{"auto disabled", "gpt-auto", http.StatusServiceUnavailable, "无可用渠道"},
+		{"dispatch paused", "gpt-paused", http.StatusServiceUnavailable, "无可用渠道"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status, body := call(tc.modelName)
+			require.Equal(t, tc.status, status, body)
+			code, message := errorOf(body)
+			assert.Equal(t, string(types.ErrorCodeModelNotFound), code)
+			assert.Contains(t, message, tc.messageContains)
+			assert.Equal(t, "new_api_error", body["error"].(map[string]any)["type"])
+		})
+	}
+	t.Run("enabled channel passes through", func(t *testing.T) {
+		status, _ := call("gpt-ok")
+		assert.Equal(t, http.StatusNoContent, status)
+	})
 }

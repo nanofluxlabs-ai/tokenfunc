@@ -349,6 +349,9 @@ func validateOptionValue(key string, value string) error {
 	if key == model_setting.ChatCompletionsToResponsesPolicyOptionKey {
 		return model_setting.ValidateChatCompletionsToResponsesPolicyJSON(value)
 	}
+	if key == model_setting.OwnedByAliasesOptionKey {
+		return model_setting.ValidateOwnedByAliasesJSON(value)
+	}
 	return nil
 }
 

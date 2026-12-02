@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -121,6 +123,10 @@ func init() {
 }
 
 func channelOwnerName(channelType int) string {
+	// TokenFunc 二开：管理员配置了对外名的渠道类型直接用别名，避免中转渠道暴露后端供应商
+	if alias, ok := model_setting.GetOwnedByAlias(channelType); ok {
+		return alias
+	}
 	apiType, success := common.ChannelType2APIType(channelType)
 	if !success {
 		return strings.ToLower(constant.GetChannelTypeName(channelType))
@@ -357,21 +363,19 @@ func EnabledListModels(c *gin.Context) {
 	})
 }
 
+// RetrieveModel 与 ListModels 同口径：只认令牌可用的模型，owned_by 按优先命中的渠道类型计算（TokenFunc 二开）。
+// 上游只查启动时的静态表，令牌用不到的模型也能查到，且 owned_by 永远是静态的 adaptor 名。
 func RetrieveModel(c *gin.Context, modelType int) {
 	modelId := c.Param("model")
-	if aiModel, ok := openAIModelsMap[modelId]; ok {
-		switch modelType {
-		case constant.ChannelTypeAnthropic:
-			c.JSON(200, dto.AnthropicModel{
-				ID:          aiModel.Id,
-				CreatedAt:   time.Unix(int64(aiModel.Created), 0).UTC().Format(time.RFC3339),
-				DisplayName: aiModel.Id,
-				Type:        "model",
-			})
-		default:
-			c.JSON(200, aiModel)
-		}
-	} else {
+	userModelNames, ownerGroups, err := listUserModelNames(c)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"message": "get user group failed",
+		})
+		return
+	}
+	if !slices.Contains(userModelNames, modelId) {
 		openAIError := types.OpenAIError{
 			Message: fmt.Sprintf("The model '%s' does not exist", modelId),
 			Type:    "invalid_request_error",
@@ -381,5 +385,22 @@ func RetrieveModel(c *gin.Context, modelType int) {
 		c.JSON(200, gin.H{
 			"error": openAIError,
 		})
+		return
+	}
+	ownerByModel := map[string]string{}
+	if len(ownerGroups) > 0 {
+		ownerByModel = getPreferredModelOwners([]string{modelId}, ownerGroups)
+	}
+	aiModel := buildOpenAIModel(modelId, ownerByModel)
+	switch modelType {
+	case constant.ChannelTypeAnthropic:
+		c.JSON(200, dto.AnthropicModel{
+			ID:          aiModel.Id,
+			CreatedAt:   time.Unix(int64(aiModel.Created), 0).UTC().Format(time.RFC3339),
+			DisplayName: aiModel.Id,
+			Type:        "model",
+		})
+	default:
+		c.JSON(200, aiModel)
 	}
 }

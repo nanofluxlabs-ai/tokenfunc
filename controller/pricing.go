@@ -42,17 +42,17 @@ func GetPricing(c *gin.Context) {
 	usableGroup := map[string]string{}
 	groupRatio := map[string]float64{}
 	maps.Copy(groupRatio, ratio_setting.GetGroupRatioCopy())
-	var group string
+	// TokenFunc 二开：未登录按新注册用户的默认分组展示。分组定价把可见性改成按用户分组显式勾选后，
+	// 全局基线 UserUsableGroups 只剩 auto，空分组会把所有模型过滤掉。
+	group := setting.DefaultGroupKey
 	if exists {
-		user, err := model.GetUserCache(userId.(int))
-		if err == nil {
+		if user, err := model.GetUserCache(userId.(int)); err == nil {
 			group = user.Group
-			for g := range groupRatio {
-				ratio, ok := ratio_setting.GetGroupGroupRatio(group, g)
-				if ok {
-					groupRatio[g] = ratio
-				}
-			}
+		}
+	}
+	for g := range groupRatio {
+		if ratio, ok := ratio_setting.GetGroupGroupRatio(group, g); ok {
+			groupRatio[g] = ratio
 		}
 	}
 

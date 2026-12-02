@@ -291,6 +291,10 @@ func Register(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if common.EmailVerificationEnabled {
+		// 注册成功即作废验证码，防止同一验证码被重放
+		common.DeleteKey(user.Email, common.EmailVerificationPurpose)
+	}
 
 	// 获取插入后的用户ID
 	var insertedUser model.User

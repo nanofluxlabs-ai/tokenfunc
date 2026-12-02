@@ -3,7 +3,7 @@
 - 日期：2026-12-02
 - 分支：main
 - PR：无（直接提交 main）
-- 关键 commit：
+- 关键 commit：388946535（worklog 本身在后续 docs 提交回填）
 
 ## 背景
 

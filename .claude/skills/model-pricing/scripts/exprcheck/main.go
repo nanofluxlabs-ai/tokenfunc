@@ -28,11 +28,16 @@ import (
 func main() {
 	lens := flag.String("len", "1000,32769,131073,200001,262145,272001,1000001", "探测的上下文长度（逗号分隔）")
 	flag.Parse()
-	if flag.NArg() != 1 {
+	// flag 包遇到第一个非 flag 参数就停止解析，文件名后面的 --len 要再解析一次
+	planPath := flag.Arg(0)
+	if flag.NArg() > 1 {
+		_ = flag.CommandLine.Parse(flag.Args()[1:])
+	}
+	if planPath == "" || flag.NArg() > 0 {
 		fmt.Fprintln(os.Stderr, "用法: exprcheck <plan.json> [--len 1000,200000]")
 		os.Exit(2)
 	}
-	raw, err := os.ReadFile(flag.Arg(0))
+	raw, err := os.ReadFile(planPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)

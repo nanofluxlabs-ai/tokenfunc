@@ -30,6 +30,8 @@
 
 - 首次正式使用 `/model-pricing 33`：发现 `exprcheck` 的 `--len` 写在文件名后面时不生效（Go flag 包遇到第一个非 flag 参数就停止解析），已修复。随后按国际站口径修正了 6 个 qwen 模型，`apply` 回读 6/6 一致。qwen3.8-flash 冒烟扣 8 额度，与手算 16.65 ÷ 1,000,000 × 500,000 ≈ 8.3 一致。
 
+- 第二次使用（核实全部 26 个渠道）：Kimi 国际站价格表靠前端渲染，web-fetch 抓到的是空表。改为用 curl 拉页面，从内嵌的 MDX `DocTable rows` 中提取价格。已把这个方法写进 `references/vendors.md`「抓取难点」一节，并实测提取出 K3 / K2 两张表。同一节还补充了 MiniMax 退役模型、Google 页面跳转、DeepSeek UTC 时段的处理说明。
+
 ## 遗留
 
 - 官网对 qwen3.8-max、qwen4-max、qwen3.8-flash 只写了缓存价「见百炼控制台」，没有给数值。暂按通用比例配置（命中 20%、创建 125%），查到控制台价格后要更正。

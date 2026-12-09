@@ -148,7 +148,9 @@ export function useSystemUpdate() {
     }
   }, [isAdmin, queryClient])
 
-  const version = status?.version?.trim()
+  // 二开：更新检查以同步到的上游 new-api 基线（upstream_version，构建时注入）为比较基准，
+  // 自家版本号 v2026.x 与上游 rc 不可比；未注入时回落到自家版本以保持上游行为
+  const version = status?.upstream_version?.trim() || status?.version?.trim()
   const currentVersion =
     version === 'v0.0.0' || version === '0.0.0'
       ? undefined

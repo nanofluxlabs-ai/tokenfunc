@@ -1201,7 +1201,7 @@ export function useChannelsColumns(
                 <StatusBadge
                   key={model}
                   label={model}
-                  autoColor={model}
+                  variant='neutral'
                   size='sm'
                   className='font-mono'
                 />
@@ -1250,7 +1250,7 @@ export function useChannelsColumns(
           return (
             <StatusBadge
               label={tag}
-              autoColor={tag}
+              variant='neutral'
               size='sm'
               className='-ml-1.5'
             />

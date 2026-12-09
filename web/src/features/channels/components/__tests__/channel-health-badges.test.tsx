@@ -79,4 +79,24 @@ describe('ChannelHealthBadges', () => {
     expect(screen.getByText('Inference ↑')).toBeInTheDocument()
     expect(screen.getByLabelText('Inference available')).toBeInTheDocument()
   })
+
+  it('colours only the health dimensions, keeping the external tag neutral', () => {
+    render(
+      <ChannelHealthBadges
+        channel={channel({
+          is_external: true,
+          health_state: {
+            channel_id: 1,
+            api_health: 'ok',
+            inference_health: 'failed',
+          },
+        })}
+      />
+    )
+    const badgeOf = (text: string) =>
+      screen.getByText(text).closest('[data-slot=status-badge]')
+    expect(badgeOf('External')).toHaveClass('text-muted-foreground')
+    expect(badgeOf('API ↑')).toHaveClass('text-success')
+    expect(badgeOf('Inference ↓')).toHaveClass('text-destructive')
+  })
 })

@@ -96,7 +96,7 @@ export function ChannelHealthBadges(props: { channel: Channel }) {
           <TooltipTrigger render={<span />}>
             <StatusBadge
               label={t('External')}
-              variant='orange'
+              variant='neutral'
               size='sm'
               copyable={false}
               className={HEALTH_BADGE_CLASS}

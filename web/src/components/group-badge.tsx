@@ -87,14 +87,12 @@ export function GroupBadge(props: GroupBadgeProps) {
     ratioLabel,
     containerClassName,
     copyable = false,
-    showDot,
     className,
     ...badgeProps
   } = props
   const groupName = group?.trim()
   const isAutoGroup = groupName === 'auto'
   const isEmptyGroup = !groupName
-  const isSpecialGroup = isAutoGroup || isEmptyGroup
   const label = getGroupLabel({
     labelOverride,
     groupName,
@@ -103,14 +101,13 @@ export function GroupBadge(props: GroupBadgeProps) {
     t,
   })
 
+  // 分组是属性不是状态，统一中性色；按分组名哈希取色会和 success / warning / info 语义色撞车
   const badge = (
     <StatusBadge
       {...badgeProps}
       copyable={copyable}
       label={label}
-      showDot={showDot ?? (isSpecialGroup ? false : undefined)}
-      variant={isSpecialGroup ? 'neutral' : undefined}
-      autoColor={isSpecialGroup ? undefined : groupName}
+      variant='neutral'
       className={cn('min-w-0 shrink overflow-hidden', className)}
     />
   )

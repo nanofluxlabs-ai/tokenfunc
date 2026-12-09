@@ -396,9 +396,6 @@ export function getResponseTimeConfig(timeMs: number) {
   if (timeMs <= RESPONSE_TIME_THRESHOLDS.FAIR) {
     return RESPONSE_TIME_CONFIG.FAIR
   }
-  if (timeMs <= RESPONSE_TIME_THRESHOLDS.POOR) {
-    return RESPONSE_TIME_CONFIG.POOR
-  }
   return RESPONSE_TIME_CONFIG.POOR
 }
 

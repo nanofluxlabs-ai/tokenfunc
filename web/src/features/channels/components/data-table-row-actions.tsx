@@ -248,10 +248,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               onClick={handleToggleStatus}
               disabled={isTogglingStatus}
               aria-label={isEnabled ? t('Disable') : t('Enable')}
+              // 默认跟随普通图标色，悬停时才提示动作后果，避免每行常驻一个红色图标
               className={
-                isEnabled
-                  ? 'text-destructive hover:text-destructive'
-                  : 'text-success hover:text-success'
+                isEnabled ? 'hover:text-destructive' : 'hover:text-success'
               }
             />
           }

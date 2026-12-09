@@ -441,11 +441,12 @@ export const BALANCE_THRESHOLDS = {
 // Response Time Thresholds (in ms)
 // ============================================================================
 
+// 渠道测试跑的是真实补全，耗时含上游生成时间；转售渠道 1～5 秒属正常，
+// 超过 FAIR 才视为故障（POOR）
 export const RESPONSE_TIME_THRESHOLDS = {
-  EXCELLENT: 500,
-  GOOD: 1000,
-  FAIR: 2000,
-  POOR: 5000,
+  EXCELLENT: 1000,
+  GOOD: 5000,
+  FAIR: 15000,
 } as const
 
 export const RESPONSE_TIME_CONFIG = {

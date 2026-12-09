@@ -715,6 +715,7 @@
     "Uploaded, awaiting purge": "Đã tải lên, chờ dọn",
     "Upper bound for the number of output tokens generated.": "Giới hạn trên của số token đầu ra được sinh ra.",
     "Upper bound for the number of tokens generated in the completion.": "Giới hạn trên của số token được sinh trong phần hoàn tất.",
+    "Upstream baseline": "Phiên bản upstream cơ sở",
     "Upstream Failed": "Upstream thất bại",
     "Usage Report": "Báo cáo sử dụng",
     "Usage by model": "Sử dụng theo mô hình",

@@ -715,6 +715,7 @@
     "Uploaded, awaiting purge": "アップロード済み・削除待ち",
     "Upper bound for the number of output tokens generated.": "生成される出力トークン数の上限。",
     "Upper bound for the number of tokens generated in the completion.": "補完で生成されるトークン数の上限。",
+    "Upstream baseline": "上流ベースライン",
     "Upstream Failed": "上流失敗",
     "Usage Report": "利用レポート",
     "Usage by model": "モデル別利用",

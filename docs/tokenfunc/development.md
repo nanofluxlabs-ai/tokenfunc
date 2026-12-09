@@ -116,7 +116,7 @@ make dev          # 自动生成 .env → 起 postgres/redis → 编译并后台
 - **流程**（由 `/upstream-sync` 驱动）：`make upstream-status` 选 rc → `make upstream-diff REF=` 出评估清单，逐条标 接受 / 回退 / 需适配 → 变更摘要（bugfix / feature / 影响面）+ AI 自决合入 / 只 cherry-pick / 跳过 → `make upstream-merge REF=` → **AI 解全部冲突，只解冲突不重构上游代码**，二开只支持 PG，不为上游补 SQLite/MySQL → 门禁 → PR，merge commit 固定 `merge(upstream): sync new-api <REF>` → 用户确认合并 → `/release-tke` **独立发版**，发布报告注明"基于上游 <REF>"，不与二开功能混在同一版本。合并、解冲突、提交、开 PR 都由 AI 完成；只有命中 skill 里的「停止条件」（计费 / 协议口径变化、大表迁移、二开挂载点上无法两全的冲突等高风险项）才停下，并附合并建议让用户决策。
 - **门禁**：CI（`make test` + 前端 typecheck/test）、本地 `make test-db`、迁移幂等（`make up-build` 启动两次，日志无重复 `ALTER`）、二开关键路径冒烟（企业 / 授信 / 报价 / 财务导出 / 手工充值）。
 - **减少冲突的结构约定**：二开内容放独立文件，上游文件只留一两行接线——翻译在 `web/src/i18n/locales/tokenfunc/` 与 `i18n/locales/tokenfunc.*.yaml`；品牌主题在 `web/src/lib/tokenfunc-theme.ts`、`web/src/lib/tokenfunc-site-theme.ts`、`web/src/styles/tokenfunc-theme.css`；二开全局变量在 `common/tokenfunc_constants.go`；服务端日志中文文案的覆盖在 `common/log_text.tokenfunc.zh-CN.json`。新增二开翻译 key 必须同时写进 `tokenfunc/en.json` 与 `tokenfunc/zh.json`，否则 `bun run i18n:sync` 会把孤立 key 挪进 `_extras`。
-- 基线不另记文件：`make upstream-status` 用 `git describe` 从 merge-base 算出当前 rc。
+- **基线记录**：真值是 git（`make upstream-status` 用 `git describe` 从 merge-base 算出当前 rc）；仓库根目录 `UPSTREAM_VERSION` 是它的快照，构建时经 ldflags 注入 `common.UpstreamVersion`，由 `/api/status` 的 `upstream_version` 下发，系统设置 › 运营设置 › 系统维护 展示（CI 浅克隆没有上游 tag，构建期算不出来，所以必须落文件）。`make upstream-merge` 合并成功后自动写入并并入 merge commit；有冲突时由 AI 在提交前手写；`make upstream-status` 发现文件与算出的基线不一致会警告。
 
 ### 4.7 worktree 并行开发（环境完全隔离）
 

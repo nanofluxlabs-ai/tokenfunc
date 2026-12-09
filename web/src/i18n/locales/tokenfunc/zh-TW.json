@@ -715,6 +715,7 @@
     "Uploaded, awaiting purge": "已上傳待清理",
     "Upper bound for the number of output tokens generated.": "產生輸出詞元數量的上限。",
     "Upper bound for the number of tokens generated in the completion.": "補全產生詞元數量的上限。",
+    "Upstream baseline": "上游基線版本",
     "Upstream Failed": "上游失敗",
     "Usage Report": "用量報表",
     "Usage by model": "按模型用量",

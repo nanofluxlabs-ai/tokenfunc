@@ -47,3 +47,9 @@ var LogArchiveS3PathStyle = false
 // （如 https://files.tokenfunc.com，需在 COS 绑定自定义域名并对 site-assets/* 开公有读）。
 // 留空时素材经本站 /api/site-assets/... 转发读取。
 var SiteAssetPublicBaseURL = ""
+
+// UpstreamVersion 当前代码同步到的上游 new-api rc 基线（如 v1.0.0-rc.51），来源是仓库根目录的 UPSTREAM_VERSION 文件，
+// 由构建时 ldflags -X 注入（Dockerfile / tke-local-image.sh / make api-build），运行时经 /api/status 下发给系统维护页。
+// 未注入时为空字符串，前端按未知展示。文件由 make upstream-merge 或 /upstream-sync 在合并上游时更新，
+// make upstream-status 会校验它与 merge-base 算出的基线一致。
+var UpstreamVersion = ""

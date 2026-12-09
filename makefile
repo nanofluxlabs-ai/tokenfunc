@@ -105,7 +105,7 @@ api-build: ## 编译 API 到 .tmp/bin/tokenfunc（没有前端产物时用占位
 	@if [ -d $(WEB_DIR)/dist/static ]; then \
 		echo "注意：web/dist 是 $$(date -r $(WEB_DIR)/dist/index.html '+%m-%d %H:%M') 的前端构建，:$(TF_API_PORT) 上看到的是这份旧页面；开发请访问 :$(TF_WEB_PORT)，要更新它执行 make build-web"; \
 	fi
-	@go build -o $(API_BIN) .
+	@go build -ldflags "-X 'github.com/QuantumNous/new-api/common.UpstreamVersion=$$(cat UPSTREAM_VERSION 2>/dev/null)'" -o $(API_BIN) .
 
 api: infra api-build api-stop ## 后台启动 API（宿主机，连 TF_DEV_SCHEMA / TF_DEV_REDIS_DB，worktree 里自动用自己那套）
 	@mkdir -p $(API_LOG_DIR)
@@ -198,6 +198,8 @@ upstream-status: upstream-fetch ## 当前基线 rc、落后 commit 数、基线�
 	@base=$(UPSTREAM_BASE); \
 	baseline=$$(git describe --tags --match '$(TF_UPSTREAM_TAG_GLOB)' --abbrev=0 $$base 2>/dev/null || echo "(无 rc tag)"); \
 	echo "基线: $$baseline  (merge-base $$(git log -1 --format='%h %ad' --date=short $$base))"; \
+	recorded=$$(cat UPSTREAM_VERSION 2>/dev/null); \
+	if [ "$$recorded" != "$$baseline" ]; then echo "⚠️  UPSTREAM_VERSION 记录为 '$$recorded'，与 merge-base 基线不一致，请改成 $${baseline}（系统维护页展示的就是这个文件）"; fi; \
 	echo "落后 $(TF_UPSTREAM_REMOTE)/main: $$(git rev-list --count main..$(TF_UPSTREAM_REMOTE)/main) commit"; \
 	echo "基线之后的 rc（tag  日期  相对基线 commit 数）:"; \
 	for t in $$(git tag --list '$(TF_UPSTREAM_TAG_GLOB)' --sort=creatordate); do \
@@ -217,7 +219,8 @@ upstream-merge: upstream-fetch ## REF=v1.0.0-rc.N 从 main（BASE= 可改）建 
 	@test -z "$$(git status --porcelain --untracked-files=no)" || { echo "工作区有未提交改动，先提交或 stash"; exit 1; }
 	@git switch -c sync/upstream-$(REF) $(or $(BASE),main)
 	@git merge --no-ff $(REF) -m "merge(upstream): sync new-api $(REF)" \
-		|| echo "有冲突：合并停在中途，按 /upstream-sync P3 由 AI 解冲突后 git add -A && git commit --no-edit"
+		&& echo "$(REF)" > UPSTREAM_VERSION && git add UPSTREAM_VERSION && git commit --amend --no-edit --quiet \
+		|| echo "有冲突：合并停在中途，按 /upstream-sync P3 由 AI 解冲突后 echo $(REF) > UPSTREAM_VERSION && git add -A && git commit --no-edit"
 
 # ---------- 全栈 docker（生产形态） ----------
 

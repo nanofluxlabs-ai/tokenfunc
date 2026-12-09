@@ -715,6 +715,7 @@
     "Uploaded, awaiting purge": "Загружено, ожидает очистки",
     "Upper bound for the number of output tokens generated.": "Верхняя граница числа сгенерированных выходных токенов.",
     "Upper bound for the number of tokens generated in the completion.": "Верхняя граница числа токенов, генерируемых в завершении.",
+    "Upstream baseline": "Базовая версия upstream",
     "Upstream Failed": "Сбой апстрима",
     "Usage Report": "Отчёт об использовании",
     "Usage by model": "Расход по моделям",

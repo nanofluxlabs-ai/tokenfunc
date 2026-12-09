@@ -715,6 +715,7 @@
     "Uploaded, awaiting purge": "Téléversé, en attente de purge",
     "Upper bound for the number of output tokens generated.": "Limite haute du nombre de jetons de sortie générés.",
     "Upper bound for the number of tokens generated in the completion.": "Limite haute du nombre de jetons générés dans la complétion.",
+    "Upstream baseline": "Version amont de référence",
     "Upstream Failed": "Échec amont",
     "Usage Report": "Rapport d'usage",
     "Usage by model": "Usage par modèle",

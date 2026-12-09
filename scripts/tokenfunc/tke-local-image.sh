@@ -96,7 +96,7 @@ RUN go mod download
 COPY . .
 RUN { test -f web/dist/index.html || { echo "web/dist/index.html missing in build context" >&2; exit 1; }; } \
     && go build -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" \
-       -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)'" -o tokenfunc
+       -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)' -X 'github.com/QuantumNous/new-api/common.UpstreamVersion=$(cat UPSTREAM_VERSION)'" -o tokenfunc
 
 FROM debian:bookworm-slim
 RUN apt-get update \

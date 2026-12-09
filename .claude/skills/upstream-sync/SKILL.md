@@ -163,7 +163,7 @@ git status --short | grep '^UU\|^AA\|^DU\|^UD'  # 冲突文件
 - 上游机械改动（如 `SysLog("…")` → `SysLog(LogText(…))`）与我方逻辑改动叠加时**两边都留**。
 - 我方已删除、上游修改的文件（`docker-compose.yml` 等）：保留删除（`git rm`）。
 - 二开翻译 / 主题 / 常量已拆到独立文件，上游文件只剩接线行；接线行冲突按上游新结构重新接。
-- 解完：AI 执行 `git add -A && git commit --no-edit`（沿用 `merge(upstream): sync new-api $REF`）。每个非机械冲突的取舍（文件 · 上游意图 · 我方意图 · 取舍）记下来，P5 写进 PR 正文。
+- 解完：先 `echo $REF > UPSTREAM_VERSION`（无冲突时 `make upstream-merge` 已自动写入；这个文件是系统维护页展示的上游基线），再 `git add -A && git commit --no-edit`（沿用 `merge(upstream): sync new-api $REF`）。每个非机械冲突的取舍（文件 · 上游意图 · 我方意图 · 取舍）记下来，P5 写进 PR 正文。
 - 依赖变化：`go mod tidy`，`cd web && bun install`（lockfile 冲突以上游为准再重装）。
 - **品牌门禁**（工作区根 `AGENTS.md` 品牌隔离红线）：`git grep -n -i -E "$(sed -n 's/^ *BRAND_GUARD_RE=//p' ../AGENTS.md)"` 必须为空；有命中就把品牌名改成中性说法（「上游」「参考产品」等），只改注释和文案、不改逻辑。属机械改动，不是停止条件。
 

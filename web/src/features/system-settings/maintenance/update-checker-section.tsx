@@ -36,16 +36,26 @@ export function UpdateCheckerSection(props: UpdateCheckerSectionProps) {
     ? formatTimestamp(props.startTime)
     : t('Unknown')
   const version = status?.version || props.currentVersion || t('Unknown')
+  // 二开：当前同步到的上游 new-api rc 基线，由构建时注入、/api/status 下发；未注入时按未知展示
+  const upstreamVersion = status?.upstream_version?.trim() || t('Unknown')
 
   return (
     <SettingsSection title={t('System maintenance')}>
       <div className='space-y-6'>
-        <div className='grid gap-4 md:grid-cols-2'>
+        <div className='grid gap-4 md:grid-cols-3'>
           <div className='rounded-lg border p-4'>
             <div className='text-muted-foreground text-sm'>
               {t('Current version')}
             </div>
             <div className='text-lg font-semibold break-all'>{version}</div>
+          </div>
+          <div className='rounded-lg border p-4'>
+            <div className='text-muted-foreground text-sm'>
+              {t('Upstream baseline')}
+            </div>
+            <div className='text-lg font-semibold break-all'>
+              {upstreamVersion}
+            </div>
           </div>
           <div className='rounded-lg border p-4'>
             <div className='text-muted-foreground text-sm'>

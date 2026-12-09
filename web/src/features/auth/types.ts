@@ -146,6 +146,8 @@ export interface SystemStatus {
   sales_qrcode?: string
   /** 商务 Telegram 用户名（后端已规范化为纯用户名） */
   sales_telegram?: string
+  /** 当前代码同步到的上游 new-api rc 基线（构建时注入，未注入为空） */
+  upstream_version?: string
   github_oauth?: boolean
   github_client_id?: string
   discord_oauth?: boolean

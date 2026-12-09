@@ -1202,5 +1202,8 @@ func TestNewAPIReservedKeysMatchHostRoutes(t *testing.T) {
 			}
 		}
 	}
-	assert.Equal(t, slices.Sorted(maps.Keys(keys)), pluginkit.NewAPIReservedKeys())
+	// TokenFunc 二开：网关根路径多出的二开顶级段不在上游 pluginkit 的保留键表里
+	expected := append(pluginkit.NewAPIReservedKeys(), jsplugin.TokenFuncReservedKeys()...)
+	slices.Sort(expected)
+	assert.Equal(t, slices.Sorted(maps.Keys(keys)), slices.Compact(expected))
 }

@@ -218,10 +218,11 @@ func TestModelSquareGroupVisibility(t *testing.T) {
 			model.InvalidatePricingCache()
 			t.Cleanup(model.InvalidatePricingCache)
 
+			// TokenFunc 二开：模型广场是公开目录，游客也能看到全部模型与全部分组（上游按访问者可用分组过滤）
 			guest := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", ""))
-			assert.Equal(t, []string{"default"}, guest["shared"].EnableGroup)
-			assert.Equal(t, []string{"all"}, guest["wildcard"].EnableGroup)
-			assert.NotContains(t, guest, "private-only")
+			assert.ElementsMatch(t, []string{"default", "internal"}, guest["shared"].EnableGroup)
+			assert.ElementsMatch(t, []string{"all", "internal"}, guest["wildcard"].EnableGroup)
+			assert.Equal(t, []string{"internal"}, guest["private-only"].EnableGroup)
 			member := pricingByModelName(modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", "internal"))
 			assert.ElementsMatch(t, []string{"default", "internal"}, member["shared"].EnableGroup)
 			assert.Equal(t, []string{"internal"}, member["private-only"].EnableGroup)
@@ -235,24 +236,36 @@ func TestModelSquareGroupVisibility(t *testing.T) {
 			}).Error)
 			const detailPath = "/api/perf-metrics?model=shared"
 			const summaryPath = "/api/perf-metrics/summary?recent_model=private-only"
+			// TokenFunc 二开：性能指标与公开目录同口径，游客也能看到全部渠道分组（上游按访问者可用分组过滤）
+			groupNames := func(result perfmetrics.QueryResult) []string {
+				names := make([]string, 0, len(result.Groups))
+				for _, group := range result.Groups {
+					names = append(names, group.Group)
+				}
+				return names
+			}
+			modelNames := func(result perfmetrics.SummaryAllResult) []string {
+				names := make([]string, 0, len(result.Models))
+				for _, item := range result.Models {
+					names = append(names, item.ModelName)
+				}
+				return names
+			}
 			detail := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath, "")
-			require.Len(t, detail.Groups, 1)
-			assert.Equal(t, "default", detail.Groups[0].Group)
-			denied := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath+"&group=internal", "")
-			assert.Empty(t, denied.Groups)
+			assert.ElementsMatch(t, []string{"default", "internal"}, groupNames(detail))
+			internalOnly := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath+"&group=internal", "")
+			assert.Equal(t, []string{"internal"}, groupNames(internalOnly))
 			summary := modelSquareData[perfmetrics.SummaryAllResult](t, GetPerfMetricsSummary, summaryPath, "")
-			require.Len(t, summary.Models, 1)
-			assert.Equal(t, "shared", summary.Models[0].ModelName)
-			assert.Equal(t, 100.0, summary.Models[0].SuccessRate)
-			assert.NotContains(t, summary.RecentSuccessSeries, "private-only")
+			assert.ElementsMatch(t, []string{"shared", "private-only"}, modelNames(summary))
+			assert.Contains(t, summary.RecentSuccessSeries, "private-only")
 			allowed := modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath+"&group=internal", "internal")
-			require.Len(t, allowed.Groups, 1)
-			assert.Equal(t, "internal", allowed.Groups[0].Group)
+			assert.Equal(t, []string{"internal"}, groupNames(allowed))
 
 			require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{}`))
-			assert.Empty(t, modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", ""))
-			assert.Empty(t, modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath, "").Groups)
-			assert.Empty(t, modelSquareData[perfmetrics.SummaryAllResult](t, GetPerfMetricsSummary, summaryPath, "").Models)
+			// 公开目录不随可用分组清空
+			assert.Len(t, modelSquareData[[]model.Pricing](t, GetPricing, "/api/pricing", ""), 3)
+			assert.ElementsMatch(t, []string{"default", "internal"}, groupNames(modelSquareData[perfmetrics.QueryResult](t, GetPerfMetrics, detailPath, "")))
+			assert.Len(t, modelSquareData[perfmetrics.SummaryAllResult](t, GetPerfMetricsSummary, summaryPath, "").Models, 2)
 			dashboard := modelSquareData[perfmetrics.SummaryAllResult](t, GetDashboardPerfMetricsSummary, "/api/data/perf-metrics/summary", "")
 			assert.Len(t, dashboard.Models, 2)
 			require.NotNil(t, dashboard.Summary)
@@ -293,7 +306,8 @@ func TestModelSquareOrderFollowsSavedSetting(t *testing.T) {
 			model.InvalidatePricingCache()
 			t.Cleanup(model.InvalidatePricingCache)
 
-			manual := []string{"gamma", "alpha"}
+			// TokenFunc 二开：公开目录里 vip 分组的模型同样进入排序
+			manual := []string{"gamma", "vip-only", "alpha"}
 			for _, step := range []struct {
 				key, value string
 				rejected   bool

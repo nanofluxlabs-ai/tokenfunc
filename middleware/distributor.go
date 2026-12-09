@@ -158,9 +158,8 @@ func noAvailableChannelMessage(c *gin.Context, group, modelName, messageID strin
 			}
 		}
 		logger.LogWarn(c, common.LogText("task_plugin subsystem=distribution event=no_available_channel group=%q model=%q plugins=%q reason=no_eligible_channel", group, modelName, strings.Join(keys, ",")))
-		if messageID == i18n.MsgDistributorNoAvailableChannel {
-			messageID = i18n.MsgDistributorNoAvailableChannelTaskPlugin
-		}
+		// TokenFunc 二开：没配过（404）与无可用渠道（503）都保留任务插件诊断文案，状态码由选渠道阶段决定
+		messageID = i18n.MsgDistributorNoAvailableChannelTaskPlugin
 	}
 	if messageID == "" {
 		messageID = i18n.MsgDistributorNoAvailableChannel

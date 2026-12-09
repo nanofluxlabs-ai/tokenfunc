@@ -7,7 +7,6 @@ package model
 import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
-	"gorm.io/gorm/clause"
 )
 
 type GroupModelAvailability int
@@ -26,24 +25,23 @@ func ClassifyGroupModelAvailability(groups []string, modelName string) GroupMode
 	if DB == nil || len(groups) == 0 || modelName == "" {
 		return GroupModelTemporarilyUnavailable
 	}
-	names := []any{modelName}
+	names := []string{modelName}
 	if normalized := ratio_setting.RoutingMatchModelName(modelName); normalized != "" && normalized != modelName {
 		names = append(names, normalized)
 	}
-	groupValues := make([]any, 0, len(groups))
-	for _, group := range groups {
-		groupValues = append(groupValues, group)
+	// 走模型而不是裸表名：测试库会给表加前缀，裸 "abilities" / "channels" 查不到
+	var channelIDs []int
+	err := DB.Model(&Ability{}).Distinct().
+		Where(map[string]any{"group": groups, "model": names}).
+		Pluck("channel_id", &channelIDs).Error
+	if err != nil {
+		return GroupModelTemporarilyUnavailable
+	}
+	if len(channelIDs) == 0 {
+		return GroupModelNotConfigured
 	}
 	var statuses []int
-	err := DB.Table("abilities").
-		Joins("JOIN channels ON channels.id = abilities.channel_id").
-		Clauses(
-			clause.Where{Exprs: []clause.Expression{
-				clause.IN{Column: clause.Column{Table: "abilities", Name: "group"}, Values: groupValues},
-				clause.IN{Column: clause.Column{Table: "abilities", Name: "model"}, Values: names},
-			}},
-		).
-		Pluck("channels.status", &statuses).Error
+	err = DB.Model(&Channel{}).Where("id IN ?", channelIDs).Pluck("status", &statuses).Error
 	if err != nil {
 		return GroupModelTemporarilyUnavailable
 	}

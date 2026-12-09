@@ -174,7 +174,7 @@ git status --short | grep '^UU\|^AA\|^DU\|^UD'  # 冲突文件
 ```bash
 go build ./... && go vet ./...
 git grep -n -i -E "$(sed -n 's/^ *BRAND_GUARD_RE=//p' ../AGENTS.md)" && exit 1   # 品牌门禁：必须无命中
-cd relaykit && GOWORK=off go build ./... && cd ../tokenkit && GOWORK=off go build ./... && cd ..
+cd relaykit && GOWORK=off go build ./... && cd ../tokenkit && GOWORK=off go build ./... && cd ../pluginkit && GOWORK=off go build ./... && cd ..
 make test                                   # CI 同款
 make test-db                                # 真 PG，覆盖二开 PostgreSQL 回归
 cd web && bun run typecheck && bun run test && bun run i18n:sync && git status --short src/i18n/locales/*.json && cd ..

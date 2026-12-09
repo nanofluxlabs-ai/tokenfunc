@@ -92,6 +92,7 @@ WORKDIR /build
 ADD go.mod go.sum ./
 ADD relaykit/go.mod ./relaykit/go.mod
 ADD tokenkit/go.mod ./tokenkit/go.mod
+ADD pluginkit/go.mod ./pluginkit/go.mod
 RUN go mod download
 COPY . .
 RUN { test -f web/dist/index.html || { echo "web/dist/index.html missing in build context" >&2; exit 1; }; } \

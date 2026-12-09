@@ -142,13 +142,17 @@ build-web: ## 生产构建前端到 web/dist（API 二进制会内嵌它）
 # ---------- 测试 ----------
 
 # 与上游一致、不依赖数据库，CI 调用的就是它；main 包内嵌 web/dist，由 build-web 覆盖
-test: ## Go 单元测试（根模块 + relaykit + tokenkit，不依赖数据库）
+test: ## Go 单元测试（根模块 + relaykit + tokenkit + pluginkit，不依赖数据库）
 	@echo "Testing root Go module..."
 	@GOWORK=off go test $(ROOT_PACKAGES)
 	@echo "Testing relaykit Go module..."
 	@cd relaykit && GOWORK=off go test ./...
 	@echo "Testing tokenkit Go module..."
 	@cd tokenkit && GOWORK=off go test ./...
+	@echo "Testing pluginkit Go module..."
+	@cd pluginkit && GOWORK=off go test ./...
+	@echo "Testing pluginkit Go module..."
+	@cd pluginkit && GOWORK=off go test ./...
 
 # 多个包共用同一 test schema，并行 AutoMigrate 会抢建表（SQLSTATE 23505/42P01），固定 -p 1 串行；
 # 不同 worktree 之间靠各自的 TF_TEST_SCHEMA / TF_TEST_REDIS_DB 隔离（make wt-init）

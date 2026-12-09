@@ -32,7 +32,7 @@
 - `bunx vitest run src/features/channels src/components/__tests__ src/features/keys src/features/users src/features/usage-logs src/features/pricing src/features/subscriptions src/features/enterprises src/features/models`：1638 个用例全部通过。
 - `bun check -b`：无类型错误。`bunx oxlint -c .oxlintrc.json <改动文件>`、`bunx oxfmt --check <改动文件>`：无 error、格式正确。
 - 补改后 `bunx vitest run src/features/channels`：50 个文件 489 个用例通过；`bun check -b`、lint、格式再次通过。
-- 本地核对：`:3000` 原被 tokensolo 项目的 air 进程占用，tokenfunc 前端一直代理到它；停掉 tokensolo、`make api` 启动 tokenfunc 后端后，在 `:5173` 用 root 登录核对渠道列表。
+- 本地核对：`:3000` 原被另一个本地项目的 air 进程占用，tokenfunc 前端一直代理到它；停掉它、`make api` 启动 tokenfunc 后端后，在 `:5173` 用 root 登录核对渠道列表。
 
 ## 遗留
 

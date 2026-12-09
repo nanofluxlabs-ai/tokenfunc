@@ -2,7 +2,7 @@
 
 - 日期：2026-12-09
 - 分支：sync/upstream-v1.0.0-rc.52
-- PR：
+- PR：#80
 - 关键 commit：9b618f1ea（merge commit）
 
 ## 背景

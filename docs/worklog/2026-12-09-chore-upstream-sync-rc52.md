@@ -31,7 +31,13 @@
 
 ## 验证
 
-（待 P4 完成后补齐）
+- `go build ./...`、`go vet ./...` 通过；`relaykit` / `tokenkit` / `pluginkit` 各自 `GOWORK=off go build ./...` 通过。
+- `make test`：首轮 6 个失败（见上文「门禁后补的适配」），修后重跑 67 个包全部通过。
+- `make test-db`（真实 PG，test schema）：修后重跑 53 个包全部通过。
+- 前端：`bun check -b` 无类型错误；`bun run test` 394 个文件 3750 个用例全部通过（首轮与 Go 测试并行时出现 54 个超时失败，单独重跑全过）；`bun run i18n:sync` 后上游 locale 无 diff，`locales/tokenfunc/_extras/` 为空。
+- 迁移幂等：`make api TF_API_PORT=3003` 连 dev schema 启动两次，第二次 `DEBUG=true`，`grep -c 'ALTER TABLE' .tmp/logs/api.out` = 0，SQL 行数 1537；`DEFAULT_LANGUAGE=zh-CN` 启动日志为中文。
+- 冒烟（3003，管理员密钥）：`/api/status` `theme=tokenfunc`、`upstream_version=v1.0.0-rc.52`；企业列表 4 条、`enterprises/9/credit-periods`、`usage/summary`、`bills`、`quotes/config`、财务 `overview` / `usage/summary` / `usage/export`（文件）/ `orders` 全部 200；匿名 `/api/pricing` 8 个模型、5 个分组、`model_order` 三组键；`/api/models/square_usage`、`/api/data/perf-metrics/summary` 管理员 200、匿名 401；营销页标题正常。
+- 品牌门禁 `git grep` 为空。
 
 ## 遗留
 

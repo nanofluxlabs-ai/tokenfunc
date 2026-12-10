@@ -387,6 +387,10 @@ func InitResources() error {
 		if err := model.MigrateSensitiveWords(); err != nil {
 			common.SysError(common.LogText("failed to migrate sensitive words: %s", err.Error()))
 		}
+		// TokenFunc 二开：外部渠道推理探测并入定时测试，迁移旧慢探配置
+		if err := model.MigrateExternalSlowProbeOptions(); err != nil {
+			common.SysError("failed to migrate external slow probe options: " + err.Error())
+		}
 	}
 	model.InitOptionMap()
 	// TokenFunc：用户分组 / 渠道分组注册表首次启动从存量数据播种

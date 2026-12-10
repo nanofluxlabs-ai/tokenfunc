@@ -22,9 +22,8 @@ func RegisterScheduledSystemTasks() {
 	service.RegisterSystemTaskHandler(modelUpdateHandler{})
 	service.RegisterSystemTaskHandler(midjourneyPollHandler{})
 	service.RegisterSystemTaskHandler(asyncTaskPollHandler{})
-	// TokenFunc 二开：外部渠道接口 / 推理探测
+	// TokenFunc 二开：外部渠道接口探测（推理探测并入 channel_test）
 	service.RegisterSystemTaskHandler(externalFastProbeHandler{})
-	service.RegisterSystemTaskHandler(externalSlowProbeHandler{})
 	service.RegisterSystemTaskHandler(systemTaskCleanupHandler{})
 }
 
@@ -66,6 +65,8 @@ func (channelTestHandler) Interval() time.Duration {
 	if minutes <= 0 {
 		minutes = 10
 	}
+	// TokenFunc 二开：外部渠道的推理探测并入定时测试，间隔可配到 30 秒，再低就钳到下限
+	minutes = max(minutes, operation_setting.MinAutoTestChannelMinutes)
 	return time.Duration(minutes * float64(time.Minute))
 }
 

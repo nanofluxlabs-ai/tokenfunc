@@ -2,15 +2,20 @@ package service
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -254,7 +259,7 @@ func TestChannelHealthPermanentFailurePausesImmediatelyAndIgnoredLeavesStateUnto
 	assert.True(t, transition.Paused)
 }
 
-func TestChannelHealthSlowProbeRecoverThresholdAndManualTestShortcut(t *testing.T) {
+func TestChannelHealthInferenceProbeRecoverThresholdAndManualTestShortcut(t *testing.T) {
 	setupChannelHealthPostgres(t)
 	channel := newHealthTestChannel(t, 3, true)
 
@@ -264,7 +269,7 @@ func TestChannelHealthSlowProbeRecoverThresholdAndManualTestShortcut(t *testing.
 	}
 	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
 
-	// 慢探恢复阈值默认 1：一次成功即恢复
+	// 推理恢复阈值默认 1：一次成功即恢复
 	transition, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictOK, "")
 	require.NoError(t, err)
 	assert.True(t, transition.Resumed)
@@ -347,7 +352,7 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 		require.True(t, model.IsChannelDispatchPaused(channel.Id))
 	}
 
-	// 慢探一次成功：api failed → ok，计数与错误清零，探测时间不动，记一条 api 维度的恢复事件
+	// 定时测试推理一次成功：api failed → ok，计数与错误清零，探测时间不动，记一条 api 维度的恢复事件
 	channel := newHealthTestChannel(t, 1, true)
 	pauseApi(channel)
 	before, err := model.GetChannelHealthState(channel.Id)
@@ -371,7 +376,7 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, events, 1)
 	assert.Equal(t, model.ChannelHealthDimensionApi, events[0].Dimension)
-	assert.Equal(t, model.ChannelHealthSourceSlowProbe, events[0].Source)
+	assert.Equal(t, model.ChannelHealthSourceScheduledTest, events[0].Source)
 
 	// 两维度都 failed 时 relay（精简渠道）一次成功同时恢复：api failed 的渠道也在待清除集合里
 	both := newHealthTestChannel(t, 2, true)
@@ -389,9 +394,9 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 
 	// 推理恢复阈值 > 1 时以推理维度的最终判定为准：未达阈值不恢复 api
 	setting := operation_setting.GetMonitorSetting()
-	previous := setting.ExternalChannelSlowProbeRecoverThreshold
-	setting.ExternalChannelSlowProbeRecoverThreshold = 2
-	t.Cleanup(func() { setting.ExternalChannelSlowProbeRecoverThreshold = previous })
+	previous := setting.ExternalChannelInferenceRecoverThreshold
+	setting.ExternalChannelInferenceRecoverThreshold = 2
+	t.Cleanup(func() { setting.ExternalChannelInferenceRecoverThreshold = previous })
 	slow := newHealthTestChannel(t, 3, true)
 	pauseApi(slow)
 	for range 2 {
@@ -412,7 +417,7 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
 	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
-	setting.ExternalChannelSlowProbeRecoverThreshold = previous
+	setting.ExternalChannelInferenceRecoverThreshold = previous
 
 	// 反向不联动：推理失败不碰 api
 	reverse := newHealthTestChannel(t, 4, true)
@@ -435,4 +440,63 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	assert.Equal(t, model.ChannelHealthUnknown, state.ApiHealth)
 	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
 	assert.Empty(t, eventKinds(t, fresh.Id))
+}
+
+// 外部渠道的测试模型：配置优先；留空时挑基准价最低的按量计费模型，按次计费 / 未定价的跳过；都没有定价时取第一个
+func TestExternalChannelTestModelPicksCheapestPricedModel(t *testing.T) {
+	previousRatio, previousCompletion, previousPrice := ratio_setting.ModelRatio2JSONString(), ratio_setting.CompletionRatio2JSONString(), ratio_setting.ModelPrice2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousRatio))
+		require.NoError(t, ratio_setting.UpdateCompletionRatioByJSONString(previousCompletion))
+		require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(previousPrice))
+	})
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"tf-big":5,"tf-mini":0.5,"tf-output-heavy":0.4}`))
+	require.NoError(t, ratio_setting.UpdateCompletionRatioByJSONString(`{"tf-big":4,"tf-mini":4,"tf-output-heavy":10}`))
+	require.NoError(t, ratio_setting.UpdateModelPriceByJSONString(`{"tf-image":0.01}`))
+
+	configured := " tf-big "
+	cases := []struct {
+		name      string
+		models    string
+		testModel *string
+		want      string
+	}{
+		{name: "配置优先", models: "tf-mini,tf-big", testModel: &configured, want: "tf-big"},
+		{name: "按倍率×(1+补全倍率)取最低，按次计费跳过", models: "tf-image,tf-big,tf-output-heavy,tf-mini", want: "tf-mini"},
+		{name: "都未定价取第一个", models: "tf-unknown-a,tf-unknown-b", want: "tf-unknown-a"},
+		{name: "没有模型", models: "", want: ""},
+	}
+	for _, tc := range cases {
+		channel := &model.Channel{Models: tc.models, TestModel: tc.testModel}
+		assert.Equal(t, tc.want, ExternalChannelTestModel(channel), tc.name)
+	}
+}
+
+// 单 key 外部渠道的 relay 失败只进健康状态机（软屏蔽），不再被上游自动禁用改 status；非外部渠道保持上游行为
+func TestProcessChannelErrorLeavesExternalChannelToHealthStateMachine(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	previousAutoDisable, previousErrorLog := common.AutomaticDisableChannelEnabled, constant.ErrorLogEnabled
+	common.AutomaticDisableChannelEnabled, constant.ErrorLogEnabled = true, false
+	t.Cleanup(func() {
+		common.AutomaticDisableChannelEnabled, constant.ErrorLogEnabled = previousAutoDisable, previousErrorLog
+	})
+	external := newHealthTestChannel(t, 1, true)
+	internal := newHealthTestChannel(t, 2, false)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+
+	for _, channel := range []*model.Channel{external, internal} {
+		ProcessChannelError(c, types.ChannelError{ChannelId: channel.Id, ChannelName: channel.Name, AutoBan: true}, upstreamErr(http.StatusUnauthorized, "invalid api key"), nil)
+	}
+
+	require.Eventually(t, func() bool {
+		state, err := model.GetChannelHealthState(external.Id)
+		return err == nil && state.DispatchPaused
+	}, 5*time.Second, 50*time.Millisecond, "401 是永久故障，外部渠道立即暂停派发")
+	require.Eventually(t, func() bool {
+		loaded, err := model.GetChannelById(internal.Id, true)
+		return err == nil && loaded.Status == common.ChannelStatusAutoDisabled
+	}, 5*time.Second, 50*time.Millisecond, "非外部渠道仍被上游自动禁用")
+	loaded, err := model.GetChannelById(external.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, common.ChannelStatusEnabled, loaded.Status)
 }

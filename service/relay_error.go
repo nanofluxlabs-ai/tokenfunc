@@ -83,7 +83,9 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 	}
 	upstreamURLs := common.UpstreamAddresses(c)
 	logger.LogError(c, common.LogText("channel error (channel #%d, status code: %d): %s", channelError.ChannelId, err.StatusCode, common.LocalLogPreview(err.MaskSensitiveErrorWithStatusCode(upstreamURLs...))))
-	if ShouldDisableChannel(err) && channelError.AutoBan {
+	// TokenFunc 二开：单 key 外部渠道的可用性只由健康状态机裁定（软屏蔽、自动恢复），不再走上游硬禁用；
+	// 多 key 外部渠道仍走上游，因为它禁用的是出错的那把 key，比整渠道软屏蔽更精确
+	if ShouldDisableChannel(err) && channelError.AutoBan && (channelError.IsMultiKey || !isExternalChannel(channelError.ChannelId)) {
 		reason := err.MaskSensitiveErrorWithStatusCode(upstreamURLs...)
 		gopool.Go(func() {
 			DisableChannel(channelError, reason)

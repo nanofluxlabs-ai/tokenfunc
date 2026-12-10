@@ -631,6 +631,12 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 		}
 		channel.UpstreamErrorOverride = &trimmed
 	}
+	// TokenFunc 二开：外部渠道必须有测试模型（定时测试拿它探活）；留空时自动选基准价最低的模型
+	if channel.GetIsExternal() && (channel.TestModel == nil || strings.TrimSpace(*channel.TestModel) == "") {
+		if picked := service.ExternalChannelTestModel(channel); picked != "" {
+			channel.TestModel = &picked
+		}
+	}
 	if channel.Type == constant.ChannelTypeTaskPlugin {
 		pluginKey := strings.TrimSpace(channel.GetSetting().TaskPluginKey)
 		if pluginKey == "" {

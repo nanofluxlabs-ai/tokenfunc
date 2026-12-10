@@ -15,9 +15,9 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 )
 
-// 外部渠道探测（TokenFunc 二开）。两个系统任务：
-//   - 快探 external_fast_probe：GET base_url + fast_probe_url，只看接口是否可达（2xx）
-//   - 慢探 external_slow_probe：走 testChannel 发真实推理请求
+// 外部渠道探测（TokenFunc 二开）：
+//   - 快探 external_fast_probe（独立系统任务）：GET base_url + fast_probe_url，只看接口是否可达（2xx）
+//   - 推理探测：并入上游定时测试 channel_test，外部渠道经 probeExternalChannelInference 交给状态机软屏蔽，不走上游自动禁用
 // 结果交给 service 状态机；多实例去重与进度上报由系统任务框架负责。
 
 const (
@@ -163,39 +163,19 @@ func pruneChannelHealthRows() {
 	}
 }
 
-// ---- 慢探 ----
+// ---- 推理探测（定时测试里的外部渠道分支） ----
 
-type externalSlowProbeHandler struct{}
-
-func (externalSlowProbeHandler) Type() string { return model.SystemTaskTypeExternalSlowProbe }
-
-func (externalSlowProbeHandler) Enabled() bool {
-	return operation_setting.GetMonitorSetting().ExternalChannelSlowProbeEnabled
-}
-
-func (externalSlowProbeHandler) Interval() time.Duration {
-	return time.Duration(operation_setting.GetMonitorSetting().ExternalChannelSlowProbeSeconds) * time.Second
-}
-
-func (externalSlowProbeHandler) NewPayload() any { return nil }
-
-func (externalSlowProbeHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
-	summary, err := runExternalSlowProbeTask(ctx, service.NewSystemTaskProgressReporter(task, runnerID))
-	if err != nil {
-		finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, nil, err)
-		return
-	}
-	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, summary, nil)
-}
-
-// probeChannelInference 对渠道发一次真实推理请求并记录到推理维度；成功时更新响应时间
-func probeChannelInference(ctx context.Context, channel *model.Channel, testUserID int) (bool, service.ChannelHealthTransition) {
+// probeExternalChannelInference 定时测试对外部渠道的处置：用测试模型发一次真实推理，结果只写健康状态机（软屏蔽），
+// 不调 DisableChannel、不看响应时间阈值。被上游自动禁用过的外部渠道推理成功即启用（同受 AutomaticEnableChannelEnabled 控制）。
+func probeExternalChannelInference(ctx context.Context, channel *model.Channel, testUserID int) channelTestSummary {
+	summary := channelTestSummary{}
 	tik := time.Now()
-	result := testChannel(ctx, channel, testUserID, "", "", shouldUseStreamForAutomaticChannelTest(channel))
+	result := testChannel(ctx, channel, testUserID, service.ExternalChannelTestModel(channel), "", shouldUseStreamForAutomaticChannelTest(channel))
 	milliseconds := time.Since(tik).Milliseconds()
 	if ctx.Err() != nil {
-		return false, service.ChannelHealthTransition{}
+		return summary
 	}
+	summary.Tested++
 	verdict := service.ClassifyChannelHealthFailure(result.newAPIError, service.ChannelHealthFailureFromProbe)
 	detail := ""
 	switch {
@@ -208,77 +188,27 @@ func probeChannelInference(ctx context.Context, channel *model.Channel, testUser
 	}
 	ok := verdict == service.ChannelHealthVerdictOK
 	if ok {
+		summary.Succeeded++
 		channel.UpdateResponseTime(milliseconds)
+	} else {
+		summary.Failed++
 	}
 	if verdict == service.ChannelHealthVerdictIgnore {
 		common.SysLog(fmt.Sprintf("inference probe ignored: channel_id=%d, detail=%s", channel.Id, common.LocalLogPreview(detail)))
 	}
-	transition, err := service.RecordChannelInferenceProbe(channel, verdict, detail)
-	if err != nil {
+	if _, err := service.RecordChannelInferenceProbe(channel, verdict, detail); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record inference probe: channel_id=%d, error=%v", channel.Id, err))
 	}
-	// 推理探测开启后上游定时测试跳过外部渠道，这里接管「自动启用」：被上游自动禁用的外部渠道推理成功即恢复（同受 AutomaticEnableChannelEnabled 控制）。
-	// 接口探测只证明接口可达，不据此启用。
+	// 接口探测只证明接口可达，不据此启用；这里是推理成功
 	if ok && service.ShouldEnableChannel(nil, channel.Status) {
 		usingKey := ""
 		if result.context != nil {
 			usingKey = common.GetContextKeyString(result.context, constant.ContextKeyChannelKey)
 		}
 		service.EnableChannel(channel.Id, usingKey, channel.Name)
+		summary.Enabled++
 	}
-	return ok, transition
-}
-
-func runExternalSlowProbeTask(ctx context.Context, report func(processed, total int)) (externalProbeSummary, error) {
-	summary := externalProbeSummary{}
-	testUserID, err := resolveChannelTestUserID(nil)
-	if err != nil {
-		return summary, err
-	}
-	channels, err := model.GetExternalChannels()
-	if err != nil {
-		return summary, err
-	}
-	// 接口探测失败的渠道照样测推理：接口探测可能误判（上游不提供探测接口等），推理结果才是渠道能否派发的依据
-	targets := make([]*model.Channel, 0, len(channels))
-	for _, channel := range channels {
-		if channel.Status == common.ChannelStatusManuallyDisabled {
-			continue
-		}
-		targets = append(targets, channel)
-	}
-	concurrency := operation_setting.GetMonitorSetting().ChannelTestConcurrency
-	testSummary := runChannelTestWorkers(ctx, targets, concurrency, func(ctx context.Context, channel *model.Channel) channelTestSummary {
-		ok, transition := probeChannelInference(ctx, channel, testUserID)
-		if ctx.Err() != nil {
-			return channelTestSummary{}
-		}
-		// 复用 channelTestSummary 做 worker 归约：Disabled / Enabled 槽位承载暂停 / 恢复计数
-		out := channelTestSummary{Tested: 1}
-		if ok {
-			out.Succeeded = 1
-		} else {
-			out.Failed = 1
-		}
-		if transition.Paused {
-			out.Disabled = 1
-		}
-		if transition.Resumed {
-			out.Enabled = 1
-		}
-		return out
-	}, report)
-	if ctx.Err() != nil {
-		return summary, ctx.Err()
-	}
-	summary = externalProbeSummary{
-		Probed:    testSummary.Tested,
-		Succeeded: testSummary.Succeeded,
-		Failed:    testSummary.Failed,
-		Paused:    testSummary.Disabled,
-		Resumed:   testSummary.Enabled,
-	}
-	return summary, nil
+	return summary
 }
 
 // ---- 新建渠道后的首次检查 ----

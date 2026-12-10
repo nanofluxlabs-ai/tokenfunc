@@ -14,16 +14,15 @@ type MonitorSetting struct {
 	ChannelTestMode        string  `json:"channel_test_mode"`
 	ChannelTestConcurrency int     `json:"channel_test_concurrency"`
 
-	// TokenFunc 二开：外部渠道探测。快探 = GET 接口可用性；慢探 = 真实推理请求。
+	// TokenFunc 二开：外部渠道健康态。快探 = GET 接口可用性（api 维度，独立任务）；
+	// 推理维度由上游定时测试（外部渠道在任何测试模式下都入选）、relay 结果与手动测试写入。
 	// 连续失败达 FailThreshold 进入 failed（暂停派发），failed 态下连续成功达 RecoverThreshold 恢复；推理成功同时恢复 api 维度。
 	ExternalChannelFastProbeEnabled          bool `json:"external_channel_fast_probe_enabled"`
 	ExternalChannelFastProbeSeconds          int  `json:"external_channel_fast_probe_seconds"`
 	ExternalChannelFastProbeFailThreshold    int  `json:"external_channel_fast_probe_fail_threshold"`
 	ExternalChannelFastProbeRecoverThreshold int  `json:"external_channel_fast_probe_recover_threshold"`
-	ExternalChannelSlowProbeEnabled          bool `json:"external_channel_slow_probe_enabled"`
-	ExternalChannelSlowProbeSeconds          int  `json:"external_channel_slow_probe_seconds"`
-	ExternalChannelSlowProbeFailThreshold    int  `json:"external_channel_slow_probe_fail_threshold"`
-	ExternalChannelSlowProbeRecoverThreshold int  `json:"external_channel_slow_probe_recover_threshold"`
+	ExternalChannelInferenceFailThreshold    int  `json:"external_channel_inference_fail_threshold"`
+	ExternalChannelInferenceRecoverThreshold int  `json:"external_channel_inference_recover_threshold"`
 }
 
 const (
@@ -37,9 +36,9 @@ const (
 
 	// 外部渠道探测的下限与默认值
 	MinExternalChannelFastProbeSeconds     = 5
-	MinExternalChannelSlowProbeSeconds     = 30
 	DefaultExternalChannelFastProbeSeconds = 30
-	DefaultExternalChannelSlowProbeSeconds = 300
+	// MinAutoTestChannelMinutes 定时测试间隔下限（30 秒），外部渠道的推理探测也走它
+	MinAutoTestChannelMinutes = 0.5
 )
 
 // 默认配置
@@ -53,10 +52,8 @@ var monitorSetting = MonitorSetting{
 	ExternalChannelFastProbeSeconds:          DefaultExternalChannelFastProbeSeconds,
 	ExternalChannelFastProbeFailThreshold:    3,
 	ExternalChannelFastProbeRecoverThreshold: 2,
-	ExternalChannelSlowProbeEnabled:          false,
-	ExternalChannelSlowProbeSeconds:          DefaultExternalChannelSlowProbeSeconds,
-	ExternalChannelSlowProbeFailThreshold:    2,
-	ExternalChannelSlowProbeRecoverThreshold: 1,
+	ExternalChannelInferenceFailThreshold:    2,
+	ExternalChannelInferenceRecoverThreshold: 1,
 }
 
 // ExternalProbeOptionKeys 外部渠道探测的 option key（请求策略白名单与前端共用）
@@ -65,26 +62,21 @@ var ExternalProbeOptionKeys = []string{
 	"monitor_setting.external_channel_fast_probe_seconds",
 	"monitor_setting.external_channel_fast_probe_fail_threshold",
 	"monitor_setting.external_channel_fast_probe_recover_threshold",
-	"monitor_setting.external_channel_slow_probe_enabled",
-	"monitor_setting.external_channel_slow_probe_seconds",
-	"monitor_setting.external_channel_slow_probe_fail_threshold",
-	"monitor_setting.external_channel_slow_probe_recover_threshold",
+	"monitor_setting.external_channel_inference_fail_threshold",
+	"monitor_setting.external_channel_inference_recover_threshold",
 }
 
 // ValidateExternalProbeOptions 校验请求策略里提交的外部渠道探测配置（秒数不低于下限，阈值至少为 1）
 func ValidateExternalProbeOptions(raw map[string]string) error {
-	for _, key := range []string{"monitor_setting.external_channel_fast_probe_enabled", "monitor_setting.external_channel_slow_probe_enabled"} {
-		if _, err := strconv.ParseBool(raw[key]); err != nil {
-			return fmt.Errorf("invalid boolean: %s", key)
-		}
+	if _, err := strconv.ParseBool(raw["monitor_setting.external_channel_fast_probe_enabled"]); err != nil {
+		return fmt.Errorf("invalid boolean: %s", "monitor_setting.external_channel_fast_probe_enabled")
 	}
 	minimums := map[string]int{
 		"monitor_setting.external_channel_fast_probe_seconds":           MinExternalChannelFastProbeSeconds,
-		"monitor_setting.external_channel_slow_probe_seconds":           MinExternalChannelSlowProbeSeconds,
 		"monitor_setting.external_channel_fast_probe_fail_threshold":    1,
 		"monitor_setting.external_channel_fast_probe_recover_threshold": 1,
-		"monitor_setting.external_channel_slow_probe_fail_threshold":    1,
-		"monitor_setting.external_channel_slow_probe_recover_threshold": 1,
+		"monitor_setting.external_channel_inference_fail_threshold":     1,
+		"monitor_setting.external_channel_inference_recover_threshold":  1,
 	}
 	for key, minimum := range minimums {
 		value, err := strconv.Atoi(raw[key])
@@ -98,11 +90,10 @@ func ValidateExternalProbeOptions(raw map[string]string) error {
 // normalizeExternalProbeSetting 把低于下限的值拉回下限，避免库里的脏值把探测打成高频
 func normalizeExternalProbeSetting(setting *MonitorSetting) {
 	setting.ExternalChannelFastProbeSeconds = max(setting.ExternalChannelFastProbeSeconds, MinExternalChannelFastProbeSeconds)
-	setting.ExternalChannelSlowProbeSeconds = max(setting.ExternalChannelSlowProbeSeconds, MinExternalChannelSlowProbeSeconds)
 	setting.ExternalChannelFastProbeFailThreshold = max(setting.ExternalChannelFastProbeFailThreshold, 1)
 	setting.ExternalChannelFastProbeRecoverThreshold = max(setting.ExternalChannelFastProbeRecoverThreshold, 1)
-	setting.ExternalChannelSlowProbeFailThreshold = max(setting.ExternalChannelSlowProbeFailThreshold, 1)
-	setting.ExternalChannelSlowProbeRecoverThreshold = max(setting.ExternalChannelSlowProbeRecoverThreshold, 1)
+	setting.ExternalChannelInferenceFailThreshold = max(setting.ExternalChannelInferenceFailThreshold, 1)
+	setting.ExternalChannelInferenceRecoverThreshold = max(setting.ExternalChannelInferenceRecoverThreshold, 1)
 }
 
 func init() {

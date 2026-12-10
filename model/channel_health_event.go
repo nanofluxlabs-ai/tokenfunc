@@ -21,10 +21,10 @@ const (
 
 // 结果来源
 const (
-	ChannelHealthSourceFastProbe  = "fast_probe"
-	ChannelHealthSourceSlowProbe  = "slow_probe"
-	ChannelHealthSourceRelay      = "relay"
-	ChannelHealthSourceManualTest = "manual_test"
+	ChannelHealthSourceFastProbe     = "fast_probe"
+	ChannelHealthSourceScheduledTest = "scheduled_test" // 定时测试（原慢探 slow_probe 并入）
+	ChannelHealthSourceRelay         = "relay"
+	ChannelHealthSourceManualTest    = "manual_test"
 )
 
 // ChannelHealthEvent 外部渠道健康事件流水（TokenFunc 二开，PostgreSQL only），给列表 tooltip / 排障看

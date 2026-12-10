@@ -105,6 +105,7 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 	other.SetPublic("status_code", err.StatusCode)
 	AppendLogClientInfo(c, relayInfo, other)
 	AppendRelayLogAdminInfo(c, relayInfo, other)
+	AppendUpstreamErrorAdminInfo(c, other) // TokenFunc 二开
 	appendRequestPluginRecord(relayInfo, other)
 	AppendResponseModelLogInfo(relayInfo, other)
 	AppendTaskPluginContextAuditInfo(c, other)

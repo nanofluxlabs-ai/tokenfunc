@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/config"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
@@ -93,6 +94,9 @@ func TestGetPricingShowsOnlyViewerVisibleGroups(t *testing.T) {
 
 	anonymous := call("")
 	assert.Equal(t, []string{"auto", "default"}, keysOf(anonymous["usable_group"]), "游客只看到 default 用户分组可见的渠道分组")
+	assert.EqualValues(t, common.QuotaPerUnit, anonymous["quota_per_unit"], "定价接口直接给出额度换算口径")
+	assert.EqualValues(t, operation_setting.USDExchangeRate, anonymous["usd_exchange_rate"])
+	assert.Equal(t, operation_setting.GetQuotaDisplayType(), anonymous["display_currency"])
 	assert.Equal(t, []string{"gpt-public"}, modelsOf(anonymous), "游客只看到可见分组上的模型")
 	assert.Equal(t, map[string]any{"default": 1.0}, anonymous["group_ratio"], "游客看牌价，不取 default 用户分组的覆盖价")
 

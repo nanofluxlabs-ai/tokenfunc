@@ -72,6 +72,8 @@ curl {{baseUrl}}/v1/dashboard/billing/credit \
 
 `*_quota` 字段是内部额度单位；`limit` / `used` / `available` 已换算为 `quota_display_type` 指定的展示单位。按额度循环的授信没有固定结束日期，此时 `period_end` 为 0。即使结算延迟导致 `used_quota` 超过额度，`available_quota` 也不会小于 0。
 
+内部额度单位的换算口径固定为 **500,000 额度 = 1 USD**，人民币按平台挂牌汇率（1 USD = N CNY）折算。`/api/log/self`、`/api/log/self/summary`、`/api/key-usage/logs` 与 `/api/pricing` 的响应里都带有 `quota_per_unit`、`usd_exchange_rate`、`display_currency` 三个字段，对账时直接读取它们，不要用账单金额反推。挂牌汇率调整只影响之后的充值与人民币展示，不改变已记录的额度。
+
 发给成员的密钥调用这些接口会返回 `403 access_denied`，集成请使用团队密钥。预付费企业返回 `403 enterprise_credit_not_enabled`；两个账期之间调用会返回 `404 credit_period_not_found`。
 
 ## 员工自查
@@ -121,6 +123,8 @@ curl {{baseUrl}}/v1/enterprise/employee/me \
 ```
 
 只返回密钥级别的数据，不包含企业余额。团队密钥、已停用成员或已归档团队的密钥返回 `403 access_denied`；企业被暂停时返回 `403 insufficient_user_quota`。
+
+逐条调用记录用 `GET {{baseUrl}}/api/key-usage/logs`（同样用密钥鉴权，支持 `p`、`page_size`、`start_timestamp`、`end_timestamp`、`model_name`），响应带 `quota_per_unit` 与 `usd_exchange_rate`，`quota ÷ quota_per_unit` 即美元金额。
 
 ## 标识你的终端用户
 

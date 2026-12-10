@@ -26,5 +26,5 @@ func GetKeyUsageLogs(c *gin.Context) {
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
-	common.ApiSuccess(c, pageInfo)
+	common.ApiSuccess(c, newPagedQuotaResponse(pageInfo))
 }

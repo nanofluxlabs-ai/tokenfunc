@@ -20,6 +20,7 @@ import { api } from '@/lib/api'
 
 import type {
   ConfirmPaymentComplianceResponse,
+  ExchangeRateReferenceResponse,
   FetchUpstreamRatiosRequest,
   LogCleanupTask,
   SystemOptionsResponse,
@@ -136,5 +137,13 @@ export async function uploadSiteAsset(kind: 'sales-qrcode', file: File) {
     message?: string
     data?: { url: string }
   }>('/api/site-assets', formData)
+  return res.data
+}
+
+/** tokenfunc 二开：拉取市场汇率给挂牌汇率做参考，只读不改设置 */
+export async function getExchangeRateReference() {
+  const res = await api.get<ExchangeRateReferenceResponse>(
+    '/api/tokenfunc/exchange-rate/reference'
+  )
   return res.data
 }

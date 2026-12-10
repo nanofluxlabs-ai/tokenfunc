@@ -90,6 +90,7 @@ func GetPricing(c *gin.Context) {
 		}
 	}
 
+	unitInfo := currentQuotaUnitInfo()
 	c.JSON(200, gin.H{
 		"success":            true,
 		"data":               pricing,
@@ -101,6 +102,10 @@ func GetPricing(c *gin.Context) {
 		"auto_groups":        service.GetUserAutoGroup(viewerGroup),
 		"model_order":        service.BuildModelSquareOrder(pricing),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
+		// TokenFunc 二开：价格字段均为 USD / 1M tokens，这里给出额度与人民币的换算口径
+		"quota_per_unit":    unitInfo.QuotaPerUnit,
+		"usd_exchange_rate": unitInfo.USDExchangeRate,
+		"display_currency":  unitInfo.DisplayCurrency,
 	})
 }
 

@@ -36,6 +36,7 @@ import { saveAffiliateCode } from '@/features/auth/lib/storage'
 import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { getSetupStatus } from '@/features/setup/api'
+import { readDisplayCurrencyPreference } from '@/hooks/use-display-currency-preference'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import {
   bootstrapAuthentication,
@@ -44,6 +45,7 @@ import {
 import { subscribeAuthSessionEvents } from '@/lib/auth-session-sync'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 function RootComponent() {
   const navigate = useNavigate()
@@ -59,6 +61,23 @@ function RootComponent() {
       saveAffiliateCode(aff)
     }
   }, [])
+
+  // tokenfunc 二开：账号里的展示货币偏好跟着登录态走；登出后清掉覆盖，回到站点设置
+  useEffect(
+    () =>
+      useAuthStore.subscribe((state, previousState) => {
+        if (state.auth.user === previousState.auth.user) return
+        const preference = readDisplayCurrencyPreference(
+          state.auth.user?.setting
+        )
+        useSystemConfigStore
+          .getState()
+          .setViewerDisplayType(
+            state.auth.user && preference ? preference : undefined
+          )
+      }),
+    []
+  )
 
   useEffect(
     () =>

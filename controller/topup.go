@@ -187,7 +187,8 @@ func getPayMoney(amount int64, group string) float64 {
 	}
 
 	dTopupGroupRatio := decimal.NewFromFloat(topupGroupRatio)
-	dPrice := decimal.NewFromFloat(operation_setting.Price)
+	// 人民币应付 = 美元额度 × 挂牌汇率；与人民币展示、报价单共用同一个 USDExchangeRate，充值与消耗之间不产生汇率差
+	dPrice := decimal.NewFromFloat(operation_setting.USDExchangeRate)
 	// apply optional preset discount by the original request amount (if configured), default 1.0
 	discount := 1.0
 	if ds, ok := operation_setting.GetPaymentSetting().AmountDiscount[int(amount)]; ok {

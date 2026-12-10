@@ -86,10 +86,9 @@ type QuoteMeta struct {
 	// SampleClaudeModelID / SampleGPTModelID 附录 B 调用示例中的模型 ID
 	SampleClaudeModelID string `json:"sample_claude_model_id"`
 	SampleGPTModelID    string `json:"sample_gpt_model_id"`
-	// ExchangeRateNote 计费规则中汇率条目的浮动说明（句中不含句号）
-	ExchangeRateNote    string  `json:"exchange_rate_note"`
-	DefaultExchangeRate float64 `json:"default_exchange_rate"` // 1 USD = N CNY
-	DefaultValidityDays int     `json:"default_validity_days"`
+	// ExchangeRateNote 计费规则中汇率条目的说明（句中不含句号）；汇率数值取平台挂牌汇率 operation_setting.USDExchangeRate，生成报价单时可单笔覆盖
+	ExchangeRateNote    string `json:"exchange_rate_note"`
+	DefaultValidityDays int    `json:"default_validity_days"`
 }
 
 // ImageTokenItem gpt-image 类模型的 token 维度计费项（USD/1M tokens）。
@@ -244,8 +243,7 @@ func defaultQuoteSetting() QuoteSetting {
 			ContactText:         "如有定制化模型清单、专属配额、私有部署、Token 折扣升级等需求，请联系 TokenFunc 商务团队，签订专项 SLA 协议。",
 			SampleClaudeModelID: "claude-opus-4-7",
 			SampleGPTModelID:    "gpt-5.5",
-			ExchangeRateNote:    "实际结算按当期央行中间价 ± 0.05 浮动",
-			DefaultExchangeRate: 6.85,
+			ExchangeRateNote:    "该汇率为平台挂牌汇率，合同期内不随市场浮动",
 			DefaultValidityDays: 30,
 		},
 		ImagePricing: []ImagePricingBlock{

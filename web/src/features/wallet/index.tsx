@@ -26,9 +26,9 @@ import { SectionPageLayout } from '@/components/layout'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { useEnterpriseSelf } from '@/features/enterprise-console/hooks/use-enterprise-self'
-import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
+import { getEffectiveDisplayType } from '@/lib/currency'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
@@ -86,7 +86,6 @@ export function Wallet(props: WalletProps) {
     useState<CreemProduct | null>(null)
   const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(true)
 
-  const { status } = useStatus()
   const { currency } = useSystemConfig()
   const { topupInfo, presetAmounts, loading: topupLoading } = useTopupInfo()
   // 企业主账号由客户经理线下充值：隐藏充值 / 订阅 / 邀请划转，后端同样拦截这些入口；
@@ -96,10 +95,11 @@ export function Wallet(props: WalletProps) {
 
   // Calculate effective exchange rate - when display type is USD, use rate of 1
   const effectiveUsdExchangeRate = useMemo(() => {
-    return currency?.quotaDisplayType === 'USD'
+    if (!currency) return 1
+    return getEffectiveDisplayType(currency) === 'USD'
       ? 1
-      : currency?.usdExchangeRate || 1
-  }, [currency?.quotaDisplayType, currency?.usdExchangeRate])
+      : currency.usdExchangeRate || 1
+  }, [currency])
   const {
     amount: paymentAmount,
     calculating,
@@ -351,7 +351,7 @@ export function Wallet(props: WalletProps) {
                       redeeming={redeeming}
                       topupLink={topupInfo?.topup_link}
                       loading={topupLoading}
-                      priceRatio={(status?.price as number) || 1}
+                      priceRatio={currency?.usdExchangeRate || 1}
                       usdExchangeRate={effectiveUsdExchangeRate}
                       onOpenBilling={() => setBillingDialogOpen(true)}
                       creemProducts={topupInfo?.creem_products}

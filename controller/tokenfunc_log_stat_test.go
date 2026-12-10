@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -52,6 +53,8 @@ func TestLogSummaryMatchesListFiltersAndCacheSemantics(t *testing.T) {
 		data := payload["data"].(map[string]any)
 		num := func(key string) int64 { return int64(data[key].(float64)) }
 		assert.Contains(t, data, "error_log_enabled")
+		assert.EqualValues(t, common.QuotaPerUnit, data["quota_per_unit"], "统计接口附带额度换算口径")
+		assert.EqualValues(t, operation_setting.USDExchangeRate, data["usd_exchange_rate"])
 		return summary{num("requests"), num("net_quota"), num("refund_quota"), num("input_tokens_total"), num("cache_read_tokens"), num("cache_write_tokens"), num("error_count"), num("rpm")}
 	}
 

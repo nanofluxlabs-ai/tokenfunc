@@ -13,8 +13,9 @@ var PayAddress = ""
 var CustomCallbackAddress = ""
 var EpayId = ""
 var EpayKey = ""
-var Price = 7.3
 var MinTopUp = 1
+
+// USDExchangeRate 平台挂牌汇率（1 USD = N CNY）：人民币充值入账、人民币展示、报价单默认汇率、渠道余额折算共用这一个数
 var USDExchangeRate = 7.3
 
 var PayMethods = []map[string]string{

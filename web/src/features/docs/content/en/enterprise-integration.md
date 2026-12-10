@@ -72,6 +72,8 @@ curl {{baseUrl}}/v1/dashboard/billing/credit \
 
 The `*_quota` fields are internal units; `limit` / `used` / `available` are converted to the display unit named by `quota_display_type`. Quota-based credit has no fixed end date, so `period_end` is 0. `available_quota` never goes below 0, even when late settlements push `used_quota` over the limit.
 
+The internal unit is fixed at **500,000 quota = 1 USD**; CNY is derived with the platform's pegged exchange rate (1 USD = N CNY). `/api/log/self`, `/api/log/self/summary`, `/api/key-usage/logs` and `/api/pricing` all return `quota_per_unit`, `usd_exchange_rate` and `display_currency`, so read those fields when reconciling instead of reverse-engineering the ratio from invoices. Changing the pegged rate only affects future top-ups and displayed CNY values; recorded quota never changes.
+
 Keys issued to a member get `403 access_denied` here, so give integrations a team key. Prepaid enterprises get `403 enterprise_credit_not_enabled`; between two periods the credit endpoint returns `404 credit_period_not_found`.
 
 ## Employee self-check
@@ -121,6 +123,8 @@ curl {{baseUrl}}/v1/enterprise/employee/me \
 ```
 
 Only key-level data is returned, never the enterprise balance. A team key, a disabled member or an archived team gets `403 access_denied`; a suspended enterprise gets `403 insufficient_user_quota`.
+
+Per-request records come from `GET {{baseUrl}}/api/key-usage/logs` (same key auth; supports `p`, `page_size`, `start_timestamp`, `end_timestamp`, `model_name`). The response carries `quota_per_unit` and `usd_exchange_rate`; `quota ÷ quota_per_unit` is the USD amount.
 
 ## Identifying your end users
 

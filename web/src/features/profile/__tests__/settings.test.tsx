@@ -21,6 +21,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
+import {
+  DEFAULT_CURRENCY_CONFIG,
+  useSystemConfigStore,
+} from '@/stores/system-config-store'
 
 import { updateUserSettings } from '../api'
 import { NotificationTab } from '../components/tabs/notification-tab'
@@ -54,6 +58,7 @@ const settings = {
   accept_unset_model_ratio_model: true,
   record_ip_log: true,
   upstream_model_update_notify_enabled: true,
+  quota_display_currency: '',
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -104,6 +109,7 @@ describe('user settings saves across profile and security', () => {
       accept_unset_model_ratio_model: false,
       record_ip_log: true,
       upstream_model_update_notify_enabled: false,
+      quota_display_currency: '',
     })
   })
 
@@ -341,5 +347,33 @@ describe('notifications a user receives', () => {
     )
     await save(onUpdate)
     expect(sentBody(put)).toMatchObject({ channel_notify_enabled: true })
+  })
+
+  it('choosing CNY in preferences saves with the form and switches the site display at once', async () => {
+    useSystemConfigStore.getState().setConfig({
+      currency: {
+        ...DEFAULT_CURRENCY_CONFIG,
+        quotaDisplayType: 'USD',
+        usdExchangeRate: 6.68,
+      },
+    })
+    useSystemConfigStore.getState().setViewerDisplayType(undefined)
+    const put = mockSave(ROLE.USER, settings)
+    const onUpdate = renderNotificationTab(ROLE.USER, settings)
+
+    expect(
+      screen.getByRole('button', { name: 'Follow site (USD)' })
+    ).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'CNY' }))
+    await save(onUpdate)
+
+    expect(put).toHaveBeenCalledWith('/api/user/setting', {
+      ...settings,
+      quota_display_currency: 'CNY',
+    })
+    expect(
+      useSystemConfigStore.getState().config.currency.viewerDisplayType
+    ).toBe('CNY')
+    useSystemConfigStore.getState().setViewerDisplayType(undefined)
   })
 })

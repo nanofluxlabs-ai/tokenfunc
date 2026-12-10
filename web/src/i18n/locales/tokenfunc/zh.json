@@ -1649,6 +1649,24 @@
     "The default allowlist is managed on the Request processing page": "默认放行名单在「请求处理」页维护",
     "Filter upstream response headers": "过滤上游响应头",
     "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "关闭后上游响应头全部透给客户端；渠道规则里的删除 / 改写仍然生效",
-    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "过滤已关闭：上游响应头原样透给客户端，可能暴露上游供应商"
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "过滤已关闭：上游响应头原样透给客户端，可能暴露上游供应商",
+    "Pegged exchange rate (1 USD = N CNY)": "挂牌汇率（1 USD = N CNY）",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "用于人民币充值计价、人民币展示、报价单默认汇率与渠道余额折算。调整只影响之后的充值与人民币展示数值，不改变已计费的额度。",
+    "Fetch reference rate": "获取参考汇率",
+    "Fetching reference rate...": "正在获取参考汇率…",
+    "Failed to fetch the reference exchange rate": "获取参考汇率失败",
+    "Market rate {{rate}} ({{source}}, {{date}})": "市场价 {{rate}}（{{source}}，{{date}}）",
+    "Suggested pegged rate {{rate}}": "建议挂牌价 {{rate}}",
+    "Apply suggested rate": "应用建议值",
+    "Defaults to the pegged exchange rate in system settings": "默认取系统设置中的挂牌汇率",
+    "Top-up price has been merged into the USD exchange rate": "充值价已并入挂牌汇率",
+    "Display currency": "展示货币",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民币金额按挂牌汇率 1 USD = {{rate}} CNY 折算，历史记录按当前汇率重估",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY（平台挂牌汇率）",
+    "Display Currency": "展示货币",
+    "Top-up price (CNY per USD)": "充值价格（每 1 美元额度的人民币）",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "只读。充值价格即挂牌汇率，请在「计费与支付 > 货币与展示」中修改。",
+    "Follow site ({{currency}})": "跟随站点（{{currency}}）",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "用于全站的余额、日志和模型价格。人民币按挂牌汇率 1 USD = {{rate}} CNY 折算，计费仍以美元额度结算。"
   }
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/setting/response_header_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -119,6 +120,31 @@ func TestCopyUpstreamResponseHeadersAppliesChannelRules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCopyUpstreamResponseHeadersForwardsEverythingWhenFilterDisabled(t *testing.T) {
+	setting := response_header_setting.SettingForTest()
+	original := setting.FilterEnabled
+	setting.FilterEnabled = false
+	t.Cleanup(func() { setting.FilterEnabled = original })
+
+	upstream := http.Header{}
+	upstream.Set("X-Tokenwoo-Request-Id", "tw-1")
+	upstream.Set("X-Vendor-Id", "v-1")
+	upstream.Set("X-Request-Id", "vendor-req")
+	upstream.Set("Content-Length", "9")
+	upstream.Set(common.RequestIdKey, "upstream-gw")
+
+	_, got := copyUpstreamHeadersWithRules(t, map[string]any{
+		"X-Tokenwoo-Request-Id": false,
+		"X-Request-Id":          "{request_id}",
+	}, upstream)
+
+	assert.Equal(t, "v-1", got.Get("X-Vendor-Id"), "unlisted headers pass when the filter is off")
+	assert.Empty(t, got.Values("X-Tokenwoo-Request-Id"), "channel remove rule still applies")
+	assert.Equal(t, "gw-req-1", got.Get("X-Request-Id"), "channel rewrite rule still applies")
+	assert.Empty(t, got.Values("Content-Length"))
+	assert.Empty(t, got.Values(common.RequestIdKey))
 }
 
 func TestCopyUpstreamResponseHeadersKeepsAllValuesAndNilSafe(t *testing.T) {

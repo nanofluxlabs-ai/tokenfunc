@@ -62,6 +62,8 @@ func CopyUpstreamResponseHeaders(c *gin.Context, src http.Header) {
 		return
 	}
 	rules := parseResponseHeaderRules(common.GetContextKeyStringMap(c, constant.ContextKeyChannelResponseHeaderOverride))
+	// 总闸关闭时不按名单过滤：未被渠道规则命中的头一律放行
+	filterEnabled := response_header_setting.FilterEnabled()
 	allowlist := response_header_setting.AllowlistSet()
 	dst := c.Writer.Header()
 	requestID := c.GetString(common.RequestIdKey)
@@ -79,7 +81,11 @@ func CopyUpstreamResponseHeaders(c *gin.Context, src http.Header) {
 		}
 		action, matched := rules.lookup(name, lower)
 		if !matched {
-			_, action.allow = allowlist[lower]
+			if filterEnabled {
+				_, action.allow = allowlist[lower]
+			} else {
+				action.allow = true
+			}
 		}
 		if !action.allow {
 			continue

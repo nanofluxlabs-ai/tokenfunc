@@ -11,7 +11,13 @@ import (
 	"github.com/QuantumNous/new-api/setting/config"
 )
 
-const OptionKeyDefaultAllowlist = "response_header_setting.default_allowlist"
+const (
+	OptionKeyFilterEnabled    = "response_header_setting.filter_enabled"
+	OptionKeyDefaultAllowlist = "response_header_setting.default_allowlist"
+)
+
+// OptionKeys 请求策略接口放行的本模块选项
+var OptionKeys = []string{OptionKeyFilterEnabled, OptionKeyDefaultAllowlist}
 
 // DefaultAllowlist 出厂名单：只含与内容本身有关的 HTTP 标准头，外加 Codex CLI 依赖的两个流式头。
 var DefaultAllowlist = []string{
@@ -33,11 +39,18 @@ var DefaultAllowlist = []string{
 }
 
 type ResponseHeaderSetting struct {
+	// FilterEnabled 总闸：关闭后不再按名单过滤，上游响应头全部透给客户端（渠道规则仍生效）
+	FilterEnabled bool `json:"filter_enabled"`
 	// DefaultAllowlist 一行一个头名，也接受逗号分隔；大小写不敏感
 	DefaultAllowlist string `json:"default_allowlist"`
 }
 
-var setting = ResponseHeaderSetting{DefaultAllowlist: DefaultAllowlistText()}
+var setting = ResponseHeaderSetting{FilterEnabled: true, DefaultAllowlist: DefaultAllowlistText()}
+
+// FilterEnabled 名单过滤是否启用。
+func FilterEnabled() bool {
+	return setting.FilterEnabled
+}
 
 type parsedAllowlist struct {
 	text string
@@ -48,6 +61,11 @@ var cached atomic.Pointer[parsedAllowlist]
 
 func init() {
 	config.GlobalConfig.Register("response_header_setting", &setting)
+}
+
+// SettingForTest 暴露内部设置供测试直接改写（生产代码只读 getter）。
+func SettingForTest() *ResponseHeaderSetting {
+	return &setting
 }
 
 // DefaultAllowlistText 出厂名单的文本形式（一行一个），供请求策略默认值与前端「恢复默认」使用。

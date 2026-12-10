@@ -32,6 +32,7 @@
 - 默认放行名单从 `service` 包常量改为请求策略选项 `response_header_setting.default_allowlist`（新包 `setting/response_header_setting`，出厂值即原名单），`model.IsRequestPolicyOption` 放行该 key，`CopyUpstreamResponseHeaders` 每次按当前选项文本解析（文本不变时复用缓存集合）。
 - 前端「系统设置 → 请求处理」新增「响应头」分区：一行一个头名的文本框 + 恢复默认，保存走 `PATCH /api/option/request_policy`；渠道编辑快捷选项新增「透传上游响应头」开关（写入 `response_header_override` 的 `"*": true`，复用请求头透传的同一组工具函数）；响应头覆盖块说明补一句名单在请求处理页维护。
 - 定位：默认关是双方确认过的方案，这次只是把名单从代码挪到配置，行为不变。
+- 再加全局总闸 `response_header_setting.filter_enabled`（出厂 true）：关闭 = 不按名单过滤、上游响应头全部透给客户端，渠道规则里的删除 / 改写仍生效；「响应头」分区顶部一个开关，关闭时名单与「恢复默认」置灰并红字提示。三层控制：全局开关 → 全局名单 → 渠道开关 / 覆盖规则。
 
 ## 验证
 
@@ -40,6 +41,7 @@
 - 本地 `make api` + bun mock 上游（返回 `X-Vendor-Id` / `X-Tokenwoo-Request-Id` / `Anthropic-Ratelimit-Requests` / `Cache-Control`）端到端：无规则时非流式与流式都只剩 Content-Type、Cache-Control 与 `x-tokenfunc-*`；`{"X-Vendor-Id":true,"re:^anthropic-ratelimit-.*$":true}` 两头放行；`{"X-Vendor-Id":"tf-{upstream}","X-Request-Id":"{request_id}","cache-control":false}` 非流式与流式都改写成功且 Cache-Control 被删（流式的 Cache-Control: no-cache 由 SSE 固定头随后写入，预期）；`{"*":true}` 全放行，叠加 `"X-Tokenwoo-Request-Id":false` 后该头单独删除。冒烟渠道与令牌已删除。
 
 - 名单配置化后：`go test ./setting/response_header_setting ./service ./model -run 'Allowlist|CopyUpstreamResponseHeaders|RequestPolicy'` 过；vitest 渠道快捷开关（新增响应头开关用例）/ 响应头规则 / 请求处理页 5 文件 85 用例过；`bun check -b` 无错。本地 `make api` + mock 上游：出厂名单 → 名单只留 Content-Type 后 Cache-Control 消失 → 名单加入 X-Vendor-Id 后无需渠道规则即透出 → 恢复出厂名单，均即时生效；渠道 15 / 名单 / 磁盘阈值已恢复。
+- 总闸：Go 新增「开关关闭时未列头放行、渠道 false 仍删、改写仍生效」用例；vitest 设置页新增「关开关后名单置灰、只提交开关 key」用例，4 文件 63 用例过。本地端到端：开关开 → 只见标准头；关 → `X-Vendor-Id` / `Anthropic-Ratelimit-Requests` 出现而渠道 15 规则删的 `X-Tokenwoo-Request-Id` 仍不出现；开回去恢复。
 
 ## 遗留
 

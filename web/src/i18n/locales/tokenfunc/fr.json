@@ -1627,6 +1627,15 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "La clé est un nom d'en-tête, re:regex ou * ; true autorise, false supprime, une chaîne réécrit",
     "Upstream header value": "Valeur de l'en-tête amont",
     "Gateway request ID": "ID de requête de la passerelle",
-    "Response header override must be valid JSON format": "La substitution des en-têtes de réponse doit être au format JSON valide"
+    "Response header override must be valid JSON format": "La substitution des en-têtes de réponse doit être au format JSON valide",
+    "Match": "Correspondance",
+    "Allow": "Autoriser",
+    "All headers": "Tous les en-têtes",
+    "No response header rules yet": "Aucune règle d'en-tête de réponse pour l'instant",
+    "Header name or regex is required": "Le nom d'en-tête ou la regex est requis",
+    "Invalid regex: {{pattern}}": "Regex invalide : {{pattern}}",
+    "Rewrite value is required": "La valeur de réécriture est requise",
+    "Existing JSON could not be parsed; saving will replace it": "Le JSON existant n'a pas pu être analysé ; l'enregistrement le remplacera",
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Les noms exacts priment sur les regex, qui priment sur « Tous les en-têtes ». La réécriture accepte {{upstream}} (valeur amont) et {{request_id}} (ID de requête de la passerelle)."
   }
 }

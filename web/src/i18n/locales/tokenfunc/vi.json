@@ -1627,6 +1627,15 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Key là tên header, re:regex hoặc *; true cho phép, false xóa, chuỗi ghi đè",
     "Upstream header value": "Giá trị header từ upstream",
     "Gateway request ID": "ID yêu cầu của gateway",
-    "Response header override must be valid JSON format": "Ghi đè header phản hồi phải ở định dạng JSON hợp lệ"
+    "Response header override must be valid JSON format": "Ghi đè header phản hồi phải ở định dạng JSON hợp lệ",
+    "Match": "Khớp",
+    "Allow": "Cho phép",
+    "All headers": "Tất cả header",
+    "No response header rules yet": "Chưa có quy tắc header phản hồi",
+    "Header name or regex is required": "Cần nhập tên header hoặc regex",
+    "Invalid regex: {{pattern}}": "Regex không hợp lệ: {{pattern}}",
+    "Rewrite value is required": "Cần nhập giá trị ghi đè",
+    "Existing JSON could not be parsed; saving will replace it": "Không phân tích được JSON hiện có; lưu sẽ thay thế nó",
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Tên header chính xác ưu tiên hơn regex, regex ưu tiên hơn \"Tất cả header\". Ghi đè hỗ trợ {{upstream}} (giá trị upstream) và {{request_id}} (ID yêu cầu của gateway)."
   }
 }

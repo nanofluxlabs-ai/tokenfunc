@@ -1627,6 +1627,15 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "キーはヘッダー名、re:正規表現、または *。true で許可、false で削除、文字列で書き換え",
     "Upstream header value": "アップストリームのヘッダー値",
     "Gateway request ID": "ゲートウェイのリクエスト ID",
-    "Response header override must be valid JSON format": "レスポンスヘッダーオーバーライドは有効な JSON 形式である必要があります"
+    "Response header override must be valid JSON format": "レスポンスヘッダーオーバーライドは有効な JSON 形式である必要があります",
+    "Match": "一致条件",
+    "Allow": "許可",
+    "All headers": "すべてのヘッダー",
+    "No response header rules yet": "レスポンスヘッダーのルールはまだありません",
+    "Header name or regex is required": "ヘッダー名または正規表現は必須です",
+    "Invalid regex: {{pattern}}": "無効な正規表現: {{pattern}}",
+    "Rewrite value is required": "書き換える値は必須です",
+    "Existing JSON could not be parsed; saving will replace it": "既存の JSON を解析できません。保存すると置き換えられます",
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "完全一致のヘッダー名が正規表現より優先され、正規表現は「すべてのヘッダー」より優先されます。書き換えでは {{upstream}}（アップストリーム値）と {{request_id}}（ゲートウェイのリクエスト ID）が使えます。"
   }
 }

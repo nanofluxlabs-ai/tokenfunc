@@ -1627,6 +1627,15 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Key is a header name, re:regex or *; true allows, false removes, a string rewrites",
     "Upstream header value": "Upstream header value",
     "Gateway request ID": "Gateway request ID",
-    "Response header override must be valid JSON format": "Response header override must be valid JSON format"
+    "Response header override must be valid JSON format": "Response header override must be valid JSON format",
+    "Match": "Match",
+    "Allow": "Allow",
+    "All headers": "All headers",
+    "No response header rules yet": "No response header rules yet",
+    "Header name or regex is required": "Header name or regex is required",
+    "Invalid regex: {{pattern}}": "Invalid regex: {{pattern}}",
+    "Rewrite value is required": "Rewrite value is required",
+    "Existing JSON could not be parsed; saving will replace it": "Existing JSON could not be parsed; saving will replace it",
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID)."
   }
 }

@@ -25,11 +25,12 @@
 
 - 渠道编辑抽屉「请求与响应 → 覆盖规则」在「请求头覆盖」下新增「响应头覆盖」JSON 编辑块（填模板 / 清空），说明默认收口与规则语法；表单 schema、默认值、回填、create / update payload、已配置状态、错误定位、敏感字段列表全部与 `header_override` 同构补齐。
 - 7 个 TokenFunc 语言包新增 7 个 key，`bun run i18n:sync` 归位，上游 locale 无 diff。
+- 黑鹰看过页面后要求和参数覆盖一样有可视化编辑：新增 `ResponseHeaderOverrideEditorDialog`（「Visual edit」按钮打开），每行「匹配方式（头名 / 正则 / 全部）+ 头名或正则 + 动作（放行 / 删除 / 改写）+ 改写值」，正则与全部不提供改写；保存前校验头名必填、正则可编译、改写值必填；JSON ↔ 规则行互转抽在 `lib/response-header-rules.ts`。再补 9 个 key。
 
 ## 验证
 
 - `GOWORK=off go build ./...`、`gofmt -l` 无输出；`go test ./service -run CopyUpstreamResponseHeaders` 过（默认名单、放行 / 删除 / 改写 / 新增、正则大小写与优先级、通配、坏正则忽略、多值保留、nil 安全）；`go test ./relay/helper ./relay/channel/openai ./relay/channel/minimax ./middleware` 过；`make test-db PKG='./model/ ./controller/ ./middleware/'` 在真实 PG 上过（新列 AutoMigrate）。
-- 前端：`bunx vitest run src/features/channels` 51 文件 496 用例过（含追加的响应头规则随保存断言）；`bun check -b` 无类型错误；改动文件 `oxfmt --check` 通过。`bun run lint` 在改动前的 main 上就因 `scripts/sync-i18n.mjs` 与渠道目录两个上游文件报错，与本次无关。
+- 前端：`bunx vitest run src/features/channels` 51 文件 496 用例过（含追加的响应头规则随保存断言）；可视化编辑补上后 `response-header-rules.test.ts`（解析 / 序列化往返、空值、坏 JSON、校验）与渠道配置测试共 114 用例过，`bun check -b` 无类型错误；`bun check -b` 无类型错误；改动文件 `oxfmt --check` 通过。`bun run lint` 在改动前的 main 上就因 `scripts/sync-i18n.mjs` 与渠道目录两个上游文件报错，与本次无关。
 - 本地 `make api` + bun mock 上游（返回 `X-Vendor-Id` / `X-Tokenwoo-Request-Id` / `Anthropic-Ratelimit-Requests` / `Cache-Control`）端到端：无规则时非流式与流式都只剩 Content-Type、Cache-Control 与 `x-tokenfunc-*`；`{"X-Vendor-Id":true,"re:^anthropic-ratelimit-.*$":true}` 两头放行；`{"X-Vendor-Id":"tf-{upstream}","X-Request-Id":"{request_id}","cache-control":false}` 非流式与流式都改写成功且 Cache-Control 被删（流式的 Cache-Control: no-cache 由 SSE 固定头随后写入，预期）；`{"*":true}` 全放行，叠加 `"X-Tokenwoo-Request-Id":false` 后该头单独删除。冒烟渠道与令牌已删除。
 
 ## 遗留

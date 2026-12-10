@@ -1627,6 +1627,15 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Ключ — имя заголовка, re:регэксп или *; true разрешает, false удаляет, строка переписывает",
     "Upstream header value": "Значение заголовка апстрима",
     "Gateway request ID": "ID запроса шлюза",
-    "Response header override must be valid JSON format": "Переопределение заголовков ответа должно быть в валидном формате JSON"
+    "Response header override must be valid JSON format": "Переопределение заголовков ответа должно быть в валидном формате JSON",
+    "Match": "Совпадение",
+    "Allow": "Разрешить",
+    "All headers": "Все заголовки",
+    "No response header rules yet": "Правил для заголовков ответа пока нет",
+    "Header name or regex is required": "Укажите имя заголовка или регэксп",
+    "Invalid regex: {{pattern}}": "Неверный регэксп: {{pattern}}",
+    "Rewrite value is required": "Укажите значение для перезаписи",
+    "Existing JSON could not be parsed; saving will replace it": "Существующий JSON не удалось разобрать; сохранение заменит его",
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Точные имена важнее регэкспов, а те важнее «Все заголовки». Перезапись поддерживает {{upstream}} (значение апстрима) и {{request_id}} (ID запроса шлюза)."
   }
 }

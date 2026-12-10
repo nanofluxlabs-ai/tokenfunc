@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useRouterState } from '@tanstack/react-router'
+
 import { ConfigDrawer } from '@/components/config-drawer'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
@@ -26,6 +28,7 @@ import { useNotifications } from '@/hooks/use-notifications'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 
 import { defaultTopNavLinks } from '../config/top-nav.config'
+import { markActiveTopNavLinks } from '../lib/top-nav-active'
 import type { TopNavLink } from '../types'
 import { Header } from './header'
 import { SystemBrand } from './system-brand'
@@ -106,7 +109,15 @@ export function AppHeader({
 }: AppHeaderProps) {
   // Prioritize dynamically generated links from backend
   const dynamicLinks = useTopNavLinks()
-  const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  })
+  // 控制台布局里的页面都属于「控制台」，其余链接按路径前缀判定
+  const links = markActiveTopNavLinks(
+    dynamicLinks.length > 0 ? dynamicLinks : navLinks,
+    pathname,
+    { consoleActive: true }
+  )
 
   // Notifications hook
   const notifications = useNotifications()

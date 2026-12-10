@@ -16,7 +16,7 @@ import (
 )
 
 // exchangeRateReferenceSourceURL 参考汇率数据源：欧央行参考汇率的公开镜像，免 key；测试时改写为 httptest 地址
-var exchangeRateReferenceSourceURL = "https://api.frankfurter.app/latest?from=USD&to=CNY"
+var exchangeRateReferenceSourceURL = "https://api.frankfurter.dev/v1/latest?from=USD&to=CNY"
 
 const (
 	exchangeRateReferenceSourceName = "European Central Bank reference rate"

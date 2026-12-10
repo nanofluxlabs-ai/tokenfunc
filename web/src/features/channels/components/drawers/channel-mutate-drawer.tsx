@@ -230,6 +230,7 @@ import {
   type PassthroughKind,
 } from '../dialogs/passthrough-warning-dialog'
 import { PluginLoginDialog } from '../dialogs/plugin-login-dialog'
+import { ResponseHeaderOverrideEditorDialog } from '../dialogs/response-header-override-editor-dialog'
 import { StatusCodeRiskDialog } from '../dialogs/status-code-risk-dialog'
 import {
   ModelMappingBatchDialog,
@@ -501,6 +502,8 @@ export function ChannelMutateDrawer({
     pluginKey?: string
   } | null>(null)
   const [paramOverrideEditorOpen, setParamOverrideEditorOpen] = useState(false)
+  const [responseHeaderEditorOpen, setResponseHeaderEditorOpen] =
+    useState(false)
   const [advancedCustomEditorOpen, setAdvancedCustomEditorOpen] =
     useState(false)
   const [clipboardConnectionInfo, setClipboardConnectionInfo] =
@@ -3140,6 +3143,15 @@ export function ChannelMutateDrawer({
                     type='button'
                     variant='outline'
                     size='sm'
+                    onClick={() => setResponseHeaderEditorOpen(true)}
+                  >
+                    <Wand2 className='mr-2 h-4 w-4' />
+                    {t('Visual edit')}
+                  </Button>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
                     onClick={() =>
                       field.onChange(
                         JSON.stringify(
@@ -5539,6 +5551,20 @@ export function ChannelMutateDrawer({
           onOpenChange={setParamOverrideEditorOpen}
           onSave={(nextValue) => {
             form.setValue('param_override', nextValue, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }}
+        />
+      )}
+
+      {responseHeaderEditorOpen && !sensitiveLocked && (
+        <ResponseHeaderOverrideEditorDialog
+          open={responseHeaderEditorOpen}
+          value={formValues.response_header_override || ''}
+          onOpenChange={setResponseHeaderEditorOpen}
+          onSave={(nextValue) => {
+            form.setValue('response_header_override', nextValue, {
               shouldDirty: true,
               shouldValidate: true,
             })

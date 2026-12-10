@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
@@ -218,6 +220,45 @@ func TestApplyUpstreamErrorFallback(t *testing.T) {
 	})
 }
 
+func TestRecordUpstreamErrorCooldownOnlyCountsEnforcedProviderFaults(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	channel := newHealthTestChannel(t, 22, false)
+	previousEnabled, previousClient := common.RedisEnabled, common.RDB
+	common.RedisEnabled, common.RDB = false, nil
+	model.ResetChannelCooldownForTest()
+	t.Cleanup(func() {
+		common.RedisEnabled, common.RDB = previousEnabled, previousClient
+		model.ResetChannelCooldownForTest()
+	})
+
+	setting := enforcedUpstreamErrorSetting()
+	setting.CooldownThreshold = 2
+	fault := openAIUpstreamError(403, "", "", "insufficient balance")
+	providerFault := UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Cooldown: true, Enforce: true, ChannelID: channel.Id}
+
+	// 不计数的情况：observe、规则关了冷却、client_error、全局冷却开关关
+	recordUpstreamErrorCooldown(setting, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Cooldown: true, Enforce: false}, channel.Id, fault)
+	recordUpstreamErrorCooldown(setting, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Cooldown: false, Enforce: true}, channel.Id, fault)
+	recordUpstreamErrorCooldown(setting, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorClientError, Cooldown: true, Enforce: true}, channel.Id, fault)
+	disabled := enforcedUpstreamErrorSetting()
+	disabled.CooldownEnabled = false
+	recordUpstreamErrorCooldown(disabled, providerFault, channel.Id, fault)
+	recordUpstreamErrorCooldown(setting, providerFault, channel.Id, fault)
+	assert.False(t, model.IsChannelCoolingDown(channel.Id), "only one enforced provider fault counted so far")
+
+	recordUpstreamErrorCooldown(setting, providerFault, channel.Id, fault)
+	assert.True(t, model.IsChannelCoolingDown(channel.Id))
+	events, err := model.GetChannelHealthEvents(channel.Id, 10)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, model.ChannelHealthEventCooldownStarted, events[0].Kind)
+	assert.Contains(t, events[0].Detail, "2 provider faults")
+
+	model.RefreshChannelCooldownSnapshot()
+	RecordUpstreamErrorCooldownSuccess(channel.Id)
+	assert.True(t, model.IsChannelCoolingDown(channel.Id), "a success clears the streak but does not end an active cooldown")
+}
+
 func TestStrictSessionBreakoutClearsBindingAndRebindsOnSuccess(t *testing.T) {
 	setting := operation_setting.GetChannelAffinitySetting()
 	previousSwitch := setting.SwitchOnSuccess
@@ -250,4 +291,67 @@ func TestStrictSessionBreakoutClearsBindingAndRebindsOnSuccess(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, 9, cached)
+}
+
+func TestStrictAffinitySkipsCoolingDownBindingInsteadOf503(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	cooling := newHealthTestChannel(t, 30, false)
+	healthy := newHealthTestChannel(t, 31, false)
+	common.MemoryCacheEnabled = true
+	model.InitChannelCache()
+	previousEnabled, previousClient := common.RedisEnabled, common.RDB
+	common.RedisEnabled, common.RDB = false, nil
+	model.ResetChannelCooldownForTest()
+	t.Cleanup(func() {
+		common.RedisEnabled, common.RDB = previousEnabled, previousClient
+		model.ResetChannelCooldownForTest()
+		common.MemoryCacheEnabled = false
+		model.InitChannelCache()
+	})
+
+	affinity := operation_setting.GetChannelAffinitySetting()
+	previousAffinity := *affinity
+	t.Cleanup(func() { *affinity = previousAffinity })
+	rule := operation_setting.ChannelAffinityRule{
+		Name: "strict-cooldown", ModelRegex: []string{"^gpt-4o-mini$"},
+		KeySources:  []operation_setting.ChannelAffinityKeySource{{Type: "request_header", Key: "X-Session"}},
+		SessionMode: "strict", IncludeRuleName: true,
+	}
+	encoded, err := common.Marshal([]operation_setting.ChannelAffinityRule{rule})
+	require.NoError(t, err)
+	snapshot, err := model.BuildRequestPolicy(map[string]string{"channel_affinity_setting.enabled": "true", "channel_affinity_setting.rules": string(encoded)})
+	require.NoError(t, err)
+	*affinity = snapshot.Affinity
+
+	cacheKey := buildChannelAffinityCacheKeySuffix(rule, "gpt-4o-mini", "default", "session-1")
+	cache := getChannelAffinityCache()
+	require.NoError(t, cache.SetWithTTL(cacheKey, cooling.Id, time.Minute))
+	t.Cleanup(func() { _, err := cache.DeleteMany([]string{cacheKey}); assert.NoError(t, err) })
+
+	newRequest := func() *gin.Context {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		c.Request.Header.Set("X-Session", "session-1")
+		return c
+	}
+	selectFor := func(c *gin.Context) (*model.Channel, *ChannelSelectError) {
+		retry := 0
+		selected, _, selectErr := SelectChannelForRequest(c, "gpt-4o-mini", &RetryParam{Ctx: c, TokenGroup: "default", ModelName: "gpt-4o-mini", Retry: &retry})
+		return selected, selectErr
+	}
+	selected, selectErr := selectFor(newRequest())
+	require.Nil(t, selectErr)
+	assert.Equal(t, cooling.Id, selected.Id, "a healthy binding is honoured")
+
+	for range 3 {
+		model.RecordChannelCooldownFailure(cooling.Id, 3, time.Minute, time.Minute)
+	}
+	require.True(t, model.IsChannelCoolingDown(cooling.Id))
+	selected, selectErr = selectFor(newRequest())
+	require.Nil(t, selectErr, "a strict session bound to a cooling channel is re-routed, not rejected with 503")
+	require.NotNil(t, selected)
+	assert.Equal(t, healthy.Id, selected.Id)
+	_, found, err := cache.Get(cacheKey)
+	require.NoError(t, err)
+	assert.False(t, found, "the binding to the cooling channel is dropped")
 }

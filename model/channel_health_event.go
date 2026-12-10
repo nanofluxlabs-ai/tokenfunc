@@ -8,6 +8,9 @@ const (
 	ChannelHealthEventDispatchPaused  = "dispatch_paused"  // 连续失败达阈值，开始暂停派发
 	ChannelHealthEventDispatchResumed = "dispatch_resumed" // 恢复派发
 	ChannelHealthEventRelayFailed     = "relay_failed"     // relay 命中计入健康的失败（未达阈值）
+	// 上游错误策略的冷却（对所有渠道，不限外部渠道）
+	ChannelHealthEventCooldownStarted  = "cooldown_started"  // 窗口内 provider_fault 达阈值，进入冷却
+	ChannelHealthEventCooldownBypassed = "cooldown_bypassed" // 候选全在冷却中，软排除回退照常派发
 )
 
 // 健康维度

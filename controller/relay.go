@@ -249,8 +249,9 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if newAPIError == nil {
 			service.MarkRequestPolicySuccess(c, relayInfo.StreamStatus)
 			relayInfo.LastError = nil
-			// TokenFunc 二开：外部渠道一次成功即恢复推理维度
+			// TokenFunc 二开：外部渠道一次成功即恢复推理维度；冷却计数清零
 			service.RecordExternalChannelRelaySuccess(channel)
+			service.RecordUpstreamErrorCooldownSuccess(channel.Id)
 			return
 		}
 

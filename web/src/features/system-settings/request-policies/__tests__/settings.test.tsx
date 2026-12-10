@@ -215,6 +215,13 @@ describe('request policy settings', () => {
     ],
     [
       'health',
+      'Test interval (minutes)',
+      '0.5',
+      'monitor_setting.auto_test_channel_minutes',
+      0.5,
+    ],
+    [
+      'health',
       'API probe interval (seconds)',
       '45',
       'monitor_setting.external_channel_fast_probe_seconds',
@@ -224,7 +231,7 @@ describe('request policy settings', () => {
       'health',
       'Inference failures before pausing',
       '3',
-      'monitor_setting.external_channel_slow_probe_fail_threshold',
+      'monitor_setting.external_channel_inference_fail_threshold',
       3,
     ],
   ])(

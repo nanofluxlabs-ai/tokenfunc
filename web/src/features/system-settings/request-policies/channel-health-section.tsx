@@ -77,7 +77,8 @@ type ChannelTestMode = (typeof channelTestModes)[number]
 const MAX_CHANNEL_TEST_CONCURRENCY = 32
 // 与后端 operation_setting 的下限一致
 const MIN_FAST_PROBE_SECONDS = 5
-const MIN_SLOW_PROBE_SECONDS = 30
+// 外部渠道的推理探测并入定时测试，间隔可配到 0.5 分钟（30 秒）
+const MIN_AUTO_TEST_MINUTES = 0.5
 
 const positiveInt = (t: (key: string) => string) =>
   z.coerce
@@ -97,10 +98,12 @@ const createChannelHealthSchema = (
       AutomaticDisableStatusCodes: z.string(),
       monitor_setting: z.object({
         auto_test_channel_enabled: z.boolean(),
-        auto_test_channel_minutes: z.coerce
-          .number()
-          .int()
-          .min(1, t('Interval must be at least 1 minute')),
+        auto_test_channel_minutes: z.coerce.number().min(
+          MIN_AUTO_TEST_MINUTES,
+          t('Interval must be at least {{seconds}} seconds', {
+            seconds: MIN_AUTO_TEST_MINUTES * 60,
+          })
+        ),
         channel_test_concurrency: z.coerce
           .number()
           .int(t('Enter a positive integer'))
@@ -122,18 +125,8 @@ const createChannelHealthSchema = (
           ),
         external_channel_fast_probe_fail_threshold: positiveInt(t),
         external_channel_fast_probe_recover_threshold: positiveInt(t),
-        external_channel_slow_probe_enabled: z.boolean(),
-        external_channel_slow_probe_seconds: z.coerce
-          .number()
-          .int(t('Enter a positive integer'))
-          .min(
-            MIN_SLOW_PROBE_SECONDS,
-            t('Interval must be at least {{seconds}} seconds', {
-              seconds: MIN_SLOW_PROBE_SECONDS,
-            })
-          ),
-        external_channel_slow_probe_fail_threshold: positiveInt(t),
-        external_channel_slow_probe_recover_threshold: positiveInt(t),
+        external_channel_inference_fail_threshold: positiveInt(t),
+        external_channel_inference_recover_threshold: positiveInt(t),
       }),
     })
     .superRefine((values, ctx) => {
@@ -177,22 +170,18 @@ type NormalizedChannelHealthValues = {
   'monitor_setting.external_channel_fast_probe_seconds': number
   'monitor_setting.external_channel_fast_probe_fail_threshold': number
   'monitor_setting.external_channel_fast_probe_recover_threshold': number
-  'monitor_setting.external_channel_slow_probe_enabled': boolean
-  'monitor_setting.external_channel_slow_probe_seconds': number
-  'monitor_setting.external_channel_slow_probe_fail_threshold': number
-  'monitor_setting.external_channel_slow_probe_recover_threshold': number
+  'monitor_setting.external_channel_inference_fail_threshold': number
+  'monitor_setting.external_channel_inference_recover_threshold': number
 }
 
-/** 外部渠道探测的 8 个 monitor_setting 子键：表单嵌套字段名与 option key 后缀相同 */
+/** 外部渠道健康态的 6 个 monitor_setting 子键：表单嵌套字段名与 option key 后缀相同 */
 const externalProbeFields = [
   'external_channel_fast_probe_enabled',
   'external_channel_fast_probe_seconds',
   'external_channel_fast_probe_fail_threshold',
   'external_channel_fast_probe_recover_threshold',
-  'external_channel_slow_probe_enabled',
-  'external_channel_slow_probe_seconds',
-  'external_channel_slow_probe_fail_threshold',
-  'external_channel_slow_probe_recover_threshold',
+  'external_channel_inference_fail_threshold',
+  'external_channel_inference_recover_threshold',
 ] as const
 type ExternalProbeField = (typeof externalProbeFields)[number]
 type ExternalProbeValues = {
@@ -505,8 +494,8 @@ export function ChannelHealthSection({
                         <FormControl>
                           <Input
                             type='number'
-                            min={1}
-                            step={1}
+                            min={MIN_AUTO_TEST_MINUTES}
+                            step={MIN_AUTO_TEST_MINUTES}
                             {...safeNumberFieldProps(field)}
                           />
                         </FormControl>
@@ -580,11 +569,22 @@ export function ChannelHealthSection({
             <h4 className='text-sm font-medium'>
               {t('External channel probes')}
             </h4>
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Only channels marked as external are probed. A failed probe pauses dispatch to that channel without changing its status; it resumes automatically after enough successes.'
-              )}
-            </p>
+            <div className='text-muted-foreground space-y-1 text-sm'>
+              <p>
+                {t(
+                  'External channels are judged only by this health state: failures pause dispatch without changing the channel status, and dispatch resumes automatically after recovery. Auto-disable rules do not apply to single-key external channels.'
+                )}
+              </p>
+              <p>
+                {form.watch('monitor_setting.auto_test_channel_enabled')
+                  ? t(
+                      'Scheduled channel tests check external channels in every test mode.'
+                    )
+                  : t(
+                      'Scheduled channel tests are off, so external channels are judged by live traffic only.'
+                    )}
+              </p>
+            </div>
             <SettingsFormGrid>
               <SettingsControlGroup>
                 <FormField
@@ -678,56 +678,22 @@ export function ChannelHealthSection({
               </SettingsControlGroup>
 
               <SettingsControlGroup>
-                <FormField
-                  control={form.control}
-                  name='monitor_setting.external_channel_slow_probe_enabled'
-                  render={({ field }) => (
-                    <SettingsSwitchItem>
-                      <SettingsSwitchContent>
-                        <FormLabel>{t('Inference probes')}</FormLabel>
-                        <FormDescription>
-                          {t(
-                            'Send a real test request through the channel. Transport errors and 5xx during normal traffic count toward the same threshold; 401 and balance failures pause dispatch at once; 429, other 4xx and gateway-side errors are ignored. One successful request resumes dispatch. External channels are skipped by scheduled channel tests while this is on.'
-                          )}
-                        </FormDescription>
-                      </SettingsSwitchContent>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </SettingsSwitchItem>
-                  )}
-                />
+                <div className='flex min-w-0 flex-col gap-1'>
+                  <p className='text-sm font-medium'>{t('Inference health')}</p>
+                  <p className='text-muted-foreground text-sm'>
+                    {t(
+                      'Scheduled channel tests send a real request with the channel test model, and live traffic counts too. Transport errors and 5xx count toward the threshold; 401 and balance failures pause dispatch at once; 429, other 4xx and gateway-side errors are ignored. One successful request resumes dispatch.'
+                    )}
+                  </p>
+                </div>
                 <SettingsControlChildren
                   role='group'
-                  aria-label={t('Inference probe options')}
-                  className='grid gap-x-5 gap-y-4 lg:grid-cols-3'
+                  aria-label={t('Inference health options')}
+                  className='grid gap-x-5 gap-y-4 lg:grid-cols-2'
                 >
                   <FormField
                     control={form.control}
-                    name='monitor_setting.external_channel_slow_probe_seconds'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          {t('Inference probe interval (seconds)')}
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            min={MIN_SLOW_PROBE_SECONDS}
-                            step={1}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name='monitor_setting.external_channel_slow_probe_fail_threshold'
+                    name='monitor_setting.external_channel_inference_fail_threshold'
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
@@ -747,7 +713,7 @@ export function ChannelHealthSection({
                   />
                   <FormField
                     control={form.control}
-                    name='monitor_setting.external_channel_slow_probe_recover_threshold'
+                    name='monitor_setting.external_channel_inference_recover_threshold'
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>

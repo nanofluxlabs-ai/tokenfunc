@@ -45,6 +45,11 @@ relay.group_saturated: "当前分组负载已饱和，请稍后再试，或升�
 relay.group_upstream_saturated: "当前分组上游负载已饱和，请稍后再试"
 relay.retry_get_channel_failed: "获取分组 {{.Group}} 下模型 {{.Model}} 的可用渠道失败（retry）: {{.Error}}"
 relay.retry_no_available_channel: "分组 {{.Group}} 下模型 {{.Model}} 的可用渠道不存在（retry）"
+# TokenFunc：上游错误策略兜底文案
+upstream_error.provider_fault: "上游服务暂时不可用，请稍后重试"
+upstream_error.rate_limited: "上游服务限流中，请稍后重试"
+upstream_error.content_policy: "请求被上游内容安全策略拒绝"
+upstream_error.client_error: "上游服务拒绝了该请求，请检查请求参数"
 relay.access_token_unsupported: "暂不支持使用 access token"
 relay.request_rejected: "请求被策略拒绝"
 relay.request_plugin_failed: "请求处理插件执行失败"

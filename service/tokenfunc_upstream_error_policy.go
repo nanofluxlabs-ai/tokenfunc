@@ -2,12 +2,15 @@ package service
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -238,6 +241,63 @@ func upstreamErrorCodeCandidates(err *types.NewAPIError) []string {
 		add(relayError.Type)
 	}
 	return candidates
+}
+
+// upstreamErrorRetryAfterSeconds 兜底 429 / 5xx 时给客户端的保守重试间隔
+const upstreamErrorRetryAfterSeconds = 2
+
+// ApplyUpstreamErrorFallback 在写响应前把动作为 fallback 的上游错误换成统一错误体（含 request id）。
+// 只在最终出口调用一次：退款、插件上报、错误日志都已基于原始错误完成。
+// 不改写的情况：无分类 / observe 模式 / 动作是 passthrough / 最终错误已被本地错误替换（如无可用渠道）。
+func ApplyUpstreamErrorFallback(c *gin.Context, format types.RelayFormat, err *types.NewAPIError, requestID string) *types.NewAPIError {
+	verdict, ok := UpstreamErrorVerdictOf(c)
+	if !ok || err == nil || !verdict.Enforce || verdict.Action.Response != operation_setting.UpstreamErrorResponseFallback {
+		return err
+	}
+	if source := RelayErrorSource(err); source != operation_setting.UpstreamErrorSourceUpstream && source != operation_setting.UpstreamErrorSourceTransport {
+		return err
+	}
+	status := verdict.Action.FallbackStatus
+	if status == 0 {
+		status = err.StatusCode
+	}
+	message := common.MessageWithRequestId(i18n.T(c, upstreamErrorFallbackMessageKey(verdict.Category)), requestID)
+	if (status == http.StatusTooManyRequests || status >= 500) && c.Writer != nil && !c.Writer.Written() {
+		c.Header("Retry-After", strconv.Itoa(upstreamErrorRetryAfterSeconds))
+	}
+	options := []types.NewAPIErrorOptions{types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog()}
+	openaiType, claudeType, code := upstreamErrorFallbackTypes(verdict.Category)
+	if format == types.RelayFormatClaude {
+		return types.WithClaudeError(types.ClaudeError{Type: claudeType, Message: message}, status, options...)
+	}
+	return types.WithOpenAIError(types.OpenAIError{Message: message, Type: openaiType, Code: code}, status, options...)
+}
+
+func upstreamErrorFallbackMessageKey(category operation_setting.UpstreamErrorCategory) string {
+	switch category {
+	case operation_setting.UpstreamErrorRateLimit:
+		return i18n.MsgUpstreamErrorRateLimited
+	case operation_setting.UpstreamErrorContentPolicy:
+		return i18n.MsgUpstreamErrorContentPolicy
+	case operation_setting.UpstreamErrorClientError:
+		return i18n.MsgUpstreamErrorClientError
+	default:
+		return i18n.MsgUpstreamErrorProviderFault
+	}
+}
+
+// upstreamErrorFallbackTypes 返回兜底错误体的 OpenAI type、Claude type 与网关自己的 code（SDK 按标准 type 处理）
+func upstreamErrorFallbackTypes(category operation_setting.UpstreamErrorCategory) (openaiType, claudeType, code string) {
+	switch category {
+	case operation_setting.UpstreamErrorRateLimit:
+		return "rate_limit_error", "rate_limit_error", "upstream_rate_limited"
+	case operation_setting.UpstreamErrorContentPolicy:
+		return "invalid_request_error", "invalid_request_error", "upstream_content_policy"
+	case operation_setting.UpstreamErrorClientError:
+		return "invalid_request_error", "invalid_request_error", "upstream_client_error"
+	default:
+		return "server_error", "api_error", "upstream_provider_fault"
+	}
 }
 
 // upstreamErrorCategoryOf 给 PolicyEvent 用：无分类时返回空串（omitempty）

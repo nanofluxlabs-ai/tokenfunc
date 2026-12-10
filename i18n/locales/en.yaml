@@ -44,6 +44,11 @@ relay.group_saturated: "The current group is at capacity. Please try again later
 relay.group_upstream_saturated: "The upstream of the current group is at capacity. Please try again later"
 relay.retry_get_channel_failed: "Failed to get available channel for model {{.Model}} under group {{.Group}} (retry): {{.Error}}"
 relay.retry_no_available_channel: "No available channel for model {{.Model}} under group {{.Group}} (retry)"
+# TokenFunc: upstream error policy fallback messages
+upstream_error.provider_fault: "The upstream service is temporarily unavailable, please retry later"
+upstream_error.rate_limited: "The upstream service is rate limited, please retry later"
+upstream_error.content_policy: "The request was rejected by the upstream content safety policy"
+upstream_error.client_error: "The upstream service rejected the request, please check the request parameters"
 relay.access_token_unsupported: "Access tokens are not supported here"
 relay.request_rejected: "Request rejected by policy"
 relay.request_plugin_failed: "A request plugin failed"

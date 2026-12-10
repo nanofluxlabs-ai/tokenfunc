@@ -146,6 +146,78 @@ func TestClassifyUpstreamErrorStoresVerdictInContext(t *testing.T) {
 	assert.False(t, ok, "a later attempt without a verdict clears the previous one")
 }
 
+func TestApplyUpstreamErrorFallback(t *testing.T) {
+	original := openAIUpstreamError(403, "", "", "status_code=403, insufficient balance")
+	newContext := func(verdict *UpstreamErrorVerdict) (*gin.Context, *httptest.ResponseRecorder) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		if verdict != nil {
+			c.Set(upstreamErrorVerdictContextKey, *verdict)
+		}
+		return c, recorder
+	}
+	providerFault := UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.DefaultUpstreamErrorActions()[operation_setting.UpstreamErrorProviderFault], Enforce: true}
+
+	t.Run("openai format gets a 503 with the gateway's own code and request id", func(t *testing.T) {
+		c, recorder := newContext(&providerFault)
+		result := ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, original, "req-1")
+		require.NotSame(t, original, result)
+		assert.Equal(t, 503, result.StatusCode)
+		body := result.ToOpenAIError()
+		assert.Equal(t, "server_error", body.Type)
+		assert.Equal(t, "upstream_provider_fault", body.Code)
+		assert.Contains(t, body.Message, "(request id: req-1)")
+		assert.NotContains(t, body.Message, "insufficient balance")
+		assert.Equal(t, "2", recorder.Header().Get("Retry-After"))
+		assert.True(t, types.IsSkipRetryError(result))
+		assert.False(t, types.IsRecordErrorLog(result), "the original error already wrote the error log")
+	})
+	t.Run("claude format uses the standard api_error type", func(t *testing.T) {
+		c, _ := newContext(&providerFault)
+		result := ApplyUpstreamErrorFallback(c, types.RelayFormatClaude, original, "req-2")
+		body := result.ToClaudeError()
+		assert.Equal(t, "api_error", body.Type)
+		assert.Contains(t, body.Message, "(request id: req-2)")
+		assert.NotContains(t, body.Message, "insufficient balance")
+	})
+	t.Run("rate limit keeps 429 semantics", func(t *testing.T) {
+		verdict := UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorRateLimit, Action: operation_setting.DefaultUpstreamErrorActions()[operation_setting.UpstreamErrorRateLimit], Enforce: true}
+		c, recorder := newContext(&verdict)
+		result := ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, openAIUpstreamError(429, "rate_limit_error", "", "Rate limit reached"), "req-3")
+		assert.Equal(t, 429, result.StatusCode)
+		assert.Equal(t, "rate_limit_error", result.ToOpenAIError().Type)
+		assert.Equal(t, "upstream_rate_limited", result.ToOpenAIError().Code)
+		assert.Equal(t, "2", recorder.Header().Get("Retry-After"))
+	})
+	t.Run("fallback status 0 keeps the upstream status", func(t *testing.T) {
+		verdict := UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorContentPolicy, Action: operation_setting.UpstreamErrorAction{Response: operation_setting.UpstreamErrorResponseFallback}, Enforce: true}
+		c, recorder := newContext(&verdict)
+		result := ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, openAIUpstreamError(400, "", "content_filter", "filtered"), "req-4")
+		assert.Equal(t, 400, result.StatusCode)
+		assert.Equal(t, "upstream_content_policy", result.ToOpenAIError().Code)
+		assert.Empty(t, recorder.Header().Get("Retry-After"), "4xx other than 429 gets no Retry-After")
+	})
+	t.Run("passthrough, observe, missing verdict and local errors are untouched", func(t *testing.T) {
+		passthrough := providerFault
+		passthrough.Action = operation_setting.UpstreamErrorAction{Response: operation_setting.UpstreamErrorResponsePassthrough}
+		c, _ := newContext(&passthrough)
+		assert.Same(t, original, ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, original, "req"))
+
+		observe := providerFault
+		observe.Enforce = false
+		c, _ = newContext(&observe)
+		assert.Same(t, original, ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, original, "req"))
+
+		c, _ = newContext(nil)
+		assert.Same(t, original, ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, original, "req"))
+
+		local := types.NewErrorWithStatusCode(errors.New("no available channel"), types.ErrorCodeGetChannelFailed, http.StatusServiceUnavailable)
+		c, _ = newContext(&providerFault)
+		assert.Same(t, local, ApplyUpstreamErrorFallback(c, types.RelayFormatOpenAI, local, "req"), "a final local error keeps its own message")
+	})
+}
+
 func TestStrictSessionBreakoutClearsBindingAndRebindsOnSuccess(t *testing.T) {
 	setting := operation_setting.GetChannelAffinitySetting()
 	previousSwitch := setting.SwitchOnSuccess

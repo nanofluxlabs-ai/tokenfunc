@@ -24,6 +24,12 @@ const (
 	MsgRateLimitReached      = "rate_limit.reached"
 	MsgRateLimitTotalReached = "rate_limit.total_reached"
 
+	// TokenFunc 二开：上游错误策略兜底文案（按类别）
+	MsgUpstreamErrorProviderFault = "upstream_error.provider_fault"
+	MsgUpstreamErrorRateLimited   = "upstream_error.rate_limited"
+	MsgUpstreamErrorContentPolicy = "upstream_error.content_policy"
+	MsgUpstreamErrorClientError   = "upstream_error.client_error"
+
 	MsgDistributorInvalidRequest               = "distributor.invalid_request"
 	MsgDistributorInvalidChannelId             = "distributor.invalid_channel_id"
 	MsgDistributorChannelDisabled              = "distributor.channel_disabled"

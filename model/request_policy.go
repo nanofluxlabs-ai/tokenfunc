@@ -30,6 +30,8 @@ type RequestPolicySnapshot struct {
 	DisableKeywords []string
 	AutoDisable     bool
 	Options         map[string]string
+	// TokenFunc 二开：上游错误策略，由 ParseUpstreamErrorOptions 保证非 nil
+	UpstreamError *operation_setting.UpstreamErrorSetting
 }
 
 var requestPolicySnapshot atomic.Pointer[RequestPolicySnapshot]
@@ -41,6 +43,8 @@ func requestPolicyDefaultOptions() map[string]string {
 	for prefix, value := range map[string]any{
 		"channel_affinity_setting.": operation_setting.GetChannelAffinitySetting(),
 		"monitor_setting.":          operation_setting.GetMonitorSetting(),
+		// TokenFunc 二开：上游错误策略
+		"tokenfunc_upstream_error_setting.": operation_setting.GetUpstreamErrorSetting(),
 	} {
 		fields, err := config.ConfigToMap(value)
 		if err != nil {
@@ -71,9 +75,10 @@ func IsRequestPolicyOption(key string) bool {
 	case "AutomaticEnableChannelEnabled", "ChannelDisableThreshold", "monitor_setting.auto_test_channel_enabled", "monitor_setting.auto_test_channel_minutes", "monitor_setting.channel_test_concurrency", "monitor_setting.channel_test_mode", "RetryTimes", "AutomaticRetryStatusCodes", "AutomaticDisableChannelEnabled", "AutomaticDisableStatusCodes", "AutomaticDisableKeywords":
 		return true
 	}
-	// TokenFunc 二开：外部渠道探测配置与响应头过滤设置也归请求策略管
+	// TokenFunc 二开：外部渠道探测、响应头过滤设置与上游错误策略也归请求策略管
 	return slices.Contains(response_header_setting.OptionKeys, key) ||
-		slices.Contains(operation_setting.ExternalProbeOptionKeys, key)
+		slices.Contains(operation_setting.ExternalProbeOptionKeys, key) ||
+		slices.Contains(operation_setting.UpstreamErrorOptionKeys, key)
 }
 
 func CurrentRequestPolicy() *RequestPolicySnapshot {
@@ -167,6 +172,10 @@ func BuildRequestPolicy(options map[string]string) (*RequestPolicySnapshot, erro
 		return nil, fmt.Errorf("invalid channel test mode")
 	}
 	if err := operation_setting.ValidateExternalProbeOptions(raw); err != nil {
+		return nil, err
+	}
+	// TokenFunc 二开：上游错误策略整体校验后进快照
+	if snapshot.UpstreamError, err = operation_setting.ParseUpstreamErrorOptions(raw); err != nil {
 		return nil, err
 	}
 

@@ -117,6 +117,30 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 			assert.Equal(t, "2", option.Value)
 			LoadOptionsFromDatabase()
 			assert.Equal(t, "strict", CurrentRequestPolicy().Affinity.SessionMode, "a failed save keeps the persisted global mode")
+
+			// TokenFunc 二开：上游错误策略走同一条白名单、校验、快照链路
+			for _, key := range operation_setting.UpstreamErrorOptionKeys {
+				assert.True(t, IsRequestPolicyOption(key), key)
+			}
+			assert.Equal(t, operation_setting.UpstreamErrorModeOff, CurrentRequestPolicy().UpstreamError.Mode, "the default mode keeps upstream behaviour")
+			upstreamRules := `[{"name":"relay throttled","category":"rate_limit","status_codes":["403"],"keywords":["too many requests"],"future_field":1}]`
+			require.NoError(t, UpdateRequestPolicyOptions(map[string]string{
+				"tokenfunc_upstream_error_setting.mode":    "observe",
+				"tokenfunc_upstream_error_setting.rules":   upstreamRules,
+				"tokenfunc_upstream_error_setting.actions": `{"content_policy":{"retry":false,"response":"fallback"}}`,
+			}))
+			assert.Equal(t, operation_setting.UpstreamErrorModeObserve, CurrentRequestPolicy().UpstreamError.Mode)
+			require.Len(t, CurrentRequestPolicy().UpstreamError.Rules, 1)
+			assert.Equal(t, operation_setting.UpstreamErrorRateLimit, CurrentRequestPolicy().UpstreamError.Rules[0].Category)
+			assert.Equal(t, operation_setting.UpstreamErrorResponseFallback, CurrentRequestPolicy().UpstreamError.Actions[operation_setting.UpstreamErrorContentPolicy].Response)
+			assert.True(t, CurrentRequestPolicy().UpstreamError.Actions[operation_setting.UpstreamErrorProviderFault].Retry, "missing categories fall back to the defaults")
+			LoadOptionsFromDatabase()
+			assert.Equal(t, upstreamRules, CurrentRequestPolicy().Options["tokenfunc_upstream_error_setting.rules"], "rule JSON keeps extension fields across reloads")
+			snapshot = CurrentRequestPolicy()
+			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"tokenfunc_upstream_error_setting.rules": `[{"name":"bad","category":"billing","status_codes":["403"]}]`}))
+			assert.Same(t, snapshot, CurrentRequestPolicy())
+			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"tokenfunc_upstream_error_setting.cooldown_threshold": "0"}))
+			assert.Same(t, snapshot, CurrentRequestPolicy())
 		})
 	}
 }

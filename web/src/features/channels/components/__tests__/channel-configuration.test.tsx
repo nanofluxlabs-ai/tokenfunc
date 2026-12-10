@@ -1281,6 +1281,7 @@ test.each(['stacked', 'inline'])(
       type: 58,
       settings: JSON.stringify(settings),
       header_override: '{"*":true}',
+      response_header_override: '{"X-Request-Id":"{request_id}"}',
     }
     const put = vi
       .spyOn(api, 'put')
@@ -1325,6 +1326,10 @@ test.each(['stacked', 'inline'])(
     expect(JSON.parse(editingChannel.header_override ?? '{}')).toEqual({
       '*': true,
     })
+    // 响应头规则跟随保存，不被别的页签改动冲掉
+    expect(JSON.parse(editingChannel.response_header_override ?? '{}')).toEqual(
+      { 'X-Request-Id': '{request_id}' }
+    )
 
     await waitFor(() =>
       expect(

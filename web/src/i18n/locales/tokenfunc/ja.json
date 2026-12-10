@@ -1620,6 +1620,13 @@
     "Omitted entries": "省略された項目数",
     "Channel group changes": "チャネルグループの変更",
     "Model pricing changes": "モデル価格の変更",
-    "Label": "名称"
+    "Label": "名称",
+    "Response Header Override": "レスポンスヘッダー上書き",
+    "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here": "既定ではアップストリームの標準的なコンテンツ / キャッシュ系ヘッダーのみクライアントへ返します。その他はここで許可・削除・書き換えできます",
+    "Enter JSON to override response headers": "レスポンスヘッダーを上書きする JSON を入力",
+    "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "キーはヘッダー名、re:正規表現、または *。true で許可、false で削除、文字列で書き換え",
+    "Upstream header value": "アップストリームのヘッダー値",
+    "Gateway request ID": "ゲートウェイのリクエスト ID",
+    "Response header override must be valid JSON format": "レスポンスヘッダーオーバーライドは有効な JSON 形式である必要があります"
   }
 }

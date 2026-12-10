@@ -1620,6 +1620,13 @@
     "Omitted entries": "Omitted entries",
     "Channel group changes": "Channel group changes",
     "Model pricing changes": "Model pricing changes",
-    "Label": "Label"
+    "Label": "Label",
+    "Response Header Override": "Response Header Override",
+    "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here": "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here",
+    "Enter JSON to override response headers": "Enter JSON to override response headers",
+    "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Key is a header name, re:regex or *; true allows, false removes, a string rewrites",
+    "Upstream header value": "Upstream header value",
+    "Gateway request ID": "Gateway request ID",
+    "Response header override must be valid JSON format": "Response header override must be valid JSON format"
   }
 }

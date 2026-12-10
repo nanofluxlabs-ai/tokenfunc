@@ -252,6 +252,10 @@ export const channelFormSchema = z
       .string()
       .optional()
       .refine(isOptionalJsonObject, ERROR_MESSAGES.INVALID_JSON),
+    response_header_override: z
+      .string()
+      .optional()
+      .refine(isOptionalJsonObject, ERROR_MESSAGES.INVALID_JSON),
     settings: z
       .string()
       .optional()
@@ -468,6 +472,7 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   setting: '',
   param_override: '',
   header_override: '',
+  response_header_override: '',
   settings: '{}',
   other: '',
   multi_key_mode: 'single',
@@ -666,6 +671,7 @@ export function transformChannelToFormDefaults(
     setting: channel.setting || '',
     param_override: channel.param_override || '',
     header_override: channel.header_override || '',
+    response_header_override: channel.response_header_override || '',
     settings: channel.settings || '{}',
     other: channel.other || '',
     multi_key_mode: 'single',
@@ -966,6 +972,7 @@ export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
     setting: buildSettingJSON(formData),
     param_override: formData.param_override || null,
     header_override: formData.header_override || null,
+    response_header_override: formData.response_header_override || null,
     settings: buildSettingsJSON(formData),
     other: formData.other || '',
   }
@@ -1015,6 +1022,7 @@ export function transformFormDataToUpdatePayload(
     setting: buildSettingJSON(formData),
     param_override: formData.param_override || null,
     header_override: formData.header_override || null,
+    response_header_override: formData.response_header_override || null,
     settings: buildSettingsJSON(formData),
     other: formData.other || '',
   }
@@ -1041,6 +1049,7 @@ export function transformFormDataToUpdatePayload(
   payload.status_code_mapping = formData.status_code_mapping || ''
   payload.param_override = formData.param_override || ''
   payload.header_override = formData.header_override || ''
+  payload.response_header_override = formData.response_header_override || ''
 
   return payload
 }

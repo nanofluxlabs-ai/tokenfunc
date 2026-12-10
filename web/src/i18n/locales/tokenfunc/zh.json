@@ -1620,6 +1620,13 @@
     "Omitted entries": "未展示条目数",
     "Channel group changes": "渠道分组变更",
     "Model pricing changes": "模型定价变更",
-    "Label": "名称"
+    "Label": "名称",
+    "Response Header Override": "响应头覆盖",
+    "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here": "默认只把上游的标准内容 / 缓存头透给客户端，其余响应头在这里放行、删除或改写",
+    "Enter JSON to override response headers": "输入 JSON 以覆盖响应头",
+    "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "key 为头名、re:正则 或 *；true 放行、false 删除、字符串改写",
+    "Upstream header value": "上游该头的原值",
+    "Gateway request ID": "网关请求 ID",
+    "Response header override must be valid JSON format": "响应头覆盖必须是合法的 JSON 格式"
   }
 }

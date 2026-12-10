@@ -1620,6 +1620,13 @@
     "Omitted entries": "Пропущено записей",
     "Channel group changes": "Изменения групп каналов",
     "Model pricing changes": "Изменения цен моделей",
-    "Label": "Название"
+    "Label": "Название",
+    "Response Header Override": "Переопределение заголовков ответа",
+    "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here": "По умолчанию клиенту передаются только стандартные заголовки содержимого и кэша от апстрима; остальные разрешайте, удаляйте или переписывайте здесь",
+    "Enter JSON to override response headers": "Введите JSON для переопределения заголовков ответа",
+    "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Ключ — имя заголовка, re:регэксп или *; true разрешает, false удаляет, строка переписывает",
+    "Upstream header value": "Значение заголовка апстрима",
+    "Gateway request ID": "ID запроса шлюза",
+    "Response header override must be valid JSON format": "Переопределение заголовков ответа должно быть в валидном формате JSON"
   }
 }

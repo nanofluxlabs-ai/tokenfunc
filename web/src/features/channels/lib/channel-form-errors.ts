@@ -33,6 +33,7 @@ const ADVANCED_SETTINGS_FIELDS = new Set<FieldPath<ChannelFormValues>>([
   'remark',
   'param_override',
   'header_override',
+  'response_header_override',
   'status_code_mapping',
   'advanced_custom',
   'force_format',

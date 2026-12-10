@@ -329,6 +329,7 @@ const SENSITIVE_FORM_FIELDS = [
   'key_mode',
   'param_override',
   'header_override',
+  'response_header_override',
   'settings',
   'setting',
   'advanced_custom',
@@ -3113,6 +3114,83 @@ export function ChannelMutateDrawer({
                   {'{client_header:NAME}'}
                 </code>{' '}
                 — {t('Client header value')}
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* tokenfunc 二开：上游响应头回写规则，语法与请求头覆盖同构 */}
+        <FormField
+          control={form.control}
+          name='response_header_override'
+          render={({ field }) => (
+            <FormItem className='space-y-3 border-t pt-4'>
+              <div className='flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between'>
+                <div className='space-y-1'>
+                  <FormLabel>{t('Response Header Override')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here'
+                    )}
+                  </FormDescription>
+                </div>
+                <div className='flex flex-wrap gap-2'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      field.onChange(
+                        JSON.stringify(
+                          {
+                            're:^anthropic-ratelimit-.*$': true,
+                            'X-Request-Id': '{request_id}',
+                            'X-Vendor-Trace': false,
+                          },
+                          null,
+                          2
+                        )
+                      )
+                    }
+                  >
+                    {t('Fill Template')}
+                  </Button>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    onClick={() => field.onChange('')}
+                  >
+                    {t('Clear')}
+                  </Button>
+                </div>
+              </div>
+              <FormControl>
+                <JsonCodeEditor
+                  value={field.value || ''}
+                  onChange={field.onChange}
+                  name={field.name}
+                  onBlur={field.onBlur}
+                  textareaRef={field.ref}
+                  disabled={sensitiveLocked || isSubmitting}
+                  placeholder={t('Enter JSON to override response headers')}
+                  heightClassName='h-40 min-h-40 max-h-40'
+                />
+              </FormControl>
+              <FormDescription className='text-xs'>
+                {t(
+                  'Key is a header name, re:regex or *; true allows, false removes, a string rewrites'
+                )}
+                . {t('Supported variables')}:{' '}
+                <code className='bg-muted rounded px-1 py-0.5'>
+                  {'{upstream}'}
+                </code>{' '}
+                — {t('Upstream header value')},{' '}
+                <code className='bg-muted rounded px-1 py-0.5'>
+                  {'{request_id}'}
+                </code>{' '}
+                — {t('Gateway request ID')}
               </FormDescription>
               <FormMessage />
             </FormItem>

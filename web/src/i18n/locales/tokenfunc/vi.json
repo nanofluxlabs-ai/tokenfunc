@@ -1620,6 +1620,13 @@
     "Omitted entries": "Số mục bị bỏ qua",
     "Channel group changes": "Thay đổi nhóm kênh",
     "Model pricing changes": "Thay đổi giá mô hình",
-    "Label": "Tên hiển thị"
+    "Label": "Tên hiển thị",
+    "Response Header Override": "Ghi đè header phản hồi",
+    "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here": "Mặc định chỉ các header nội dung / cache chuẩn từ upstream được trả về client; cho phép, xóa hoặc ghi đè các header khác tại đây",
+    "Enter JSON to override response headers": "Nhập JSON để ghi đè header phản hồi",
+    "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Key là tên header, re:regex hoặc *; true cho phép, false xóa, chuỗi ghi đè",
+    "Upstream header value": "Giá trị header từ upstream",
+    "Gateway request ID": "ID yêu cầu của gateway",
+    "Response header override must be valid JSON format": "Ghi đè header phản hồi phải ở định dạng JSON hợp lệ"
   }
 }

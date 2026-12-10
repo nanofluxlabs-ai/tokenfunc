@@ -52,6 +52,7 @@ const SENSITIVE_UPDATE_FIELDS = [
   'openai_organization',
   'param_override',
   'header_override',
+  'response_header_override',
   'setting',
   'settings',
   'other',

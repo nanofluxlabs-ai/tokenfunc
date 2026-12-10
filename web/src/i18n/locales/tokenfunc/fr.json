@@ -1620,6 +1620,13 @@
     "Omitted entries": "Entrées omises",
     "Channel group changes": "Modifications des groupes de canaux",
     "Model pricing changes": "Modifications de tarification des modèles",
-    "Label": "Libellé"
+    "Label": "Libellé",
+    "Response Header Override": "Remplacement des en-têtes de réponse",
+    "Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here": "Par défaut, seuls les en-têtes standard de contenu et de cache de l'amont atteignent le client ; autorisez, supprimez ou réécrivez les autres ici",
+    "Enter JSON to override response headers": "Saisissez le JSON pour remplacer les en-têtes de réponse",
+    "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "La clé est un nom d'en-tête, re:regex ou * ; true autorise, false supprime, une chaîne réécrit",
+    "Upstream header value": "Valeur de l'en-tête amont",
+    "Gateway request ID": "ID de requête de la passerelle",
+    "Response header override must be valid JSON format": "La substitution des en-têtes de réponse doit être au format JSON valide"
   }
 }

@@ -21,12 +21,19 @@ import { ChannelHealthSection } from './channel-health-section'
 import type { RequestPolicySettings } from './defaults'
 import { ResponseHeadersSection } from './response-headers-section'
 import { RoutingPolicySection } from './routing-section'
+import { UpstreamErrorsSection } from './upstream-errors/upstream-errors-section'
 
 const POLICY_SECTIONS = [
   {
     id: 'routing',
     titleKey: 'Sessions and retries',
     build: () => <RoutingPolicySection />,
+  },
+  // TokenFunc 二开：上游错误策略
+  {
+    id: 'upstream-errors',
+    titleKey: 'Upstream errors',
+    build: () => <UpstreamErrorsSection />,
   },
   {
     id: 'health',

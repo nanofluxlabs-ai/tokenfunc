@@ -1,8 +1,11 @@
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import type { UpstreamErrorRule } from '@/lib/upstream-error-policy'
 
 export type PolicyConfig = {
   options: Record<string, string>
+  // TokenFunc 二开：内置上游错误识别表（只读）
+  upstream_error_builtin_rules?: UpstreamErrorRule[]
 }
 export type PolicyDecision = { action: string; reason: string; source: string }
 export type PolicyEvent = {

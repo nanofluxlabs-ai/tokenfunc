@@ -1,6 +1,20 @@
 // tokenfunc 二开的静态翻译 key 登记（动态 labelKey、文档中心注册表驱动的标题/描述等），
 // 与上游 static-keys.ts 分离，避免上游同步冲突。本文件仅作登记，无运行时引用。
 export const TOKENFUNC_STATIC_I18N_KEYS = [
+  // Upstream error policy (rule condition labels and validator messages from lib/upstream-error-policy.ts)
+  'Source',
+  'Status codes',
+  'Error codes',
+  'Keywords',
+  'Message regex',
+  'Channel types',
+  'Rule name is required',
+  'Choose a category',
+  'Invalid status code rules',
+  'Invalid regular expression',
+  'Add at least one match condition',
+  'Fallback status must be 0 or within 400-599',
+
   // Admin permission matrix: group_pricing resource (labels come from service/authz/resources_tokenfunc_group.go)
   'View group pricing',
   "Open the user groups tab and view each user group's channel group pricing.",

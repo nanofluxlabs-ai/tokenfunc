@@ -1636,6 +1636,7 @@
     "Invalid regex: {{pattern}}": "Regex invalide : {{pattern}}",
     "Rewrite value is required": "La valeur de réécriture est requise",
     "Existing JSON could not be parsed; saving will replace it": "Le JSON existant n'a pas pu être analysé ; l'enregistrement le remplacera",
-    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Les noms exacts priment sur les regex, qui priment sur « Tous les en-têtes ». La réécriture accepte {{upstream}} (valeur amont) et {{request_id}} (ID de requête de la passerelle)."
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Les noms exacts priment sur les regex, qui priment sur « Tous les en-têtes ». La réécriture accepte {{upstream}} (valeur amont) et {{request_id}} (ID de requête de la passerelle).",
+    "Response Header Name": "Nom de l'en-tête de réponse"
   }
 }

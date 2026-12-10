@@ -1636,6 +1636,7 @@
     "Invalid regex: {{pattern}}": "Неверный регэксп: {{pattern}}",
     "Rewrite value is required": "Укажите значение для перезаписи",
     "Existing JSON could not be parsed; saving will replace it": "Существующий JSON не удалось разобрать; сохранение заменит его",
-    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Точные имена важнее регэкспов, а те важнее «Все заголовки». Перезапись поддерживает {{upstream}} (значение апстрима) и {{request_id}} (ID запроса шлюза)."
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Точные имена важнее регэкспов, а те важнее «Все заголовки». Перезапись поддерживает {{upstream}} (значение апстрима) и {{request_id}} (ID запроса шлюза).",
+    "Response Header Name": "Имя заголовка ответа"
   }
 }

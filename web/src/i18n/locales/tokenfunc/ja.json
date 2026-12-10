@@ -1636,6 +1636,7 @@
     "Invalid regex: {{pattern}}": "無効な正規表現: {{pattern}}",
     "Rewrite value is required": "書き換える値は必須です",
     "Existing JSON could not be parsed; saving will replace it": "既存の JSON を解析できません。保存すると置き換えられます",
-    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "完全一致のヘッダー名が正規表現より優先され、正規表現は「すべてのヘッダー」より優先されます。書き換えでは {{upstream}}（アップストリーム値）と {{request_id}}（ゲートウェイのリクエスト ID）が使えます。"
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "完全一致のヘッダー名が正規表現より優先され、正規表現は「すべてのヘッダー」より優先されます。書き換えでは {{upstream}}（アップストリーム値）と {{request_id}}（ゲートウェイのリクエスト ID）が使えます。",
+    "Response Header Name": "レスポンスヘッダー名"
   }
 }

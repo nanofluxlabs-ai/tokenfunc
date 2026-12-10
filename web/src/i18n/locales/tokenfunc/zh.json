@@ -1636,6 +1636,7 @@
     "Invalid regex: {{pattern}}": "正则无效：{{pattern}}",
     "Rewrite value is required": "改写值不能为空",
     "Existing JSON could not be parsed; saving will replace it": "当前 JSON 无法解析，保存将覆盖它",
-    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "精确头名优先于正则，正则优先于「全部响应头」。改写支持 {{upstream}}（上游原值）与 {{request_id}}（网关请求 ID）。"
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "精确头名优先于正则，正则优先于「全部响应头」。改写支持 {{upstream}}（上游原值）与 {{request_id}}（网关请求 ID）。",
+    "Response Header Name": "响应头名称"
   }
 }

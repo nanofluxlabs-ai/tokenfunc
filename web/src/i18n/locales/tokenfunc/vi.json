@@ -1636,6 +1636,7 @@
     "Invalid regex: {{pattern}}": "Regex không hợp lệ: {{pattern}}",
     "Rewrite value is required": "Cần nhập giá trị ghi đè",
     "Existing JSON could not be parsed; saving will replace it": "Không phân tích được JSON hiện có; lưu sẽ thay thế nó",
-    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Tên header chính xác ưu tiên hơn regex, regex ưu tiên hơn \"Tất cả header\". Ghi đè hỗ trợ {{upstream}} (giá trị upstream) và {{request_id}} (ID yêu cầu của gateway)."
+    "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Tên header chính xác ưu tiên hơn regex, regex ưu tiên hơn \"Tất cả header\". Ghi đè hỗ trợ {{upstream}} (giá trị upstream) và {{request_id}} (ID yêu cầu của gateway).",
+    "Response Header Name": "Tên header phản hồi"
   }
 }

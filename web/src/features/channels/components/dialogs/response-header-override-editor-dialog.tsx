@@ -35,7 +35,7 @@ export type ResponseHeaderOverrideEditorDialogProps = {
 }
 
 const MATCH_OPTIONS: { value: ResponseHeaderRuleMatch; label: string }[] = [
-  { value: 'name', label: 'Header Name' },
+  { value: 'name', label: 'Response Header Name' },
   { value: 'regex', label: 'Regex' },
   { value: 'all', label: 'All headers' },
 ]
@@ -129,7 +129,7 @@ export function ResponseHeaderOverrideEditorDialog(
           <div className='space-y-2'>
             <div className='text-muted-foreground hidden grid-cols-[140px_1fr_120px_1fr_auto] gap-2 text-xs font-medium sm:grid'>
               <div>{t('Match')}</div>
-              <div>{t('Header Name')}</div>
+              <div>{t('Response Header Name')}</div>
               <div>{t('Action')}</div>
               <div>{t('Value')}</div>
               <div className='w-9' />
@@ -174,7 +174,7 @@ export function ResponseHeaderOverrideEditorDialog(
                       ? '^anthropic-ratelimit-.*$'
                       : 'X-Request-Id'
                   }
-                  aria-label={t('Header Name')}
+                  aria-label={t('Response Header Name')}
                 />
                 <Select
                   items={ACTION_OPTIONS.filter(

@@ -8,7 +8,7 @@
 
 ## 0. 结论与决策
 
-一句话：**外部渠道的可用性只由一个状态机裁定，证据先分「渠道级 / 模型级」再计数，模型坏只屏蔽模型，渠道坏才屏蔽渠道；周期推理测试并入上游定时测试调度器，快探只做触发器。**
+一句话：**外部渠道的可用性只由一个状态机裁定（上游自动禁用 / 自动启用对外部渠道退场），证据先分「渠道级 / 模型级」再计数，模型坏只屏蔽模型，渠道坏才屏蔽渠道，两级同一张表；周期推理测试并入上游定时测试调度器，快探只做触发器。**
 
 四个待定点，本方案直接给定（都是推荐默认，可在实施前改）：
 
@@ -18,6 +18,7 @@
 | ② | 模型级 → 渠道级升级阈值 | `min(3, 渠道模型数)` 个模型 failed，且其中 ≥ 2 个在 600s 内进入 failed | 兜住「上游整体 5xx 但还没出渠道级证据」；小渠道（≤ 3 个模型）全坏即升级 |
 | ③ | 外部渠道测试模型 | **必填一个**，留空保存时自动选基准价最低的模型并提示 | 它只回答「渠道活着吗」，模型级问题由真实流量 + 定向复探负责 |
 | ④ | 慢探是否并入上游定时测试 | **并入**，删掉 `external_slow_probe` 任务与整段设置 | 两个调度器调同一个 `testChannel`，只差处置方式；留两套必给维护者制造困惑 |
+| ⑤ | 软屏蔽与硬禁用是否合并 | **合并到软屏蔽**：外部渠道的自动禁用 / 自动启用全部由状态机接管，`channels.status` 只剩人工启停；渠道级与模型级共用一张二开表，不借 `abilities.enabled` | 见 4.3；v3 再评估把所有渠道都收进状态机、退掉 `is_external` 开关 |
 
 ## 1. 问题回顾（细节见 git 历史里本文件的上一版）
 
@@ -94,18 +95,24 @@ ignore         429；真实流量的 4xx；网关自身错误（ErrorTypeNewAPIE
 - 间隔：沿用上游 `AutoTestChannelMinutes`（float，0.5 = 30s），下限改为 0.5；生产当前慢探 300s ⇒ 迁移时写 5。
 - 一次性迁移（option 加载时）：若 `external_channel_slow_probe_enabled=true` 且 `auto_test_channel_enabled=false`，则置 `auto_test_channel_enabled=true`、`auto_test_channel_minutes = slow_seconds / 60`，并删掉旧 key；日志打一行说明。
 
-### 4.3 模型级健康态
+### 4.3 健康态单表：渠道级与模型级同一张表、同一个状态机
+
+不新建模型级表。把现有二开表 `channel_health_states` 的主键从 `channel_id` 改成 `(channel_id, model)`：`model = ''` 的行是渠道级（沿用 api / inference 两个维度），有模型名的行是模型级（只用 inference 维度字段，api 列留 unknown）。两级共用同一套字段、同一个 `applyHealthResult` 流转和同一个事件表。
 
 ```
-channel_model_health_states（PostgreSQL only）
-  channel_id int, model varchar(255)   PK(channel_id, model)
-  health varchar(16)  unknown|ok|failed
-  fail_count int, success_count int
-  last_probe_at bigint, last_error varchar(512), updated_at bigint
+channel_health_states（PostgreSQL only，二开表）
+  channel_id int, model varchar(255) default ''      PK(channel_id, model)
+  api_health, inference_health, *_fail_count, *_success_count,
+  last_*_probe_at, last_*_error, updated_at           （现有列不变）
+  failed_since bigint default 0                        （新增：进入 failed 的时间，升级规则用）
 channel_health_events 加列 model varchar(255) default ''（渠道级事件留空）
 ```
 
-进程内：`channelModelDispatchPaused map[int]map[string]struct{}`；`channelInferencePending` 语义扩为「该渠道有任何待 relay 成功清除的状态」（渠道级计数 / failed、api failed、任一模型 failed）。随写入同步、随渠道缓存周期从库重建，多实例收敛窗口与 v1 相同。
+迁移：PG `ALTER TABLE ... ADD COLUMN model`、`failed_since`，重建主键（二开表，可直接 `ALTER TABLE ... DROP CONSTRAINT / ADD PRIMARY KEY`，幂等判断已存在）；老数据 `model` 自动为 `''`，即原渠道级行，无需回填。
+
+为什么不用上游 `abilities.enabled` 承载模型级（黑鹰 12-11 问过）：那一列表达的是运营意图，管理员编辑渠道会删表重建、手动启用会一键置 true，健康态随之丢失；它没有计数器列，加列等于改上游表；`enabled=false` 让模型从 `/v1/models` 与模型广场消失，分发器按「没配」返 404，SDK 不重试，一次临时 5xx 变成客户眼里的「模型不存在」。软屏蔽返 503、模型目录不变。
+
+进程内：`channelDispatchPaused map[int]struct{}`（渠道级，现有）与 `channelModelDispatchPaused map[int]map[string]struct{}`（模型级）都由 `SaveChannelHealthState` 按行的 `model` 是否为空同步；`channelInferencePending` 语义扩为「该渠道有任何待 relay 成功清除的状态」（渠道级计数 / failed、api failed、任一模型 failed）。随渠道缓存周期从库重建，多实例收敛窗口与 v1 相同。
 
 ### 4.4 升级与降级
 
@@ -181,12 +188,13 @@ IsDispatchPaused = inference failed || 模型级命中；api 维度退出判定
    候选 → excludeDispatchPausedIDs → excludeModelPausedIDs(候选, model)
    归一化模型名回退路径同样过两道门
 DB 路径   GetChannel(group, model)
-   abilities → excludeDispatchPausedAbilities → LEFT JOIN channel_model_health_states
-   ON (channel_id, model) AND health='failed' 排除
+   abilities → excludeDispatchPausedAbilities 一次查询：
+   JOIN channel_health_states ON channel_id AND model IN ('', <请求模型>) AND inference_health='failed'
+   （model='' 命中 = 渠道级暂停，model=<请求模型> 命中 = 模型级屏蔽）
 无候选时走现有 ClassifyGroupModelAvailability：模型级屏蔽归「暂时不可用 → 503」
 ```
 
-性能：内存路径多一次 map 查找；DB 路径多一个主键 JOIN。
+性能：内存路径多一次 map 查找；DB 路径仍是一次主键 JOIN（v1 已有，只是条件多一个 `model IN`）。
 
 ## 6. 实施顺序与估时
 
@@ -197,7 +205,7 @@ P1  调度合并 + 单裁判 + 测试模型必填                               
     - ProcessChannelError 外部渠道跳过 ShouldDisableChannel
     - 外部渠道测试模型校验 + 自动选最便宜
     - 单独发版，观察 2 天
-P2  证据分层 + 模型级状态 + 升级 + 定向复探 + 分发门（影子模式默认开）      2.5 天
+P2  证据分层 + 单表主键迁移 + 模型级状态 + 升级 + 定向复探 + 分发门（影子默认开） 2.5 天
 P3  快探降为触发器 + 推理确认                                           1 天
 P4  前端（徽章 / 模型列 / 事件列 / 设置区 / 表单 / 语言包）                 2 天   与 P2-P3 并行
 灰度  P2-P4 发版后影子 1 周 → 关影子生效 → 2 周后回顾升级阈值与复探成本
@@ -207,7 +215,7 @@ P4  前端（徽章 / 模型列 / 事件列 / 设置区 / 表单 / 语言包） 
 
 ## 7. 验证与灰度
 
-- PG 测试（扩展 `service/channel_health_test.go`，不新开多层文件）：分类器 `(Verdict, Scope)` 表测；单模型 2 次 5xx 只屏蔽该模型且两条分发路径其余模型可派发；该模型 relay 成功即清；升级正反例（含 ≤ 3 模型小渠道）；渠道级 401 直达暂停；快探连败 → 确认失败即停 / 确认成功 `probe_conflict`；定向复探只探 failed 模型且受上限；影子模式不改集合；option 迁移幂等。
+- PG 测试（扩展 `service/channel_health_test.go`，不新开多层文件）：分类器 `(Verdict, Scope)` 表测；单模型 2 次 5xx 只屏蔽该模型且两条分发路径其余模型可派发；该模型 relay 成功即清；升级正反例（含 ≤ 3 模型小渠道）；渠道级 401 直达暂停；快探连败 → 确认失败即停 / 确认成功 `probe_conflict`；定向复探只探 failed 模型且受上限；影子模式不改集合；option 迁移幂等；`channel_health_states` 主键迁移幂等（启动两次无 ALTER）且老行 `model=''` 仍作为渠道级生效。
 - `controller` 测试：`selectChannelsForAutomaticTest` 外部渠道全模式入选；`testChannelForHealthCheck` 外部渠道不调 `DisableChannel`。
 - 前端 vitest：徽章聚合、模型列弱化、设置表单校验与删除项不再渲染。
 - 影子期验收指标：`model_paused` 事件数；若生效会屏蔽的 (渠道, 模型) 数；误伤率 = 被标 failed 后 5 分钟内 relay 成功的比例（目标 < 5%）；`probe_conflict` 出现的渠道（修探测地址）。
@@ -222,6 +230,7 @@ P4  前端（徽章 / 模型列 / 事件列 / 设置区 / 表单 / 语言包） 
 | 外部渠道不再被「自动禁用」，管理员习惯变化 | 徽章 + 事件给足信息；文档页说明分工 |
 | 定时测试间隔 float 分钟表达 30s 不直观 | 设置区显示换算秒数 |
 | 多实例窄窗口仍可能派发到坏模型 | 与 v1 同窗口；DB 路径实时查表无此问题 |
+| 主键从 `channel_id` 改为 `(channel_id, model)` 的迁移 | 二开 PG 表、数据量小（每渠道一行）；迁移脚本先判断约束是否已存在，启动两次验证幂等；`GetChannelHealthState(channelId)` 等渠道级读写统一加 `model = ''` 条件，靠 PG 测试兜底 |
 
 ## 9. 参考
 

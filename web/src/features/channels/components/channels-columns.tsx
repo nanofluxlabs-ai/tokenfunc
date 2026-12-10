@@ -34,10 +34,10 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { CopyButton } from '@/components/copy-button'
 import { BadgeListCell } from '@/components/data-table'
+import { TruncatedCell } from '@/components/data-table/core/truncated-cell'
 import { ProviderBadge } from '@/components/provider-badge'
 import { StatusBadge, type StatusBadgeProps } from '@/components/status-badge'
 import { TableId } from '@/components/table-id'
-import { TruncatedText } from '@/components/truncated-text'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -788,11 +788,25 @@ export function useChannelsColumns(
             <div className='flex max-w-full min-w-0 items-center gap-2'>
               <div className='flex max-w-full min-w-0 flex-col gap-1'>
                 <div className='flex max-w-full min-w-0 items-center gap-1.5'>
-                  <TruncatedText
-                    text={sensitiveVisible ? name : SENSITIVE_MASK}
-                    className='font-medium'
-                    maxWidth='max-w-full'
-                  />
+                  {/* tokenfunc 二开：hover 渠道名同时显示创建时间 */}
+                  <TruncatedCell
+                    className='max-w-full font-medium'
+                    tooltipContent={
+                      sensitiveVisible ? (
+                        <div className='space-y-1 text-xs'>
+                          <div className='wrap-anywhere'>{name}</div>
+                          {channel.created_time > 0 && (
+                            <div className='text-muted-foreground'>
+                              {t('Created:')}{' '}
+                              {formatTimestampToDate(channel.created_time)}
+                            </div>
+                          )}
+                        </div>
+                      ) : undefined
+                    }
+                  >
+                    {sensitiveVisible ? name : SENSITIVE_MASK}
+                  </TruncatedCell>
                   {isPassThrough && (
                     <TooltipProvider delay={100}>
                       <Tooltip>

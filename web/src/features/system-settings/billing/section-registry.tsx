@@ -143,7 +143,6 @@ const BILLING_SECTIONS = [
             settings['payment_setting.epay_merchant_private_key'],
           EpayPlatformPublicKey:
             settings['payment_setting.epay_platform_public_key'],
-          Price: settings.Price,
           MinTopUp: settings.MinTopUp,
           CustomCallbackAddress: settings.CustomCallbackAddress,
           PayMethods: settings.PayMethods,
@@ -184,6 +183,7 @@ const BILLING_SECTIONS = [
         }}
         waffoPancakeProvisionedStoreID={settings.WaffoPancakeStoreID ?? ''}
         waffoPancakeProvisionedProductID={settings.WaffoPancakeProductID ?? ''}
+        peggedExchangeRate={settings.USDExchangeRate}
         complianceDefaults={{
           confirmed: settings['payment_setting.compliance_confirmed'] ?? false,
           termsVersion:

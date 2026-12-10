@@ -39,6 +39,21 @@ export type UpdateOptionResponse = {
   message: string
 }
 
+/** tokenfunc 二开：挂牌汇率参考行情 */
+export type ExchangeRateReference = {
+  source: string
+  date: string
+  market_rate: number
+  suggested_rate: number
+  current_rate: number
+}
+
+export type ExchangeRateReferenceResponse = {
+  success: boolean
+  message?: string
+  data?: ExchangeRateReference
+}
+
 export interface PasskeyDomainChange {
   rp_id: string
   legacy_rp_ids: string
@@ -315,7 +330,6 @@ export type BillingSettings = {
   PayAddress: string
   EpayId: string
   EpayKey: string
-  Price: number
   MinTopUp: number
   CustomCallbackAddress: string
   PayMethods: string

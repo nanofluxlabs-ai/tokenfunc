@@ -34,15 +34,12 @@ export function usePricingData(enabled = true) {
     enabled,
   })
 
-  // Ensure rates never reach zero to prevent division errors
-  const priceRate = useMemo(
-    () => Math.max((status?.price as number) ?? 1, 0.001),
-    [status?.price]
-  )
+  // 充值价已并入挂牌汇率：priceRate 与 usdExchangeRate 是同一个数，「按充值价显示」的系数恒为 1；下限避免除零
   const usdExchangeRate = useMemo(
-    () => Math.max((status?.usd_exchange_rate as number) ?? priceRate, 0.001),
-    [status?.usd_exchange_rate, priceRate]
+    () => Math.max((status?.usd_exchange_rate as number) ?? 1, 0.001),
+    [status?.usd_exchange_rate]
   )
+  const priceRate = usdExchangeRate
 
   const models = useMemo(() => {
     if (!data?.data || !data?.vendors) return []

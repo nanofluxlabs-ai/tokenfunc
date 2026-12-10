@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "保留任务首次运行后，这里会按天列出归档记录。",
     "Default discount": "默认折扣",
     "Default discount (%)": "默认折扣（%）",
-    "Default exchange rate (1 USD = N CNY)": "默认汇率（1 USD = N CNY）",
     "Default validity (days)": "默认有效期（天）",
     "Default {{d}}%, meaning official price × {{d}}%": "默认 {{d}}%，表示官方价 × {{d}}%",
     "Delete group \"{{name}}\"?": "删除分组「{{name}}」？",
@@ -1637,6 +1636,24 @@
     "Rewrite value is required": "改写值不能为空",
     "Existing JSON could not be parsed; saving will replace it": "当前 JSON 无法解析，保存将覆盖它",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "精确头名优先于正则，正则优先于「全部响应头」。改写支持 {{upstream}}（上游原值）与 {{request_id}}（网关请求 ID）。",
-    "Response Header Name": "响应头名称"
+    "Response Header Name": "响应头名称",
+    "Pegged exchange rate (1 USD = N CNY)": "挂牌汇率（1 USD = N CNY）",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "用于人民币充值计价、人民币展示、报价单默认汇率与渠道余额折算。调整只影响之后的充值与人民币展示数值，不改变已计费的额度。",
+    "Fetch reference rate": "获取参考汇率",
+    "Fetching reference rate...": "正在获取参考汇率…",
+    "Failed to fetch the reference exchange rate": "获取参考汇率失败",
+    "Market rate {{rate}} ({{source}}, {{date}})": "市场价 {{rate}}（{{source}}，{{date}}）",
+    "Suggested pegged rate {{rate}}": "建议挂牌价 {{rate}}",
+    "Apply suggested rate": "应用建议值",
+    "Defaults to the pegged exchange rate in system settings": "默认取系统设置中的挂牌汇率",
+    "Top-up price has been merged into the USD exchange rate": "充值价已并入挂牌汇率",
+    "Display currency": "展示货币",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民币金额按挂牌汇率 1 USD = {{rate}} CNY 折算，历史记录按当前汇率重估",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY（平台挂牌汇率）",
+    "Display Currency": "展示货币",
+    "Top-up price (CNY per USD)": "充值价格（每 1 美元额度的人民币）",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "只读。充值价格即挂牌汇率，请在「计费与支付 > 货币与展示」中修改。",
+    "Follow site ({{currency}})": "跟随站点（{{currency}}）",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "用于全站的余额、日志和模型价格。人民币按挂牌汇率 1 USD = {{rate}} CNY 折算，计费仍以美元额度结算。"
   }
 }

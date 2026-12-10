@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { toIntlLocale } from '@/i18n/languages'
+import { getCurrencyDisplay } from '@/lib/currency'
 import {
   formatCompactNumber,
   formatLogQuota,
@@ -35,6 +36,7 @@ import {
 } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { getLogStats, getUserLogStats } from '../api'
 import { DEFAULT_LOG_STATS } from '../constants'
@@ -88,6 +90,17 @@ export function CommonLogsStats() {
   const { isAdminView: isAdmin } = useLogsViewScope()
   const searchParams = route.useSearch()
   const { sensitiveVisible } = useUsageLogsContext()
+  // 订阅货币配置：广场切换 USD / CNY 后这里的金额与折算提示要跟着变
+  const currency = useSystemConfigStore((state) => state.config.currency)
+  const { meta: currencyMeta } = getCurrencyDisplay()
+  // 消耗记录只存额度不存当时汇率，人民币是按当前挂牌汇率折算出来的，提示用户历史数字会随汇率重估
+  const cnyConversionNote =
+    currencyMeta.kind === 'currency' && currencyMeta.currencyCode === 'CNY'
+      ? t(
+          'CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate',
+          { rate: currency.usdExchangeRate.toFixed(2) }
+        )
+      : undefined
 
   const { data, isLoading } = useQuery({
     queryKey: ['usage-logs-stats', isAdmin, searchParams],
@@ -146,13 +159,22 @@ export function CommonLogsStats() {
         value={masked(formatLogQuota(stats.net_quota))}
         accent='bg-sky-500/70'
         hint={
-          stats.refund_quota > 0 && sensitiveVisible ? (
-            <HintRows
-              rows={[
-                [t('Consumed'), formatLogQuota(stats.consume_quota)],
-                [t('Refunded'), formatLogQuota(stats.refund_quota)],
-              ]}
-            />
+          (stats.refund_quota > 0 && sensitiveVisible) || cnyConversionNote ? (
+            <div className='space-y-1.5'>
+              {stats.refund_quota > 0 && sensitiveVisible && (
+                <HintRows
+                  rows={[
+                    [t('Consumed'), formatLogQuota(stats.consume_quota)],
+                    [t('Refunded'), formatLogQuota(stats.refund_quota)],
+                  ]}
+                />
+              )}
+              {cnyConversionNote && (
+                <p className='text-muted-foreground max-w-[18rem] text-xs'>
+                  {cnyConversionNote}
+                </p>
+              )}
+            </div>
           ) : undefined
         }
       />

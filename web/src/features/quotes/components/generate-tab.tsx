@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Markdown } from '@/components/ui/markdown'
+import { useSystemConfig } from '@/hooks/use-system-config'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -36,8 +37,10 @@ export function GenerateTab(props: GenerateTabProps) {
   const [discounts, setDiscounts] = useState<Record<string, number>>(() =>
     Object.fromEntries(groups.map((g) => [g.key, g.default_discount]))
   )
+  // 默认取平台挂牌汇率，与充值、人民币展示同一个数；合同另有约定时在这里改单笔
+  const { currency } = useSystemConfig()
   const [exchangeRate, setExchangeRate] = useState(
-    props.config.meta.default_exchange_rate
+    currency?.usdExchangeRate || 1
   )
   const [validityDays, setValidityDays] = useState(
     props.config.meta.default_validity_days
@@ -153,7 +156,8 @@ export function GenerateTab(props: GenerateTabProps) {
               t('Exchange rate USD→CNY'),
               exchangeRate,
               setExchangeRate,
-              { min: 1, max: 20, step: 0.01 }
+              { min: 1, max: 20, step: 0.01 },
+              t('Defaults to the pegged exchange rate in system settings')
             )}
             {numberField(
               'quote-validity-days',

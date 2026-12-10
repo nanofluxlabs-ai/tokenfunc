@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -61,6 +62,9 @@ func TestKeyUsageEndpoints(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, body)
 		data := body["data"].(map[string]any)
 		assert.EqualValues(t, 4, data["total"])
+		assert.EqualValues(t, common.QuotaPerUnit, data["quota_per_unit"], "公开用量页也拿到额度换算口径")
+		assert.EqualValues(t, operation_setting.USDExchangeRate, data["usd_exchange_rate"])
+		assert.Equal(t, operation_setting.GetQuotaDisplayType(), data["display_currency"])
 		items := data["items"].([]any)
 		require.Len(t, items, 2)
 		assert.EqualValues(t, 10, items[0].(map[string]any)["quota"])

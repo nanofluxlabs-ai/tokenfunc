@@ -67,7 +67,6 @@ export type QuoteMeta = {
   sample_claude_model_id: string
   sample_gpt_model_id: string
   exchange_rate_note: string
-  default_exchange_rate: number
   default_validity_days: number
 }
 

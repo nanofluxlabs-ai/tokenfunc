@@ -99,7 +99,8 @@ func GetStatus(c *gin.Context) {
 		"password_login_encryption_enabled": common.PasswordLoginEncryptionEnabled,
 
 		"usd_exchange_rate": operation_setting.USDExchangeRate,
-		"price":             operation_setting.Price,
+		// price 是旧前端读取充值价的字段名，充值价已并入挂牌汇率；保留一个版本后删除
+		"price":             operation_setting.USDExchangeRate,
 		"stripe_unit_price": setting.StripeUnitPrice,
 
 		// 面板启用开关

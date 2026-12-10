@@ -126,6 +126,8 @@ export interface UserSettings {
   channel_notify_enabled?: boolean
   /** Preferred interface/API response language */
   language?: string
+  /** tokenfunc 二开：额度展示货币偏好，USD / CNY，空或缺省跟随站点 */
+  quota_display_currency?: 'USD' | 'CNY' | ''
 }
 
 /**
@@ -168,6 +170,8 @@ export interface UpdateUserSettingsRequest {
   record_ip_log?: boolean
   upstream_model_update_notify_enabled?: boolean
   channel_notify_enabled?: boolean
+  /** tokenfunc 二开：额度展示货币偏好，空串跟随站点 */
+  quota_display_currency?: 'USD' | 'CNY' | ''
 }
 
 /**

@@ -827,6 +827,29 @@ func UpdateSelf(c *gin.Context) {
 		return
 	}
 
+	// TokenFunc 二开：额度展示货币偏好（USD / CNY / 空=跟随站点），与语言偏好同样走 /api/user/self
+	if currency, exists := requestData["quota_display_currency"]; exists && !passwordRequested {
+		currencyStr, ok := currency.(string)
+		if !ok || !dto.IsValidQuotaDisplayCurrency(currencyStr) {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		userId := c.GetInt("id")
+		user, err := model.GetUserById(userId, false)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		currentSetting := user.GetSetting()
+		currentSetting.QuotaDisplayCurrency = currencyStr
+		if err := model.UpdateUserSetting(user.Id, currentSetting); err != nil {
+			common.ApiErrorT(c, "Update failed")
+			return
+		}
+		common.ApiSuccessT(c, "Update successful", nil)
+		return
+	}
+
 	// 检查是否是语言偏好更新请求
 	if language, langExists := requestData["language"]; langExists && !passwordRequested {
 		userId := c.GetInt("id")
@@ -1349,6 +1372,8 @@ type UpdateUserSettingRequest struct {
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
 	RecordIpLog                      bool    `json:"record_ip_log"`
+	// QuotaDisplayCurrency 额度展示货币偏好（TokenFunc 二开）；指针：旧客户端不带这个字段时保持原值
+	QuotaDisplayCurrency *string `json:"quota_display_currency,omitempty"`
 }
 
 func UpdateUserSetting(c *gin.Context) {
@@ -1361,6 +1386,10 @@ func UpdateUserSetting(c *gin.Context) {
 	// 验证预警类型
 	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify {
 		common.ApiErrorT(c, "Invalid warning type")
+		return
+	}
+	if req.QuotaDisplayCurrency != nil && !dto.IsValidQuotaDisplayCurrency(*req.QuotaDisplayCurrency) {
+		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 
@@ -1447,6 +1476,9 @@ func UpdateUserSetting(c *gin.Context) {
 	settings.RecordIpLog = req.RecordIpLog
 	if req.QuotaWarningEnabled != nil {
 		settings.QuotaWarningEnabled = req.QuotaWarningEnabled
+	}
+	if req.QuotaDisplayCurrency != nil {
+		settings.QuotaDisplayCurrency = *req.QuotaDisplayCurrency
 	}
 	if user.Role >= common.RoleAdminUser {
 		if req.UpstreamModelUpdateNotifyEnabled != nil {

@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "Дни появятся здесь после первого запуска задачи хранения.",
     "Default discount": "Скидка по умолчанию",
     "Default discount (%)": "Скидка по умолчанию (%)",
-    "Default exchange rate (1 USD = N CNY)": "Курс по умолчанию (1 USD = N CNY)",
     "Default validity (days)": "Срок действия по умолчанию (дней)",
     "Default {{d}}%, meaning official price × {{d}}%": "По умолчанию {{d}}%, т.е. официальная цена × {{d}}%",
     "Delete group \"{{name}}\"?": "Удалить группу «{{name}}»?",
@@ -1637,6 +1636,24 @@
     "Rewrite value is required": "Укажите значение для перезаписи",
     "Existing JSON could not be parsed; saving will replace it": "Существующий JSON не удалось разобрать; сохранение заменит его",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Точные имена важнее регэкспов, а те важнее «Все заголовки». Перезапись поддерживает {{upstream}} (значение апстрима) и {{request_id}} (ID запроса шлюза).",
-    "Response Header Name": "Имя заголовка ответа"
+    "Response Header Name": "Имя заголовка ответа",
+    "Pegged exchange rate (1 USD = N CNY)": "Фиксированный курс (1 USD = N CNY)",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Используется для цены пополнения в CNY, отображения в CNY, курса по умолчанию в коммерческих предложениях и пересчёта баланса каналов. Изменение влияет только на будущие пополнения и отображаемые суммы в CNY; списанная квота не меняется.",
+    "Fetch reference rate": "Получить справочный курс",
+    "Fetching reference rate...": "Получение справочного курса…",
+    "Failed to fetch the reference exchange rate": "Не удалось получить справочный курс",
+    "Market rate {{rate}} ({{source}}, {{date}})": "Рыночный курс {{rate}} ({{source}}, {{date}})",
+    "Suggested pegged rate {{rate}}": "Рекомендуемый фиксированный курс {{rate}}",
+    "Apply suggested rate": "Применить рекомендацию",
+    "Defaults to the pegged exchange rate in system settings": "По умолчанию используется фиксированный курс из системных настроек",
+    "Top-up price has been merged into the USD exchange rate": "Цена пополнения объединена с фиксированным курсом",
+    "Display currency": "Валюта отображения",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Суммы в CNY пересчитаны по фиксированному курсу 1 USD = {{rate}} CNY; прошлые записи переоцениваются по текущему курсу",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (фиксированный курс)",
+    "Display Currency": "Валюта отображения",
+    "Top-up price (CNY per USD)": "Цена пополнения (CNY за USD)",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Только чтение. Цена пополнения равна фиксированному курсу; меняйте её в разделе «Биллинг > Валюта и отображение».",
+    "Follow site ({{currency}})": "Как на сайте ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Используется для балансов, журналов и цен моделей на всём сайте. CNY пересчитывается по фиксированному курсу 1 USD = {{rate}} CNY; биллинг остаётся в квоте USD."
   }
 }

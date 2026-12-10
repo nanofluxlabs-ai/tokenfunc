@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "初回の保持タスク実行後にここに日ごとの記録が表示されます。",
     "Default discount": "既定割引",
     "Default discount (%)": "既定割引（%）",
-    "Default exchange rate (1 USD = N CNY)": "既定為替レート（1 USD = N CNY）",
     "Default validity (days)": "既定有効期間（日）",
     "Default {{d}}%, meaning official price × {{d}}%": "既定 {{d}}%（公式価格 × {{d}}%）",
     "Delete group \"{{name}}\"?": "グループ「{{name}}」を削除しますか？",
@@ -1637,6 +1636,24 @@
     "Rewrite value is required": "書き換える値は必須です",
     "Existing JSON could not be parsed; saving will replace it": "既存の JSON を解析できません。保存すると置き換えられます",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "完全一致のヘッダー名が正規表現より優先され、正規表現は「すべてのヘッダー」より優先されます。書き換えでは {{upstream}}（アップストリーム値）と {{request_id}}（ゲートウェイのリクエスト ID）が使えます。",
-    "Response Header Name": "レスポンスヘッダー名"
+    "Response Header Name": "レスポンスヘッダー名",
+    "Pegged exchange rate (1 USD = N CNY)": "固定レート（1 USD = N CNY）",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "人民元チャージの価格、人民元表示、見積書の既定レート、チャネル残高の換算に使います。変更は今後のチャージと表示上の人民元額にのみ影響し、課金済みのクォータは変わりません。",
+    "Fetch reference rate": "参考レートを取得",
+    "Fetching reference rate...": "参考レートを取得中…",
+    "Failed to fetch the reference exchange rate": "参考レートの取得に失敗しました",
+    "Market rate {{rate}} ({{source}}, {{date}})": "市場レート {{rate}}（{{source}}、{{date}}）",
+    "Suggested pegged rate {{rate}}": "推奨固定レート {{rate}}",
+    "Apply suggested rate": "推奨値を適用",
+    "Defaults to the pegged exchange rate in system settings": "既定ではシステム設定の固定レートを使用します",
+    "Top-up price has been merged into the USD exchange rate": "チャージ価格は固定レートに統合されました",
+    "Display currency": "表示通貨",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民元の金額は固定レート 1 USD = {{rate}} CNY で換算され、過去の記録も現在のレートで再評価されます",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY（固定レート）",
+    "Display Currency": "表示通貨",
+    "Top-up price (CNY per USD)": "チャージ価格（1 USD あたりの CNY）",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "読み取り専用。チャージ価格は固定レートと同じです。変更は「課金 > 通貨と表示」で行ってください。",
+    "Follow site ({{currency}})": "サイトに従う（{{currency}}）",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "サイト全体の残高・ログ・モデル価格に使われます。人民元は固定レート 1 USD = {{rate}} CNY で換算され、課金は USD クォータのままです。"
   }
 }

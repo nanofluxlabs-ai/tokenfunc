@@ -159,12 +159,23 @@ export function parseCurrencyDisplayType(
   return isCurrencyDisplayType(value) ? value : fallback
 }
 
+/**
+ * tokenfunc 二开：实际生效的展示类型。浏览者在模型广场选的 USD / CNY（设备级）优先于站点设置；
+ * 直接读 store 判断展示类型的组件也要走这里，否则会与格式化结果不一致。
+ */
+export function getEffectiveDisplayType(
+  currency: Pick<CurrencyConfig, 'quotaDisplayType' | 'viewerDisplayType'>
+): CurrencyDisplayType {
+  return currency.viewerDisplayType ?? currency.quotaDisplayType
+}
+
 function getConfig(): CurrencyConfig {
   const { config } = useSystemConfigStore.getState()
   const currency = config?.currency ?? DEFAULT_CURRENCY_CONFIG
   return {
     ...DEFAULT_CURRENCY_CONFIG,
     ...currency,
+    quotaDisplayType: getEffectiveDisplayType(currency),
     quotaPerUnit:
       currency?.quotaPerUnit && currency.quotaPerUnit > 0
         ? currency.quotaPerUnit

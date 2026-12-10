@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "Days appear here after the first retention run.",
     "Default discount": "Default discount",
     "Default discount (%)": "Default discount (%)",
-    "Default exchange rate (1 USD = N CNY)": "Default exchange rate (1 USD = N CNY)",
     "Default validity (days)": "Default validity (days)",
     "Default {{d}}%, meaning official price × {{d}}%": "Default {{d}}%, meaning official price × {{d}}%",
     "Delete group \"{{name}}\"?": "Delete group \"{{name}}\"?",
@@ -1637,6 +1636,24 @@
     "Rewrite value is required": "Rewrite value is required",
     "Existing JSON could not be parsed; saving will replace it": "Existing JSON could not be parsed; saving will replace it",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).",
-    "Response Header Name": "Response Header Name"
+    "Response Header Name": "Response Header Name",
+    "Pegged exchange rate (1 USD = N CNY)": "Pegged exchange rate (1 USD = N CNY)",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.",
+    "Fetch reference rate": "Fetch reference rate",
+    "Fetching reference rate...": "Fetching reference rate...",
+    "Failed to fetch the reference exchange rate": "Failed to fetch the reference exchange rate",
+    "Market rate {{rate}} ({{source}}, {{date}})": "Market rate {{rate}} ({{source}}, {{date}})",
+    "Suggested pegged rate {{rate}}": "Suggested pegged rate {{rate}}",
+    "Apply suggested rate": "Apply suggested rate",
+    "Defaults to the pegged exchange rate in system settings": "Defaults to the pegged exchange rate in system settings",
+    "Top-up price has been merged into the USD exchange rate": "Top-up price has been merged into the USD exchange rate",
+    "Display currency": "Display currency",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (pegged rate)",
+    "Display Currency": "Display Currency",
+    "Top-up price (CNY per USD)": "Top-up price (CNY per USD)",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.",
+    "Follow site ({{currency}})": "Follow site ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota."
   }
 }

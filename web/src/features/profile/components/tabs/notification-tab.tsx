@@ -32,6 +32,7 @@ import {
   SettingsControlGroup,
   SettingsSwitchField,
 } from '@/features/system-settings/components/settings-form-layout'
+import { applyDisplayCurrencyPreference } from '@/hooks/use-display-currency-preference'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import {
   formatQuota,
@@ -40,6 +41,7 @@ import {
 } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { ROLE } from '@/lib/roles'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { updateUserSettings } from '../../api'
 import { NOTIFICATION_METHODS } from '../../constants'
@@ -110,6 +112,8 @@ export function NotificationTab({
       const response = await updateUserSettings(notificationSettings)
 
       if (response.success) {
+        // 展示货币是全站生效的偏好，保存成功后立刻同步到本地 store 与登录态，不等下次刷新
+        applyDisplayCurrencyPreference(settings.quota_display_currency)
         toast.success(t('Settings updated successfully'))
         onUpdate()
       } else {
@@ -129,6 +133,11 @@ export function NotificationTab({
   const channelNotifyEnabled =
     settings.channel_notify_enabled ?? role >= ROLE.SUPER_ADMIN
   const tokensOnly = getCurrencyDisplay().meta.kind === 'tokens'
+  // 展示货币行：站点展示类型与挂牌汇率用于文案；挂牌汇率还是占位 1 时不提供 CNY
+  const siteCurrency = useSystemConfigStore((state) => state.config.currency)
+  const siteDisplayType = siteCurrency.quotaDisplayType
+  const peggedRate = siteCurrency.usdExchangeRate
+  const cnyAvailable = peggedRate > 1
 
   return (
     <div className='space-y-4 sm:space-y-6'>
@@ -435,6 +444,57 @@ export function NotificationTab({
               updateField('accept_unset_model_ratio_model', checked)
             }
           />
+        </div>
+
+        {/* tokenfunc 二开：展示货币偏好，与「接受未定价模型」同级，随本表单一起保存；模型广场的 USD / CNY 快捷切换写的是同一项 */}
+        <div className='flex items-start justify-between gap-3 rounded-lg border p-3 sm:items-center sm:p-4'>
+          <div className='space-y-0.5'>
+            <Label id='displayCurrencyLabel'>{t('Display Currency')}</Label>
+            <p className='text-muted-foreground text-xs sm:text-sm'>
+              {t(
+                'Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.',
+                { rate: peggedRate.toFixed(2) }
+              )}
+            </p>
+          </div>
+          {/* 选中项用实心按钮高亮，与模型广场的 USD / CNY 快捷切换一致 */}
+          <div
+            role='group'
+            aria-labelledby='displayCurrencyLabel'
+            className='bg-muted/60 inline-flex h-8 shrink-0 items-center rounded-lg border p-0.5'
+          >
+            {(
+              [
+                {
+                  value: '' as const,
+                  label: t('Follow site ({{currency}})', {
+                    currency: siteDisplayType,
+                  }),
+                },
+                { value: 'USD' as const, label: 'USD' },
+                ...(cnyAvailable
+                  ? [{ value: 'CNY' as const, label: 'CNY' }]
+                  : []),
+              ] as const
+            ).map((option) => {
+              const isActive = settings.quota_display_currency === option.value
+              return (
+                <Button
+                  key={option.value || 'site'}
+                  type='button'
+                  variant={isActive ? 'default' : 'ghost'}
+                  size='sm'
+                  aria-pressed={isActive}
+                  className='h-full px-2.5 text-xs'
+                  onClick={() =>
+                    updateField('quota_display_currency', option.value)
+                  }
+                >
+                  {option.label}
+                </Button>
+              )
+            })}
+          </div>
         </div>
       </div>
 

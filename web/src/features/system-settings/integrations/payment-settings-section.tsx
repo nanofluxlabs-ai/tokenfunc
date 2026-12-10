@@ -116,7 +116,6 @@ const paymentSchema = z.object({
   EpaySignType: z.string(),
   EpayMerchantPrivateKey: z.string(),
   EpayPlatformPublicKey: z.string(),
-  Price: z.coerce.number().min(0),
   MinTopUp: z.coerce.number().min(0),
   CustomCallbackAddress: z
     .string()
@@ -216,6 +215,8 @@ type PaymentSettingsSectionProps = {
   waffoPancakeProvisionedStoreID?: string
   waffoPancakeProvisionedProductID?: string
   complianceDefaults: PaymentComplianceDefaults
+  /** tokenfunc 二开：挂牌汇率（1 USD = N CNY），充值价只读引用它，在「货币与展示」修改 */
+  peggedExchangeRate: number
 }
 
 function parseWaffoPayMethods(value: string): PayMethod[] {
@@ -234,6 +235,7 @@ export function PaymentSettingsSection({
   waffoPancakeProvisionedStoreID,
   waffoPancakeProvisionedProductID,
   complianceDefaults,
+  peggedExchangeRate,
 }: PaymentSettingsSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -438,7 +440,6 @@ export function PaymentSettingsSection({
       EpaySignType: values.EpaySignType,
       EpayMerchantPrivateKey: values.EpayMerchantPrivateKey.trim(),
       EpayPlatformPublicKey: values.EpayPlatformPublicKey.trim(),
-      Price: values.Price,
       MinTopUp: values.MinTopUp,
       CustomCallbackAddress: removeTrailingSlash(values.CustomCallbackAddress),
       PayMethods: values.PayMethods.trim(),
@@ -483,7 +484,6 @@ export function PaymentSettingsSection({
       EpaySignType: initialRef.current.EpaySignType,
       EpayMerchantPrivateKey: initialRef.current.EpayMerchantPrivateKey.trim(),
       EpayPlatformPublicKey: initialRef.current.EpayPlatformPublicKey.trim(),
-      Price: initialRef.current.Price,
       MinTopUp: initialRef.current.MinTopUp,
       CustomCallbackAddress: removeTrailingSlash(
         initialRef.current.CustomCallbackAddress
@@ -563,10 +563,6 @@ export function PaymentSettingsSection({
         key: 'payment_setting.epay_sign_type',
         value: sanitized.EpaySignType,
       })
-    }
-
-    if (sanitized.Price !== initial.Price) {
-      updates.push({ key: 'Price', value: sanitized.Price })
     }
 
     if (sanitized.MinTopUp !== initial.MinTopUp) {
@@ -947,31 +943,24 @@ export function PaymentSettingsSection({
                 </div>
 
                 <div className='grid gap-6 md:grid-cols-2'>
-                  <FormField
-                    control={form.control}
-                    name='Price'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          {t('Price (local currency / USD)')}
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='0.01'
-                            min={0}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'How much to charge for each US dollar of balance (Epay)'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {/* 充值价只读：数值就是挂牌汇率，避免再出现第二个汇率；改动去「货币与展示」 */}
+                  <FormItem>
+                    <FormLabel>{t('Top-up price (CNY per USD)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        readOnly
+                        aria-readonly='true'
+                        value={peggedExchangeRate}
+                        className='bg-muted/40'
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.'
+                      )}
+                    </FormDescription>
+                  </FormItem>
 
                   <FormField
                     control={form.control}

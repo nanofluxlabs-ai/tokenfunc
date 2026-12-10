@@ -12,6 +12,9 @@ import (
 
 const retiredThemeOptionKey = "theme.frontend"
 
+// retiredTopUpPriceOptionKey 上游的充值售价 Price 已并入挂牌汇率 USDExchangeRate；库里的旧行不再发布，也不再接受写入
+const retiredTopUpPriceOptionKey = "Price"
+
 type legacyOptionTransform func(string) (string, error)
 
 // MigrateRetiredFrontendOptions normalizes options that belonged to the

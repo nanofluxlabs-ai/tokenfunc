@@ -37,7 +37,6 @@ const defaults: PaymentValues = {
   EpaySignType: 'MD5',
   EpayMerchantPrivateKey: '',
   EpayPlatformPublicKey: '',
-  Price: 7.3,
   MinTopUp: 1,
   CustomCallbackAddress: '',
   PayMethods: '[]',
@@ -62,6 +61,7 @@ function PaymentFixture(props: { values: PaymentValues }) {
       <div ref={setActions} />
       <PaymentSettingsSection
         defaultValues={props.values}
+        peggedExchangeRate={6.68}
         waffoDefaultValues={{
           WaffoEnabled: false,
           WaffoApiKey: '',

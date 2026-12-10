@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "Les jours apparaissent ici après la première exécution de la rétention.",
     "Default discount": "Remise par défaut",
     "Default discount (%)": "Remise par défaut (%)",
-    "Default exchange rate (1 USD = N CNY)": "Taux de change par défaut (1 USD = N CNY)",
     "Default validity (days)": "Validité par défaut (jours)",
     "Default {{d}}%, meaning official price × {{d}}%": "Par défaut {{d}} %, soit prix officiel × {{d}} %",
     "Delete group \"{{name}}\"?": "Supprimer le groupe « {{name}} » ?",
@@ -1637,6 +1636,24 @@
     "Rewrite value is required": "La valeur de réécriture est requise",
     "Existing JSON could not be parsed; saving will replace it": "Le JSON existant n'a pas pu être analysé ; l'enregistrement le remplacera",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Les noms exacts priment sur les regex, qui priment sur « Tous les en-têtes ». La réécriture accepte {{upstream}} (valeur amont) et {{request_id}} (ID de requête de la passerelle).",
-    "Response Header Name": "Nom de l'en-tête de réponse"
+    "Response Header Name": "Nom de l'en-tête de réponse",
+    "Pegged exchange rate (1 USD = N CNY)": "Taux de change fixé (1 USD = N CNY)",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Utilisé pour le prix des recharges en CNY, l'affichage en CNY, le taux par défaut des devis et la conversion des soldes de canaux. Le modifier n'affecte que les recharges futures et les montants CNY affichés ; le quota facturé ne change jamais.",
+    "Fetch reference rate": "Obtenir le taux de référence",
+    "Fetching reference rate...": "Récupération du taux de référence…",
+    "Failed to fetch the reference exchange rate": "Impossible de récupérer le taux de référence",
+    "Market rate {{rate}} ({{source}}, {{date}})": "Taux du marché {{rate}} ({{source}}, {{date}})",
+    "Suggested pegged rate {{rate}}": "Taux fixé suggéré {{rate}}",
+    "Apply suggested rate": "Appliquer la suggestion",
+    "Defaults to the pegged exchange rate in system settings": "Par défaut, le taux fixé des paramètres système est utilisé",
+    "Top-up price has been merged into the USD exchange rate": "Le prix de recharge a été fusionné avec le taux de change",
+    "Display currency": "Devise d'affichage",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Les montants en CNY sont convertis au taux fixé 1 USD = {{rate}} CNY ; l'historique est réévalué au taux actuel",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (taux fixé)",
+    "Display Currency": "Devise d'affichage",
+    "Top-up price (CNY per USD)": "Prix de recharge (CNY par USD)",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Lecture seule. Le prix de recharge est égal au taux fixé ; modifiez-le dans Facturation > Devise et affichage.",
+    "Follow site ({{currency}})": "Suivre le site ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Utilisé pour les soldes, les journaux et les prix des modèles sur tout le site. Le CNY est converti au taux fixé 1 USD = {{rate}} CNY ; la facturation reste en quota USD."
   }
 }

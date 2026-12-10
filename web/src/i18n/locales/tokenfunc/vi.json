@@ -1637,6 +1637,15 @@
     "Rewrite value is required": "Cần nhập giá trị ghi đè",
     "Existing JSON could not be parsed; saving will replace it": "Không phân tích được JSON hiện có; lưu sẽ thay thế nó",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Tên header chính xác ưu tiên hơn regex, regex ưu tiên hơn \"Tất cả header\". Ghi đè hỗ trợ {{upstream}} (giá trị upstream) và {{request_id}} (ID yêu cầu của gateway).",
-    "Response Header Name": "Tên header phản hồi"
+    "Response Header Name": "Tên header phản hồi",
+    "Response headers": "Header phản hồi",
+    "Default upstream response header allowlist": "Danh sách header phản hồi upstream được cho phép mặc định",
+    "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.": "Header phản hồi upstream ngoài danh sách này bị loại bỏ trước khi đến client. Quy tắc ghi đè header phản hồi của kênh vẫn có thể cho phép, xóa hoặc ghi đè từng header.",
+    "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.": "Mỗi dòng một tên header, không phân biệt hoa thường. Giữ lại Content-Type; X-Reasoning-Included và X-Codex-Turn-State là bắt buộc với Codex CLI.",
+    "Invalid header name: {{names}}": "Tên header không hợp lệ: {{names}}",
+    "Pass Through Response Headers": "Chuyển tiếp header phản hồi",
+    "Forward every upstream response header to the client; may expose the upstream provider": "Chuyển tiếp toàn bộ header phản hồi upstream cho client; có thể lộ nhà cung cấp upstream",
+    "Fix the Response Header Override JSON first": "Hãy sửa JSON ghi đè header phản hồi trước",
+    "The default allowlist is managed on the Request processing page": "Danh sách cho phép mặc định được quản lý ở trang Xử lý yêu cầu"
   }
 }

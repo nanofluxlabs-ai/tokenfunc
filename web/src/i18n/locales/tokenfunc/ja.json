@@ -1637,6 +1637,15 @@
     "Rewrite value is required": "書き換える値は必須です",
     "Existing JSON could not be parsed; saving will replace it": "既存の JSON を解析できません。保存すると置き換えられます",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "完全一致のヘッダー名が正規表現より優先され、正規表現は「すべてのヘッダー」より優先されます。書き換えでは {{upstream}}（アップストリーム値）と {{request_id}}（ゲートウェイのリクエスト ID）が使えます。",
-    "Response Header Name": "レスポンスヘッダー名"
+    "Response Header Name": "レスポンスヘッダー名",
+    "Response headers": "レスポンスヘッダー",
+    "Default upstream response header allowlist": "アップストリームレスポンスヘッダーの既定許可リスト",
+    "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.": "このリストにないアップストリームのレスポンスヘッダーはクライアントに届く前に破棄されます。チャネルのレスポンスヘッダー上書きルールで個別に許可・削除・書き換えできます。",
+    "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.": "1 行に 1 つのヘッダー名、大文字小文字は区別しません。Content-Type は残してください。X-Reasoning-Included と X-Codex-Turn-State は Codex CLI が必要とします。",
+    "Invalid header name: {{names}}": "無効なヘッダー名: {{names}}",
+    "Pass Through Response Headers": "レスポンスヘッダーをパススルー",
+    "Forward every upstream response header to the client; may expose the upstream provider": "アップストリームの全レスポンスヘッダーをクライアントへ渡します。上流プロバイダーが露出する可能性があります",
+    "Fix the Response Header Override JSON first": "まずレスポンスヘッダー上書きの JSON を修正してください",
+    "The default allowlist is managed on the Request processing page": "既定の許可リストは「リクエスト処理」ページで管理します"
   }
 }

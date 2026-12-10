@@ -1637,6 +1637,15 @@
     "Rewrite value is required": "改寫值不能為空",
     "Existing JSON could not be parsed; saving will replace it": "目前 JSON 無法解析，儲存將覆蓋它",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "精確標頭名優先於正則，正則優先於「全部回應頭」。改寫支援 {{upstream}}（上游原值）與 {{request_id}}（閘道請求 ID）。",
-    "Response Header Name": "回應頭名稱"
+    "Response Header Name": "回應頭名稱",
+    "Response headers": "回應頭",
+    "Default upstream response header allowlist": "上游回應頭預設放行名單",
+    "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.": "不在名單內的上游回應頭在到達用戶端前被丟棄。渠道的「回應頭覆蓋」仍可對單個標頭放行、刪除或改寫。",
+    "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.": "一行一個標頭名，不區分大小寫。請保留 Content-Type；X-Reasoning-Included 與 X-Codex-Turn-State 是 Codex CLI 依賴的。",
+    "Invalid header name: {{names}}": "標頭名無效：{{names}}",
+    "Pass Through Response Headers": "透傳上游回應頭",
+    "Forward every upstream response header to the client; may expose the upstream provider": "把上游的全部回應頭透給用戶端，可能暴露上游供應商",
+    "Fix the Response Header Override JSON first": "請先修正回應頭覆蓋的 JSON",
+    "The default allowlist is managed on the Request processing page": "預設放行名單在「請求處理」頁維護"
   }
 }

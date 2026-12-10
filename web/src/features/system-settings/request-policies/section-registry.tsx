@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createSectionRegistry } from '../utils/section-registry'
 import { ChannelHealthSection } from './channel-health-section'
 import type { RequestPolicySettings } from './defaults'
+import { ResponseHeadersSection } from './response-headers-section'
 import { RoutingPolicySection } from './routing-section'
 
 const POLICY_SECTIONS = [
@@ -32,6 +33,14 @@ const POLICY_SECTIONS = [
     titleKey: 'Channel health',
     build: (settings: RequestPolicySettings) => (
       <ChannelHealthSection defaultValues={settings} />
+    ),
+  },
+  {
+    // tokenfunc 二开：上游响应头默认放行名单
+    id: 'response-headers',
+    titleKey: 'Response headers',
+    build: (settings: RequestPolicySettings) => (
+      <ResponseHeadersSection defaultValues={settings} />
     ),
   },
 ] as const

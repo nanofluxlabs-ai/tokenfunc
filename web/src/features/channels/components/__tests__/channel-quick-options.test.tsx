@@ -168,6 +168,35 @@ describe('header passthrough quick option', () => {
     expect(saved[0].header_override).toBe('')
   })
 
+  // tokenfunc 二开：响应头透传开关写入 response_header_override 的 "*" 规则，不需要确认
+  test('response header switch toggles the wildcard rule in response_header_override without confirmation', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.fn(() => Promise.resolve(true))
+    const saved: ChannelFormValues[] = []
+    render(
+      <QuickOptionsHarness
+        values={{
+          response_header_override: '{"X-Tokenwoo-Request-Id": false}',
+        }}
+        confirm={confirm}
+        onSave={(values) => saved.push(values)}
+      />
+    )
+    const toggle = screen.getByRole('switch', {
+      name: 'Pass Through Response Headers',
+    })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    expect(confirm).not.toHaveBeenCalled()
+    await waitFor(() => expect(toggle).toBeChecked())
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(JSON.parse(saved[0].response_header_override ?? '')).toEqual({
+      '*': true,
+      'X-Tokenwoo-Request-Id': false,
+    })
+  })
+
   test('disabling removes the wildcard rule immediately without asking', async () => {
     const user = userEvent.setup()
     const confirm = vi.fn(() => Promise.resolve(true))

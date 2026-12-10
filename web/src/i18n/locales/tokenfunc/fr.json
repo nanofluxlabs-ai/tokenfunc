@@ -1637,6 +1637,15 @@
     "Rewrite value is required": "La valeur de réécriture est requise",
     "Existing JSON could not be parsed; saving will replace it": "Le JSON existant n'a pas pu être analysé ; l'enregistrement le remplacera",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Les noms exacts priment sur les regex, qui priment sur « Tous les en-têtes ». La réécriture accepte {{upstream}} (valeur amont) et {{request_id}} (ID de requête de la passerelle).",
-    "Response Header Name": "Nom de l'en-tête de réponse"
+    "Response Header Name": "Nom de l'en-tête de réponse",
+    "Response headers": "En-têtes de réponse",
+    "Default upstream response header allowlist": "Liste d'autorisation par défaut des en-têtes de réponse amont",
+    "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.": "Les en-têtes de réponse amont hors de cette liste sont supprimés avant d'atteindre le client. Les règles de remplacement des en-têtes de réponse d'un canal peuvent toujours autoriser, supprimer ou réécrire des en-têtes individuels.",
+    "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.": "Un nom d'en-tête par ligne, insensible à la casse. Conservez Content-Type ; X-Reasoning-Included et X-Codex-Turn-State sont requis par Codex CLI.",
+    "Invalid header name: {{names}}": "Nom d'en-tête invalide : {{names}}",
+    "Pass Through Response Headers": "Transmettre les en-têtes de réponse",
+    "Forward every upstream response header to the client; may expose the upstream provider": "Transmet tous les en-têtes de réponse amont au client ; peut révéler le fournisseur amont",
+    "Fix the Response Header Override JSON first": "Corrigez d'abord le JSON de remplacement des en-têtes de réponse",
+    "The default allowlist is managed on the Request processing page": "La liste d'autorisation par défaut se gère sur la page Traitement des requêtes"
   }
 }

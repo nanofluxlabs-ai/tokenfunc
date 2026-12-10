@@ -45,8 +45,30 @@ export type HealthSettings = {
   'monitor_setting.external_channel_slow_probe_fail_threshold': number
   'monitor_setting.external_channel_slow_probe_recover_threshold': number
 }
+// TokenFunc 二开：上游响应头默认放行名单（与后端 setting/response_header_setting.DefaultAllowlist 一致）
+export const DEFAULT_RESPONSE_HEADER_ALLOWLIST = [
+  'Content-Type',
+  'Content-Encoding',
+  'Content-Language',
+  'Content-Disposition',
+  'Content-Range',
+  'Accept-Ranges',
+  'Cache-Control',
+  'Expires',
+  'Pragma',
+  'ETag',
+  'Last-Modified',
+  'Retry-After',
+  'Vary',
+  'X-Reasoning-Included',
+  'X-Codex-Turn-State',
+].join('\n')
+export type ResponseHeaderSettings = {
+  'response_header_setting.default_allowlist': string
+}
 export type RequestPolicySettings = RetrySettings &
   HealthSettings &
+  ResponseHeaderSettings &
   Pick<ChannelAffinitySettings, keyof ChannelAffinitySettings>
 
 export const defaultRequestPolicySettings: RequestPolicySettings = {
@@ -77,4 +99,6 @@ export const defaultRequestPolicySettings: RequestPolicySettings = {
   'channel_affinity_setting.max_entries': 100000,
   'channel_affinity_setting.default_ttl_seconds': 3600,
   'channel_affinity_setting.rules': '[]',
+  'response_header_setting.default_allowlist':
+    DEFAULT_RESPONSE_HEADER_ALLOWLIST,
 }

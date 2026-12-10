@@ -1637,6 +1637,15 @@
     "Rewrite value is required": "Укажите значение для перезаписи",
     "Existing JSON could not be parsed; saving will replace it": "Существующий JSON не удалось разобрать; сохранение заменит его",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Точные имена важнее регэкспов, а те важнее «Все заголовки». Перезапись поддерживает {{upstream}} (значение апстрима) и {{request_id}} (ID запроса шлюза).",
-    "Response Header Name": "Имя заголовка ответа"
+    "Response Header Name": "Имя заголовка ответа",
+    "Response headers": "Заголовки ответа",
+    "Default upstream response header allowlist": "Список разрешённых по умолчанию заголовков ответа апстрима",
+    "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.": "Заголовки ответа апстрима вне этого списка отбрасываются до клиента. Правила канала в переопределении заголовков ответа по-прежнему могут разрешать, удалять или переписывать отдельные заголовки.",
+    "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.": "По одному имени заголовка в строке, без учёта регистра. Оставьте Content-Type; X-Reasoning-Included и X-Codex-Turn-State нужны Codex CLI.",
+    "Invalid header name: {{names}}": "Неверное имя заголовка: {{names}}",
+    "Pass Through Response Headers": "Передавать заголовки ответа",
+    "Forward every upstream response header to the client; may expose the upstream provider": "Передаёт клиенту все заголовки ответа апстрима; может раскрыть провайдера",
+    "Fix the Response Header Override JSON first": "Сначала исправьте JSON переопределения заголовков ответа",
+    "The default allowlist is managed on the Request processing page": "Список по умолчанию настраивается на странице обработки запросов"
   }
 }

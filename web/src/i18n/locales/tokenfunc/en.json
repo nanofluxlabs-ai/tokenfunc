@@ -1637,6 +1637,15 @@
     "Rewrite value is required": "Rewrite value is required",
     "Existing JSON could not be parsed; saving will replace it": "Existing JSON could not be parsed; saving will replace it",
     "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).": "Exact header names win over regex rules, which win over \"All headers\". Rewrite supports {{upstream}} (upstream value) and {{request_id}} (gateway request ID).",
-    "Response Header Name": "Response Header Name"
+    "Response Header Name": "Response Header Name",
+    "Response headers": "Response headers",
+    "Default upstream response header allowlist": "Default upstream response header allowlist",
+    "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.": "Upstream response headers outside this list are dropped before reaching the client. Channel rules in Response Header Override can still allow, remove or rewrite individual headers.",
+    "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.": "One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.",
+    "Invalid header name: {{names}}": "Invalid header name: {{names}}",
+    "Pass Through Response Headers": "Pass Through Response Headers",
+    "Forward every upstream response header to the client; may expose the upstream provider": "Forward every upstream response header to the client; may expose the upstream provider",
+    "Fix the Response Header Override JSON first": "Fix the Response Header Override JSON first",
+    "The default allowlist is managed on the Request processing page": "The default allowlist is managed on the Request processing page"
   }
 }

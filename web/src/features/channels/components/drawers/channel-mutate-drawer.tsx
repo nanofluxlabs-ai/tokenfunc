@@ -3136,6 +3136,10 @@ export function ChannelMutateDrawer({
                     {t(
                       'Only standard content and cache headers from the upstream reach the client by default; allow, remove or rewrite the rest here'
                     )}
+                    {'. '}
+                    {t(
+                      'The default allowlist is managed on the Request processing page'
+                    )}
                   </FormDescription>
                 </div>
                 <div className='flex flex-wrap gap-2'>

@@ -73,17 +73,24 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
   const id = useId()
   const formContext = useFormContext<ChannelFormValues>()
   const form = props.form ?? formContext
-  const [passthrough, headerOverride, autoBan, modelCheck, websocket] =
-    useWatch({
-      control: form.control,
-      name: [
-        'pass_through_body_enabled',
-        'header_override',
-        'auto_ban',
-        'upstream_model_update_check_enabled',
-        'responses_websocket_enabled',
-      ],
-    })
+  const [
+    passthrough,
+    headerOverride,
+    autoBan,
+    modelCheck,
+    websocket,
+    responseHeaderOverride,
+  ] = useWatch({
+    control: form.control,
+    name: [
+      'pass_through_body_enabled',
+      'header_override',
+      'auto_ban',
+      'upstream_model_update_check_enabled',
+      'responses_websocket_enabled',
+      'response_header_override',
+    ],
+  })
   const sensitiveDisabled = props.sensitiveLocked || props.disabled
   const setOption = (
     name:
@@ -99,6 +106,16 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
     form.setValue(
       'header_override',
       setHeaderPassthrough(form.getValues('header_override'), value),
+      { shouldDirty: true, shouldValidate: true }
+    )
+  // tokenfunc 二开：响应头开关同理，是 Response Header Override 里 "*" 规则的快捷方式
+  const responseHeaderPassthroughState = getHeaderPassthroughState(
+    responseHeaderOverride
+  )
+  const applyResponseHeaderPassthrough = (value: boolean) =>
+    form.setValue(
+      'response_header_override',
+      setHeaderPassthrough(form.getValues('response_header_override'), value),
       { shouldDirty: true, shouldValidate: true }
     )
 
@@ -142,6 +159,20 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
         })
       },
       disabled: sensitiveDisabled || headerPassthroughState === 'invalid',
+    })
+    options.push({
+      key: 'passthrough-response-headers',
+      label: t('Pass Through Response Headers'),
+      description:
+        responseHeaderPassthroughState === 'invalid'
+          ? t('Fix the Response Header Override JSON first')
+          : t(
+              'Forward every upstream response header to the client; may expose the upstream provider'
+            ),
+      checked: responseHeaderPassthroughState === 'enabled',
+      onCheckedChange: applyResponseHeaderPassthrough,
+      disabled:
+        sensitiveDisabled || responseHeaderPassthroughState === 'invalid',
     })
   }
   options.push({

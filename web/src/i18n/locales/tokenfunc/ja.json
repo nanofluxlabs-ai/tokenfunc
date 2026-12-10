@@ -1649,6 +1649,7 @@
     "The default allowlist is managed on the Request processing page": "既定の許可リストは「リクエスト処理」ページで管理します",
     "Filter upstream response headers": "アップストリームのレスポンスヘッダーをフィルタリング",
     "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "オフにするとアップストリームのレスポンスヘッダーをすべてクライアントへ渡します。チャネルルールの削除・書き換えは引き続き適用されます",
-    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "フィルタリングはオフです。アップストリームのレスポンスヘッダーがそのまま渡され、上流プロバイダーが露出する可能性があります"
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "フィルタリングはオフです。アップストリームのレスポンスヘッダーがそのまま渡され、上流プロバイダーが露出する可能性があります",
+    "Invalid upstream error override: {{error}}": "上流エラーポリシーの上書きが無効です：{{error}}"
   }
 }

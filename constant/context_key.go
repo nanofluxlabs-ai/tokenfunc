@@ -96,3 +96,6 @@ const (
 // tokenfunc 二开：渠道的响应头规则，由 service.CopyUpstreamResponseHeaders 消费。
 // 单独成块，避免改动上游常量块的对齐。
 const ContextKeyChannelResponseHeaderOverride ContextKey = "response_header_override"
+
+// TokenFunc 二开：当前尝试渠道的上游错误策略覆盖（*operation_setting.UpstreamErrorOverride，可能为 nil）
+const ContextKeyChannelUpstreamErrorOverride ContextKey = "upstream_error_override"

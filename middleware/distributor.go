@@ -713,6 +713,8 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	common.SetContextKey(c, constant.ContextKeyChannelParamOverride, paramOverride)
 	common.SetContextKey(c, constant.ContextKeyChannelHeaderOverride, headerOverride)
 	common.SetContextKey(c, constant.ContextKeyChannelResponseHeaderOverride, channel.GetResponseHeaderOverride())
+	// TokenFunc 二开：每次选渠道（含重试）都重设，上游错误分类时拿到的是当前尝试渠道的覆盖
+	common.SetContextKey(c, constant.ContextKeyChannelUpstreamErrorOverride, channel.GetUpstreamErrorOverride())
 	if nil != channel.OpenAIOrganization && *channel.OpenAIOrganization != "" {
 		common.SetContextKey(c, constant.ContextKeyChannelOrganization, *channel.OpenAIOrganization)
 	}

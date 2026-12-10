@@ -1649,6 +1649,7 @@
     "The default allowlist is managed on the Request processing page": "默认放行名单在「请求处理」页维护",
     "Filter upstream response headers": "过滤上游响应头",
     "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "关闭后上游响应头全部透给客户端；渠道规则里的删除 / 改写仍然生效",
-    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "过滤已关闭：上游响应头原样透给客户端，可能暴露上游供应商"
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "过滤已关闭：上游响应头原样透给客户端，可能暴露上游供应商",
+    "Invalid upstream error override: {{error}}": "上游错误策略覆盖不合法：{{error}}"
   }
 }

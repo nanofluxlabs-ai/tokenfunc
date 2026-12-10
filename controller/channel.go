@@ -24,6 +24,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
 
 	"github.com/gin-gonic/gin"
@@ -207,6 +208,8 @@ func GetChannelOps(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{
 		"retry_times":    snapshot.RetryTimes,
 		"request_policy": gin.H{"automatic_disable": automaticDisable, "source": source},
+		// TokenFunc 二开：上游错误策略当前模式，列表页徽章用
+		"upstream_error": gin.H{"mode": snapshot.UpstreamError.Mode},
 	})
 }
 
@@ -619,6 +622,14 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 	// 校验 channel settings
 	if err := channel.ValidateSettings(); err != nil {
 		return common.NewMessage("Invalid channel settings format: {{error}}", map[string]any{"error": err.Error()})
+	}
+	// TokenFunc 二开：渠道级上游错误策略覆盖做语义校验，不只看 JSON 合法
+	if channel.UpstreamErrorOverride != nil {
+		trimmed := strings.TrimSpace(*channel.UpstreamErrorOverride)
+		if _, err := operation_setting.ParseUpstreamErrorOverride(trimmed); err != nil {
+			return common.NewMessage("Invalid upstream error override: {{error}}", map[string]any{"error": err.Error()})
+		}
+		channel.UpstreamErrorOverride = &trimmed
 	}
 	if channel.Type == constant.ChannelTypeTaskPlugin {
 		pluginKey := strings.TrimSpace(channel.GetSetting().TaskPluginKey)

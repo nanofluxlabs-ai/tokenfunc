@@ -1649,6 +1649,7 @@
     "The default allowlist is managed on the Request processing page": "Список по умолчанию настраивается на странице обработки запросов",
     "Filter upstream response headers": "Фильтровать заголовки ответа апстрима",
     "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "Если выключено, все заголовки ответа апстрима передаются клиенту; правила каналов на удаление и перезапись по-прежнему действуют",
-    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Фильтрация выключена: заголовки ответа апстрима передаются как есть и могут раскрыть провайдера"
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Фильтрация выключена: заголовки ответа апстрима передаются как есть и могут раскрыть провайдера",
+    "Invalid upstream error override: {{error}}": "Недопустимое переопределение политики ошибок апстрима: {{error}}"
   }
 }

@@ -56,7 +56,9 @@ type Channel struct {
 	HeaderOverride    *string `json:"header_override" gorm:"type:text"`
 	// tokenfunc 二开：上游响应头回写客户端的规则，语法同 HeaderOverride（* / re: / 头名 → 放行 / 删除 / 改写）
 	ResponseHeaderOverride *string `json:"response_header_override" gorm:"type:text"`
-	Remark                 *string `json:"remark" gorm:"type:varchar(255)" validate:"max=255"`
+	// TokenFunc 二开：上游错误识别规则与动作的渠道级覆盖（JSON，见 operation_setting.UpstreamErrorOverride）
+	UpstreamErrorOverride *string `json:"upstream_error_override" gorm:"type:text"`
+	Remark                *string `json:"remark" gorm:"type:varchar(255)" validate:"max=255"`
 	// add after v0.8.5
 	ChannelInfo ChannelInfo `json:"channel_info" gorm:"type:json"`
 

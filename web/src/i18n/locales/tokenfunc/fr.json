@@ -1649,6 +1649,7 @@
     "The default allowlist is managed on the Request processing page": "La liste d'autorisation par défaut se gère sur la page Traitement des requêtes",
     "Filter upstream response headers": "Filtrer les en-têtes de réponse amont",
     "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "Désactivé, tous les en-têtes de réponse amont sont transmis au client ; les règles de canal qui suppriment ou réécrivent des en-têtes s'appliquent toujours",
-    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Filtrage désactivé : les en-têtes de réponse amont sont transmis tels quels et peuvent révéler le fournisseur amont"
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Filtrage désactivé : les en-têtes de réponse amont sont transmis tels quels et peuvent révéler le fournisseur amont",
+    "Invalid upstream error override: {{error}}": "Remplacement de la politique d'erreur amont invalide : {{error}}"
   }
 }

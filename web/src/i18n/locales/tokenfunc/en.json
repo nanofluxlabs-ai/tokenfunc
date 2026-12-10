@@ -1649,6 +1649,7 @@
     "The default allowlist is managed on the Request processing page": "The default allowlist is managed on the Request processing page",
     "Filter upstream response headers": "Filter upstream response headers",
     "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply",
-    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider"
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider",
+    "Invalid upstream error override: {{error}}": "Invalid upstream error override: {{error}}"
   }
 }

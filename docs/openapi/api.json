@@ -335,8 +335,22 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "成功",
-            "headers": {}
+            "description": "成功。data 为模型定价列表（价格单位 USD / 1M tokens），顶层附带 group_ratio、usable_group 以及额度换算口径",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuotaUnitInfo"
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4309,8 +4323,45 @@
         ],
         "responses": {
           "200": {
-            "description": "成功",
-            "headers": {}
+            "description": "成功。data 为分页结构，并附带额度换算口径",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/PageInfo"
+                            },
+                            {
+                              "$ref": "#/components/schemas/QuotaUnitInfo"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/Log"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4454,8 +4505,45 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "成功",
-            "headers": {}
+            "description": "成功。data 为分页结构，并附带额度换算口径",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/PageInfo"
+                            },
+                            {
+                              "$ref": "#/components/schemas/QuotaUnitInfo"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/components/schemas/Log"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5571,6 +5659,30 @@
           },
           "redeemed_time": {
             "type": "integer"
+          }
+        }
+      },
+      "QuotaUnitInfo": {
+        "type": "object",
+        "description": "TokenFunc 二开：额度换算口径。quota ÷ quota_per_unit = USD；USD × usd_exchange_rate = CNY（挂牌汇率）。",
+        "properties": {
+          "quota_per_unit": {
+            "type": "number",
+            "description": "多少额度等于 1 USD，默认 500000"
+          },
+          "usd_exchange_rate": {
+            "type": "number",
+            "description": "平台挂牌汇率，1 USD = N CNY"
+          },
+          "display_currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "CNY",
+              "TOKENS",
+              "CUSTOM"
+            ],
+            "description": "站点当前展示类型"
           }
         }
       }

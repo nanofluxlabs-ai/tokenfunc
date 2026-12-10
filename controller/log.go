@@ -68,7 +68,7 @@ func GetAllLogs(c *gin.Context) {
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
-	common.ApiSuccess(c, pageInfo)
+	common.ApiSuccess(c, newPagedQuotaResponse(pageInfo))
 	return
 }
 
@@ -90,7 +90,8 @@ func GetUserLogs(c *gin.Context) {
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
-	common.ApiSuccess(c, pageInfo)
+	// TokenFunc 二开：带上额度换算口径，客户对账不必再反解 quota_per_unit
+	common.ApiSuccess(c, newPagedQuotaResponse(pageInfo))
 	return
 }
 

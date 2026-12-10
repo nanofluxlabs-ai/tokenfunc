@@ -17,11 +17,11 @@ import (
 
 func usablePerfMetricGroups(c *gin.Context) []string {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
-	usableGroups := service.GetUserUsableGroups(userGroup)
-	// TokenFunc 二开：模型广场是公开目录（见 GetPricing），性能指标同样对全部渠道分组可见
-	for _, entry := range setting.ListChannelGroups() {
-		usableGroups[entry.Key] = entry.Label
+	// TokenFunc 二开：游客按默认用户分组看可见分组，与 GetPricing 同口径
+	if userGroup == "" {
+		userGroup = setting.DefaultGroupKey
 	}
+	usableGroups := service.GetUserUsableGroups(userGroup)
 	// A non-nil empty list restricts the metrics query to zero groups.
 	groups := make([]string, 0, len(usableGroups))
 	for group := range usableGroups {

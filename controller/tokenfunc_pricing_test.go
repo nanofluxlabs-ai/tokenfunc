@@ -7,6 +7,8 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -17,9 +19,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// 模型广场是公开目录：游客与任何用户都看到全部模型与全部渠道分组；
-// 分组倍率按当前用户分组（游客 = default）的覆盖价取，没有覆盖就是基准价，企业折扣不会串到别人。
-func TestGetPricingIsPublicCatalogWithViewerGroupRatio(t *testing.T) {
+// 模型广场只展示访问者所在用户分组可见的渠道分组与模型，没有模型的分组不出现；
+// 游客按 default 用户分组看、价格为基准倍率（牌价），登录用户按自己分组的覆盖价，企业折扣不会串到别人。
+func TestGetPricingShowsOnlyViewerVisibleGroups(t *testing.T) {
 	setupCreditBillingPostgres(t)
 	// 定价缓存要联 channels 表，并预加载模型与供应商元数据
 	extra := []any{&model.Channel{}, &model.Model{}, &model.Vendor{}}
@@ -39,11 +41,12 @@ func TestGetPricingIsPublicCatalogWithViewerGroupRatio(t *testing.T) {
 		_ = config.UpdateConfigFromMap(groupCfg, map[string]string{"group_special_usable_group": previousSpecial})
 		model.InvalidatePricingCache()
 	})
-	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"ent_pool":1.5}`))
-	require.NoError(t, ratio_setting.UpdateGroupGroupRatioByJSONString(`{"default":{"default":0.8}}`))
+	// empty_pool 只配了倍率、没有渠道挂模型
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"default":1,"ent_pool":1.5,"empty_pool":2}`))
+	require.NoError(t, ratio_setting.UpdateGroupGroupRatioByJSONString(`{"default":{"default":0.8},"ent_std":{"ent_pool":1.2}}`))
 	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"auto":"Auto"}`))
 	require.NoError(t, config.UpdateConfigFromMap(groupCfg, map[string]string{
-		"group_special_usable_group": `{"ent_std":{"+:ent_pool":"Acme pool"}}`,
+		"group_special_usable_group": `{"ent_std":{"+:ent_pool":"Acme pool","+:empty_pool":"Empty pool"}}`,
 	}))
 
 	channel := &model.Channel{Type: 1, Key: "sk-pricing-test", Name: "pricing-test", Status: 1}
@@ -55,15 +58,12 @@ func TestGetPricingIsPublicCatalogWithViewerGroupRatio(t *testing.T) {
 	require.NoError(t, model.DB.Create(&abilities).Error)
 	model.InvalidatePricingCache()
 
-	enterpriseUser := newCreditBillingUser(t, "pricing-ent", 100, 0)
-	require.NoError(t, model.DB.Model(enterpriseUser).Update("group", "ent_std").Error)
-
-	call := func(userId int) map[string]any {
+	call := func(userGroup string) map[string]any {
 		recorder := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodGet, "/api/pricing", nil)
-		if userId != 0 {
-			c.Set("id", userId)
+		if userGroup != "" {
+			common.SetContextKey(c, constant.ContextKeyUserGroup, userGroup)
 		}
 		GetPricing(c)
 		require.Equal(t, http.StatusOK, recorder.Code)
@@ -91,13 +91,17 @@ func TestGetPricingIsPublicCatalogWithViewerGroupRatio(t *testing.T) {
 		return names
 	}
 
-	anonymous := call(0)
-	assert.Equal(t, []string{"auto", "default", "ent_pool"}, keysOf(anonymous["usable_group"]), "游客看到全部渠道分组")
-	assert.Equal(t, []string{"ent-only", "gpt-public"}, modelsOf(anonymous), "游客看到全部模型")
-	assert.Equal(t, map[string]any{"default": 0.8, "ent_pool": 1.5}, anonymous["group_ratio"], "default 用户分组的覆盖价 + 其余基准价")
+	anonymous := call("")
+	assert.Equal(t, []string{"auto", "default"}, keysOf(anonymous["usable_group"]), "游客只看到 default 用户分组可见的渠道分组")
+	assert.Equal(t, []string{"gpt-public"}, modelsOf(anonymous), "游客只看到可见分组上的模型")
+	assert.Equal(t, map[string]any{"default": 1.0}, anonymous["group_ratio"], "游客看牌价，不取 default 用户分组的覆盖价")
 
-	enterprise := call(enterpriseUser.Id)
-	assert.Equal(t, []string{"auto", "default", "ent_pool", "ent_std"}, keysOf(enterprise["usable_group"]))
-	assert.Equal(t, []string{"ent-only", "gpt-public"}, modelsOf(enterprise))
-	assert.Equal(t, map[string]any{"default": 1.0, "ent_pool": 1.5}, enterprise["group_ratio"], "企业用户没有覆盖价时显示基准价，不沿用 default 的折扣")
+	member := call("default")
+	assert.Equal(t, []string{"gpt-public"}, modelsOf(member))
+	assert.Equal(t, map[string]any{"default": 0.8}, member["group_ratio"], "default 用户分组登录后看自己的覆盖价")
+
+	enterprise := call("ent_std")
+	assert.Equal(t, []string{"auto", "ent_pool"}, keysOf(enterprise["usable_group"]), "企业用户只看到自己勾选的池；没模型的 empty_pool 与同名的 ent_std 不出现")
+	assert.Equal(t, []string{"ent-only"}, modelsOf(enterprise))
+	assert.Equal(t, map[string]any{"ent_pool": 1.2}, enterprise["group_ratio"], "企业用户看自己的覆盖价，default 池不可见")
 }

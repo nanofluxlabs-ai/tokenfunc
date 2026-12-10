@@ -1,11 +1,11 @@
 package controller
 
 import (
-	"maps"
 	"net/http"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
@@ -15,34 +15,78 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GetPricing 模型广场数据。TokenFunc 二开：模型广场是公开目录，任何人都能看到平台全部启用渠道的模型
-// 和全部渠道分组的标价；每个分组的倍率按当前用户分组的覆盖价（GroupGroupRatio）取，没有就是基准价（GroupRatio）。
-// 能否真正下单由令牌分组、/v1/models 等权益入口按可见分组控制，与这里无关。
-func GetPricing(c *gin.Context) {
-	pricing := model.GetPricing()
-	userId, exists := c.Get("id")
-	groupRatio := map[string]float64{}
-	maps.Copy(groupRatio, ratio_setting.GetGroupRatioCopy())
-	// 未登录按新注册用户的默认分组取覆盖价
-	group := setting.DefaultGroupKey
-	if exists {
-		if user, err := model.GetUserCache(userId.(int)); err == nil {
-			group = user.Group
-		}
+func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string]string) []model.Pricing {
+	if len(pricing) == 0 {
+		return pricing
 	}
-	for g := range groupRatio {
-		if ratio, ok := ratio_setting.GetGroupGroupRatio(group, g); ok {
-			groupRatio[g] = ratio
-		}
+	if len(usableGroup) == 0 {
+		return []model.Pricing{}
 	}
 
-	// 以用户可见分组为底（保留 auto 与上游同名分组规则），再补齐全部渠道分组及其说明
-	usableGroup := service.GetUserUsableGroups(group)
+	filtered := make([]model.Pricing, 0, len(pricing))
+	for _, item := range pricing {
+		// The pricing cache is shared by all viewers.
+		groups := make([]string, 0, len(item.EnableGroup))
+		for _, group := range item.EnableGroup {
+			if _, ok := usableGroup[group]; ok || group == "all" {
+				groups = append(groups, group)
+			}
+		}
+		if len(groups) > 0 {
+			item.EnableGroup = groups
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
+}
+
+// GetPricing 模型广场数据。TokenFunc 二开：只展示访问者所在用户分组可见的渠道分组及其模型，与令牌分组下拉同源；
+// 游客按新注册用户的默认用户分组（default）看，价格一律是渠道分组基准倍率（牌价），登录用户按自己分组的覆盖价；
+// 没有任何模型的分组不展示。
+func GetPricing(c *gin.Context) {
+	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+	viewerGroup := userGroup
+	if viewerGroup == "" {
+		viewerGroup = setting.DefaultGroupKey
+	}
+	usableGroup := service.GetUserUsableGroups(viewerGroup)
+	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
+
+	// 只保留有模型挂着的分组；auto 留给自动分组链展示
+	groupsWithModels := map[string]struct{}{"auto": {}}
+	for _, item := range pricing {
+		for _, group := range item.EnableGroup {
+			groupsWithModels[group] = struct{}{}
+		}
+	}
 	groupDescriptions := map[string]string{}
 	for _, entry := range setting.ListChannelGroups() {
+		if _, ok := usableGroup[entry.Key]; !ok {
+			continue
+		}
 		usableGroup[entry.Key] = entry.Label
 		if entry.Description != "" {
 			groupDescriptions[entry.Key] = entry.Description
+		}
+	}
+	for group := range usableGroup {
+		if _, ok := groupsWithModels[group]; !ok {
+			delete(usableGroup, group)
+			delete(groupDescriptions, group)
+		}
+	}
+
+	groupRatio := ratio_setting.GetGroupRatioCopy()
+	for group := range groupRatio {
+		if _, ok := usableGroup[group]; !ok {
+			delete(groupRatio, group)
+			continue
+		}
+		if userGroup == "" {
+			continue
+		}
+		if ratio, ok := ratio_setting.GetGroupGroupRatio(userGroup, group); ok {
+			groupRatio[group] = ratio
 		}
 	}
 
@@ -54,7 +98,7 @@ func GetPricing(c *gin.Context) {
 		"usable_group":       usableGroup,
 		"group_descriptions": groupDescriptions,
 		"supported_endpoint": model.GetSupportedEndpointMap(),
-		"auto_groups":        service.GetUserAutoGroup(group),
+		"auto_groups":        service.GetUserAutoGroup(viewerGroup),
 		"model_order":        service.BuildModelSquareOrder(pricing),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
 	})

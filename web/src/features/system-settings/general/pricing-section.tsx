@@ -236,7 +236,9 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
               name='USDExchangeRate'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('Pegged exchange rate (1 USD = N CNY)')}</FormLabel>
+                  <FormLabel>
+                    {t('Pegged exchange rate (1 USD = N CNY)')}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       type='number'

@@ -1637,6 +1637,9 @@
     "Suggested pegged rate {{rate}}": "Suggested pegged rate {{rate}}",
     "Apply suggested rate": "Apply suggested rate",
     "Defaults to the pegged exchange rate in system settings": "Defaults to the pegged exchange rate in system settings",
-    "Top-up price has been merged into the USD exchange rate": "Top-up price has been merged into the USD exchange rate"
+    "Top-up price has been merged into the USD exchange rate": "Top-up price has been merged into the USD exchange rate",
+    "Display currency": "Display currency",
+    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate"
   }
 }

@@ -36,7 +36,14 @@ export interface CurrencyConfig {
   customCurrencySymbol: string
   /** Exchange rate from USD to the custom currency (used when type === CUSTOM) */
   customCurrencyExchangeRate: number
+  /**
+   * tokenfunc 二开：浏览者自己选的展示货币（设备级，存 localStorage，不进账户）。
+   * 有值时覆盖站点的 quotaDisplayType；人民币按 usdExchangeRate（挂牌汇率）折算。
+   */
+  viewerDisplayType?: ViewerDisplayType
 }
+
+export type ViewerDisplayType = 'USD' | 'CNY'
 
 export interface SystemConfig {
   systemName: string
@@ -61,6 +68,7 @@ interface SystemConfigState {
   loading: boolean
   loadedLogoUrl: string
   setConfig: (config: Partial<SystemConfig>) => void
+  setViewerDisplayType: (type: ViewerDisplayType | undefined) => void
   setLoadedLogoUrl: (url: string) => void
   setLoading: (loading: boolean) => void
 }
@@ -88,6 +96,14 @@ export const useSystemConfigStore = create<SystemConfigState>()(
               ...state.config.currency,
               ...(newConfig.currency ?? {}),
             },
+          },
+        })),
+      // 放在 currency 里：所有订阅 config.currency 的组件会随切换重渲染，/api/status 刷新时 setConfig 的合并也不会把它冲掉
+      setViewerDisplayType: (type) =>
+        set((state) => ({
+          config: {
+            ...state.config,
+            currency: { ...state.config.currency, viewerDisplayType: type },
           },
         })),
       setLoadedLogoUrl: (url) => set({ loadedLogoUrl: url }),

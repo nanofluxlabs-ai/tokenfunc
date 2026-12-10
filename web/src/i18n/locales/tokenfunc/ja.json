@@ -1637,6 +1637,9 @@
     "Suggested pegged rate {{rate}}": "推奨固定レート {{rate}}",
     "Apply suggested rate": "推奨値を適用",
     "Defaults to the pegged exchange rate in system settings": "既定ではシステム設定の固定レートを使用します",
-    "Top-up price has been merged into the USD exchange rate": "チャージ価格は固定レートに統合されました"
+    "Top-up price has been merged into the USD exchange rate": "チャージ価格は固定レートに統合されました",
+    "Display currency": "表示通貨",
+    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民元の金額は固定レート 1 USD = {{rate}} CNY で換算され、過去の記録も現在のレートで再評価されます"
   }
 }

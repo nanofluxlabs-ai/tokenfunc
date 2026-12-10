@@ -1637,6 +1637,9 @@
     "Suggested pegged rate {{rate}}": "Рекомендуемый фиксированный курс {{rate}}",
     "Apply suggested rate": "Применить рекомендацию",
     "Defaults to the pegged exchange rate in system settings": "По умолчанию используется фиксированный курс из системных настроек",
-    "Top-up price has been merged into the USD exchange rate": "Цена пополнения объединена с фиксированным курсом"
+    "Top-up price has been merged into the USD exchange rate": "Цена пополнения объединена с фиксированным курсом",
+    "Display currency": "Валюта отображения",
+    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Суммы в CNY пересчитаны по фиксированному курсу 1 USD = {{rate}} CNY; прошлые записи переоцениваются по текущему курсу"
   }
 }

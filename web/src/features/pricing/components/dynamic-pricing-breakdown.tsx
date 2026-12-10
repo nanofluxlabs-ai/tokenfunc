@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
+import { getEffectiveDisplayType } from '@/lib/currency'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
@@ -303,10 +304,11 @@ export function DynamicPricingBreakdown({
   const currency = useSystemConfigStore((s) => s.config.currency)
 
   const { symbol, rate } = useMemo(() => {
-    if (currency.quotaDisplayType === 'CNY') {
+    const displayType = getEffectiveDisplayType(currency)
+    if (displayType === 'CNY') {
       return { symbol: '¥', rate: currency.usdExchangeRate || 7 }
     }
-    if (currency.quotaDisplayType === 'CUSTOM') {
+    if (displayType === 'CUSTOM') {
       return {
         symbol: currency.customCurrencySymbol || '¤',
         rate: currency.customCurrencyExchangeRate || 1,

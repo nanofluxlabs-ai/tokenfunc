@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button'
 import { useEnterpriseSelf } from '@/features/enterprise-console/hooks/use-enterprise-self'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
+import { getEffectiveDisplayType } from '@/lib/currency'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
@@ -94,10 +95,11 @@ export function Wallet(props: WalletProps) {
 
   // Calculate effective exchange rate - when display type is USD, use rate of 1
   const effectiveUsdExchangeRate = useMemo(() => {
-    return currency?.quotaDisplayType === 'USD'
+    if (!currency) return 1
+    return getEffectiveDisplayType(currency) === 'USD'
       ? 1
-      : currency?.usdExchangeRate || 1
-  }, [currency?.quotaDisplayType, currency?.usdExchangeRate])
+      : currency.usdExchangeRate || 1
+  }, [currency])
   const {
     amount: paymentAmount,
     calculating,

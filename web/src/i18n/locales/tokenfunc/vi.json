@@ -1637,6 +1637,9 @@
     "Suggested pegged rate {{rate}}": "Tỷ giá cố định đề xuất {{rate}}",
     "Apply suggested rate": "Áp dụng đề xuất",
     "Defaults to the pegged exchange rate in system settings": "Mặc định dùng tỷ giá cố định trong cài đặt hệ thống",
-    "Top-up price has been merged into the USD exchange rate": "Giá nạp đã được gộp vào tỷ giá cố định"
+    "Top-up price has been merged into the USD exchange rate": "Giá nạp đã được gộp vào tỷ giá cố định",
+    "Display currency": "Tiền tệ hiển thị",
+    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Số tiền CNY được quy đổi theo tỷ giá cố định 1 USD = {{rate}} CNY; các bản ghi cũ được tính lại theo tỷ giá hiện tại"
   }
 }

@@ -1637,6 +1637,9 @@
     "Suggested pegged rate {{rate}}": "建议挂牌价 {{rate}}",
     "Apply suggested rate": "应用建议值",
     "Defaults to the pegged exchange rate in system settings": "默认取系统设置中的挂牌汇率",
-    "Top-up price has been merged into the USD exchange rate": "充值价已并入挂牌汇率"
+    "Top-up price has been merged into the USD exchange rate": "充值价已并入挂牌汇率",
+    "Display currency": "展示货币",
+    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民币金额按挂牌汇率 1 USD = {{rate}} CNY 折算，历史记录按当前汇率重估"
   }
 }

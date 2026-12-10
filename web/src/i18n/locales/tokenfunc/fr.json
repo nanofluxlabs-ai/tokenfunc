@@ -1637,6 +1637,9 @@
     "Suggested pegged rate {{rate}}": "Taux fixé suggéré {{rate}}",
     "Apply suggested rate": "Appliquer la suggestion",
     "Defaults to the pegged exchange rate in system settings": "Par défaut, le taux fixé des paramètres système est utilisé",
-    "Top-up price has been merged into the USD exchange rate": "Le prix de recharge a été fusionné avec le taux de change"
+    "Top-up price has been merged into the USD exchange rate": "Le prix de recharge a été fusionné avec le taux de change",
+    "Display currency": "Devise d'affichage",
+    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Les montants en CNY sont convertis au taux fixé 1 USD = {{rate}} CNY ; l'historique est réévalué au taux actuel"
   }
 }

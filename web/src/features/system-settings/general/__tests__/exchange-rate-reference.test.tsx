@@ -89,9 +89,7 @@ test('fetching the reference rate shows market and suggested values without savi
   const result = await screen.findByTestId('exchange-rate-reference-result')
   expect(result).toHaveTextContent('7.0500')
   expect(result).toHaveTextContent('7.19')
-  expect(api.get).toHaveBeenCalledWith(
-    '/api/tokenfunc/exchange-rate/reference'
-  )
+  expect(api.get).toHaveBeenCalledWith('/api/tokenfunc/exchange-rate/reference')
   expect(input).toHaveValue(6.68)
   expect(api.put).not.toHaveBeenCalled()
 })

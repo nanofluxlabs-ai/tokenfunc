@@ -53,6 +53,7 @@ import {
   type ViewMode,
 } from '../constants'
 import type { PricingModel, PricingVendor, TokenUnit } from '../types'
+import { DisplayCurrencyToggle } from './display-currency-toggle'
 import { PricingSidebar } from './pricing-sidebar'
 
 export interface PricingToolbarProps {
@@ -137,6 +138,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
         </div>
 
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <DisplayCurrencyToggle />
           <ToggleGroup
             value={[props.tokenUnit]}
             onValueChange={(values) => {

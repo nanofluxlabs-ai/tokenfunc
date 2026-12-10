@@ -1640,13 +1640,10 @@
     "Display currency": "Tiền tệ hiển thị",
     "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Số tiền CNY được quy đổi theo tỷ giá cố định 1 USD = {{rate}} CNY; các bản ghi cũ được tính lại theo tỷ giá hiện tại",
     "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (tỷ giá cố định)",
-    "Follow site setting ({{currency}})": "Theo cài đặt trang ({{currency}})",
-    "Display currency preference saved": "Đã lưu tiền tệ hiển thị",
     "Display Currency": "Tiền tệ hiển thị",
-    "Choose the currency used for balances, logs and model prices": "Chọn tiền tệ dùng cho số dư, nhật ký và giá mô hình",
-    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "Áp dụng toàn trang và đồng bộ với tài khoản. CNY quy đổi theo tỷ giá cố định 1 USD = {{rate}} CNY; việc tính phí vẫn theo hạn mức USD.",
-    "Select currency": "Chọn tiền tệ",
     "Top-up price (CNY per USD)": "Giá nạp (CNY cho mỗi USD)",
-    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Chỉ đọc. Giá nạp bằng tỷ giá cố định; thay đổi tại Thanh toán > Tiền tệ và hiển thị."
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Chỉ đọc. Giá nạp bằng tỷ giá cố định; thay đổi tại Thanh toán > Tiền tệ và hiển thị.",
+    "Follow site ({{currency}})": "Theo trang ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Dùng cho số dư, nhật ký và giá mô hình trên toàn trang. CNY quy đổi theo tỷ giá cố định 1 USD = {{rate}} CNY; việc tính phí vẫn theo hạn mức USD."
   }
 }

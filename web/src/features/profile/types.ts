@@ -170,6 +170,8 @@ export interface UpdateUserSettingsRequest {
   record_ip_log?: boolean
   upstream_model_update_notify_enabled?: boolean
   channel_notify_enabled?: boolean
+  /** tokenfunc 二开：额度展示货币偏好，空串跟随站点 */
+  quota_display_currency?: 'USD' | 'CNY' | ''
 }
 
 /**

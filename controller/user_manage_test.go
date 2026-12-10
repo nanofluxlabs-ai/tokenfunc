@@ -706,6 +706,23 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			body: `{"notify_type":"email","quota_warning_threshold":-1}`,
 			want: stored,
 		},
+		{
+			name:        "preferences form switches the display currency to USD",
+			role:        common.RoleCommonUser,
+			body:        `{"notify_type":"email","quota_display_currency":"USD"}`,
+			wantSuccess: true,
+			want: func() dto.UserSetting {
+				setting := kept(dto.UserSetting{NotifyType: dto.NotifyTypeEmail, QuotaWarningEnabled: &off, ChannelNotifyEnabled: &on, UpstreamModelUpdateNotifyEnabled: true})
+				setting.QuotaDisplayCurrency = dto.QuotaDisplayCurrencyUSD
+				return setting
+			}(),
+		},
+		{
+			name: "unknown display currency is rejected",
+			role: common.RoleCommonUser,
+			body: `{"notify_type":"email","quota_display_currency":"EUR"}`,
+			want: stored,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := setupManageUserTestDB(t)

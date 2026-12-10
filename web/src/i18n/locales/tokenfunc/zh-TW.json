@@ -1640,13 +1640,10 @@
     "Display currency": "顯示貨幣",
     "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民幣金額依掛牌匯率 1 USD = {{rate}} CNY 折算，歷史記錄依目前匯率重估",
     "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY（平台掛牌匯率）",
-    "Follow site setting ({{currency}})": "跟隨站點設定（{{currency}}）",
-    "Display currency preference saved": "顯示貨幣偏好已儲存",
     "Display Currency": "顯示貨幣",
-    "Choose the currency used for balances, logs and model prices": "選擇餘額、日誌和模型價格使用的顯示貨幣",
-    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "全站生效並隨帳號同步。人民幣依掛牌匯率 1 USD = {{rate}} CNY 折算，計費本身仍以美元額度結算。",
-    "Select currency": "選擇貨幣",
     "Top-up price (CNY per USD)": "儲值價格（每 1 美元額度的人民幣）",
-    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "唯讀。儲值價格即掛牌匯率，請在「計費與支付 > 貨幣與顯示」中修改。"
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "唯讀。儲值價格即掛牌匯率，請在「計費與支付 > 貨幣與顯示」中修改。",
+    "Follow site ({{currency}})": "跟隨站點（{{currency}}）",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "用於全站的餘額、日誌和模型價格。人民幣依掛牌匯率 1 USD = {{rate}} CNY 折算，計費仍以美元額度結算。"
   }
 }

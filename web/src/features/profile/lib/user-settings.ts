@@ -57,5 +57,10 @@ export function normalizeUserSettings(
     upstream_model_update_notify_enabled:
       parsed.upstream_model_update_notify_enabled || false,
     channel_notify_enabled: parsed.channel_notify_enabled,
+    quota_display_currency:
+      parsed.quota_display_currency === 'USD' ||
+      parsed.quota_display_currency === 'CNY'
+        ? parsed.quota_display_currency
+        : '',
   }
 }

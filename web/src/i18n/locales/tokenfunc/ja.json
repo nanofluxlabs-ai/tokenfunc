@@ -1640,13 +1640,10 @@
     "Display currency": "表示通貨",
     "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民元の金額は固定レート 1 USD = {{rate}} CNY で換算され、過去の記録も現在のレートで再評価されます",
     "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY（固定レート）",
-    "Follow site setting ({{currency}})": "サイト設定に従う（{{currency}}）",
-    "Display currency preference saved": "表示通貨の設定を保存しました",
     "Display Currency": "表示通貨",
-    "Choose the currency used for balances, logs and model prices": "残高・ログ・モデル価格の表示通貨を選びます",
-    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "サイト全体に適用され、アカウントに同期されます。人民元は固定レート 1 USD = {{rate}} CNY で換算され、課金自体は USD クォータのままです。",
-    "Select currency": "通貨を選択",
     "Top-up price (CNY per USD)": "チャージ価格（1 USD あたりの CNY）",
-    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "読み取り専用。チャージ価格は固定レートと同じです。変更は「課金 > 通貨と表示」で行ってください。"
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "読み取り専用。チャージ価格は固定レートと同じです。変更は「課金 > 通貨と表示」で行ってください。",
+    "Follow site ({{currency}})": "サイトに従う（{{currency}}）",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "サイト全体の残高・ログ・モデル価格に使われます。人民元は固定レート 1 USD = {{rate}} CNY で換算され、課金は USD クォータのままです。"
   }
 }

@@ -43,6 +43,26 @@ export function readDisplayCurrencyPreference(
   return isDisplayCurrencyPreference(value) ? value : ''
 }
 
+/** 偏好已在服务端保存后，同步到本地 store 与 auth user 的 setting（个人资料表单与广场快捷切换共用） */
+export function applyDisplayCurrencyPreference(
+  next: DisplayCurrencyPreference
+) {
+  useSystemConfigStore.getState().setViewerDisplayType(next || undefined)
+  const { auth } = useAuthStore.getState()
+  if (!auth.user) return
+  const existingSetting =
+    typeof auth.user.setting === 'string'
+      ? (JSON.parse(auth.user.setting || '{}') as Record<string, unknown>)
+      : (auth.user.setting ?? {})
+  auth.setUser({
+    ...auth.user,
+    setting: JSON.stringify({
+      ...existingSetting,
+      quota_display_currency: next,
+    }),
+  })
+}
+
 export function useDisplayCurrencyPreference() {
   const { t } = useTranslation()
   const currency = useSystemConfigStore((state) => state.config.currency)
@@ -70,17 +90,7 @@ export function useDisplayCurrencyPreference() {
         if (!response.data?.success) {
           throw createServerError(response.data, t('Failed to update settings'))
         }
-        const existingSetting =
-          typeof auth.user.setting === 'string'
-            ? (JSON.parse(auth.user.setting || '{}') as Record<string, unknown>)
-            : (auth.user.setting ?? {})
-        auth.setUser({
-          ...auth.user,
-          setting: JSON.stringify({
-            ...existingSetting,
-            quota_display_currency: next,
-          }),
-        })
+        applyDisplayCurrencyPreference(next)
         return true
       } catch (error) {
         setViewerDisplayType(previous || undefined)

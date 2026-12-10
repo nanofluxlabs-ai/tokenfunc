@@ -1372,6 +1372,8 @@ type UpdateUserSettingRequest struct {
 	ChannelNotifyEnabled             *bool   `json:"channel_notify_enabled,omitempty"`
 	AcceptUnsetModelRatioModel       bool    `json:"accept_unset_model_ratio_model"`
 	RecordIpLog                      bool    `json:"record_ip_log"`
+	// QuotaDisplayCurrency 额度展示货币偏好（TokenFunc 二开）；指针：旧客户端不带这个字段时保持原值
+	QuotaDisplayCurrency *string `json:"quota_display_currency,omitempty"`
 }
 
 func UpdateUserSetting(c *gin.Context) {
@@ -1384,6 +1386,10 @@ func UpdateUserSetting(c *gin.Context) {
 	// 验证预警类型
 	if req.QuotaWarningType != dto.NotifyTypeEmail && req.QuotaWarningType != dto.NotifyTypeWebhook && req.QuotaWarningType != dto.NotifyTypeBark && req.QuotaWarningType != dto.NotifyTypeGotify {
 		common.ApiErrorT(c, "Invalid warning type")
+		return
+	}
+	if req.QuotaDisplayCurrency != nil && !dto.IsValidQuotaDisplayCurrency(*req.QuotaDisplayCurrency) {
+		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 
@@ -1470,6 +1476,9 @@ func UpdateUserSetting(c *gin.Context) {
 	settings.RecordIpLog = req.RecordIpLog
 	if req.QuotaWarningEnabled != nil {
 		settings.QuotaWarningEnabled = req.QuotaWarningEnabled
+	}
+	if req.QuotaDisplayCurrency != nil {
+		settings.QuotaDisplayCurrency = *req.QuotaDisplayCurrency
 	}
 	if user.Role >= common.RoleAdminUser {
 		if req.UpstreamModelUpdateNotifyEnabled != nil {

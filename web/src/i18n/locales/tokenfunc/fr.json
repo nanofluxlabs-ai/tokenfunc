@@ -1640,13 +1640,10 @@
     "Display currency": "Devise d'affichage",
     "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Les montants en CNY sont convertis au taux fixé 1 USD = {{rate}} CNY ; l'historique est réévalué au taux actuel",
     "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (taux fixé)",
-    "Follow site setting ({{currency}})": "Suivre le réglage du site ({{currency}})",
-    "Display currency preference saved": "Préférence de devise d'affichage enregistrée",
     "Display Currency": "Devise d'affichage",
-    "Choose the currency used for balances, logs and model prices": "Choisissez la devise utilisée pour les soldes, les journaux et les prix des modèles",
-    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "S'applique à tout le site et se synchronise avec votre compte. Le CNY est converti au taux fixé 1 USD = {{rate}} CNY ; la facturation reste en quota USD.",
-    "Select currency": "Choisir la devise",
     "Top-up price (CNY per USD)": "Prix de recharge (CNY par USD)",
-    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Lecture seule. Le prix de recharge est égal au taux fixé ; modifiez-le dans Facturation > Devise et affichage."
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Lecture seule. Le prix de recharge est égal au taux fixé ; modifiez-le dans Facturation > Devise et affichage.",
+    "Follow site ({{currency}})": "Suivre le site ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Utilisé pour les soldes, les journaux et les prix des modèles sur tout le site. Le CNY est converti au taux fixé 1 USD = {{rate}} CNY ; la facturation reste en quota USD."
   }
 }

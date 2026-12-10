@@ -1640,13 +1640,10 @@
     "Display currency": "Display currency",
     "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate",
     "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (pegged rate)",
-    "Follow site setting ({{currency}})": "Follow site setting ({{currency}})",
-    "Display currency preference saved": "Display currency preference saved",
     "Display Currency": "Display Currency",
-    "Choose the currency used for balances, logs and model prices": "Choose the currency used for balances, logs and model prices",
-    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.",
-    "Select currency": "Select currency",
     "Top-up price (CNY per USD)": "Top-up price (CNY per USD)",
-    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display."
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.",
+    "Follow site ({{currency}})": "Follow site ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota."
   }
 }

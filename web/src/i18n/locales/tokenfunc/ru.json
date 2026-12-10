@@ -1640,13 +1640,10 @@
     "Display currency": "Валюта отображения",
     "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Суммы в CNY пересчитаны по фиксированному курсу 1 USD = {{rate}} CNY; прошлые записи переоцениваются по текущему курсу",
     "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (фиксированный курс)",
-    "Follow site setting ({{currency}})": "Как на сайте ({{currency}})",
-    "Display currency preference saved": "Валюта отображения сохранена",
     "Display Currency": "Валюта отображения",
-    "Choose the currency used for balances, logs and model prices": "Выберите валюту для балансов, журналов и цен моделей",
-    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "Действует на всём сайте и синхронизируется с аккаунтом. CNY пересчитывается по фиксированному курсу 1 USD = {{rate}} CNY; биллинг остаётся в квоте USD.",
-    "Select currency": "Выберите валюту",
     "Top-up price (CNY per USD)": "Цена пополнения (CNY за USD)",
-    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Только чтение. Цена пополнения равна фиксированному курсу; меняйте её в разделе «Биллинг > Валюта и отображение»."
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Только чтение. Цена пополнения равна фиксированному курсу; меняйте её в разделе «Биллинг > Валюта и отображение».",
+    "Follow site ({{currency}})": "Как на сайте ({{currency}})",
+    "Used for balances, logs and model prices across the site. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing stays in USD quota.": "Используется для балансов, журналов и цен моделей на всём сайте. CNY пересчитывается по фиксированному курсу 1 USD = {{rate}} CNY; биллинг остаётся в квоте USD."
   }
 }

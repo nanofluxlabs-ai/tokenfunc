@@ -1096,6 +1096,8 @@ type ChannelTag struct {
 	Groups         *string `json:"groups"`
 	ParamOverride  *string `json:"param_override"`
 	HeaderOverride *string `json:"header_override"`
+	// tokenfunc 二开：响应头规则
+	ResponseHeaderOverride *string `json:"response_header_override"`
 }
 
 func DisableTagChannels(c *gin.Context) {
@@ -1162,7 +1164,7 @@ func EditTagChannels(c *gin.Context) {
 		common.ApiErrorT(c, "Tag cannot be empty")
 		return
 	}
-	if (channelTag.ParamOverride != nil || channelTag.HeaderOverride != nil) &&
+	if (channelTag.ParamOverride != nil || channelTag.HeaderOverride != nil || channelTag.ResponseHeaderOverride != nil) &&
 		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSensitiveWrite) {
 		common.ApiErrorT(c, "Unauthorized, insufficient privileges")
 		return
@@ -1183,7 +1185,15 @@ func EditTagChannels(c *gin.Context) {
 		}
 		channelTag.HeaderOverride = common.GetPointer[string](trimmed)
 	}
-	err = model.EditChannelByTag(channelTag.Tag, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride)
+	if channelTag.ResponseHeaderOverride != nil {
+		trimmed := strings.TrimSpace(*channelTag.ResponseHeaderOverride)
+		if trimmed != "" && !json.Valid([]byte(trimmed)) {
+			common.ApiErrorT(c, "Response header override must be valid JSON format")
+			return
+		}
+		channelTag.ResponseHeaderOverride = common.GetPointer[string](trimmed)
+	}
+	err = model.EditChannelByTag(channelTag.Tag, channelTag.NewTag, channelTag.ModelMapping, channelTag.Models, channelTag.Groups, channelTag.Priority, channelTag.Weight, channelTag.ParamOverride, channelTag.HeaderOverride, channelTag.ResponseHeaderOverride)
 	if err != nil {
 		common.ApiError(c, err)
 		return

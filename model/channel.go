@@ -54,7 +54,9 @@ type Channel struct {
 	Setting           *string `json:"setting" gorm:"type:text"` // 渠道额外设置
 	ParamOverride     *string `json:"param_override" gorm:"type:text"`
 	HeaderOverride    *string `json:"header_override" gorm:"type:text"`
-	Remark            *string `json:"remark" gorm:"type:varchar(255)" validate:"max=255"`
+	// tokenfunc 二开：上游响应头回写客户端的规则，语法同 HeaderOverride（* / re: / 头名 → 放行 / 删除 / 改写）
+	ResponseHeaderOverride *string `json:"response_header_override" gorm:"type:text"`
+	Remark                 *string `json:"remark" gorm:"type:varchar(255)" validate:"max=255"`
 	// add after v0.8.5
 	ChannelInfo ChannelInfo `json:"channel_info" gorm:"type:json"`
 
@@ -1049,7 +1051,7 @@ func DisableChannelByTag(tag string) error {
 	return err
 }
 
-func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string) error {
+func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *string, group *string, priority *int64, weight *uint, paramOverride *string, headerOverride *string, responseHeaderOverride *string) error {
 	updateData := Channel{}
 	shouldReCreateAbilities := false
 	updatedTag := tag
@@ -1080,6 +1082,9 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 	}
 	if headerOverride != nil {
 		updateData.HeaderOverride = headerOverride
+	}
+	if responseHeaderOverride != nil {
+		updateData.ResponseHeaderOverride = responseHeaderOverride
 	}
 
 	err := DB.Model(&Channel{}).Where("tag = ?", tag).Updates(updateData).Error
@@ -1309,6 +1314,17 @@ func (channel *Channel) GetHeaderOverride() map[string]any {
 		}
 	}
 	return headerOverride
+}
+
+func (channel *Channel) GetResponseHeaderOverride() map[string]any {
+	override := make(map[string]any)
+	if channel.ResponseHeaderOverride != nil && *channel.ResponseHeaderOverride != "" {
+		err := common.Unmarshal([]byte(*channel.ResponseHeaderOverride), &override)
+		if err != nil {
+			common.SysLog(common.LogText("failed to unmarshal response header override: channel_id=%d, error=%v", channel.Id, err))
+		}
+	}
+	return override
 }
 
 func GetChannelsByIds(ids []int) ([]*Channel, error) {

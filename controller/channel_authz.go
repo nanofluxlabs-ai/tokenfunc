@@ -21,6 +21,9 @@ func channelHasSensitiveChanges(channel *PatchChannel, origin *model.Channel, re
 	if _, ok := requestData["param_override"]; ok && !equalStringPtr(channel.ParamOverride, origin.ParamOverride) {
 		return true
 	}
+	if _, ok := requestData["response_header_override"]; ok && !equalStringPtr(channel.ResponseHeaderOverride, origin.ResponseHeaderOverride) {
+		return true
+	}
 	if _, ok := requestData["setting"]; ok && !equalStringPtr(channel.Setting, origin.Setting) {
 		return true
 	}
@@ -65,17 +68,18 @@ func channelHasSensitiveChanges(channel *PatchChannel, origin *model.Channel, re
 // channelHasSensitiveChanges with a precise old-vs-new comparison; this set is
 // used to exclude them from the fail-closed scan for unknown fields.
 var channelSensitiveFields = map[string]struct{}{
-	"type":                {},
-	"key":                 {},
-	"base_url":            {},
-	"openai_organization": {},
-	"header_override":     {},
-	"param_override":      {},
-	"setting":             {},
-	"other":               {},
-	"settings":            {},
-	"key_mode":            {},
-	"fast_probe_url":      {},
+	"type":                     {},
+	"key":                      {},
+	"base_url":                 {},
+	"openai_organization":      {},
+	"header_override":          {},
+	"response_header_override": {},
+	"param_override":           {},
+	"setting":                  {},
+	"other":                    {},
+	"settings":                 {},
+	"key_mode":                 {},
+	"fast_probe_url":           {},
 }
 
 // channelOperationalFields lists fields managed by operation endpoints instead

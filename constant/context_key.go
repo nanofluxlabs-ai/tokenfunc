@@ -92,3 +92,7 @@ const (
 	// ContextKeyTokenAuditSucceeded disambiguates token responses that exceed the audit buffer.
 	ContextKeyTokenAuditSucceeded ContextKey = "token_audit_succeeded"
 )
+
+// tokenfunc 二开：渠道的响应头规则，由 service.CopyUpstreamResponseHeaders 消费。
+// 单独成块，避免改动上游常量块的对齐。
+const ContextKeyChannelResponseHeaderOverride ContextKey = "response_header_override"

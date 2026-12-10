@@ -55,24 +55,6 @@ func NewStreamScanner(reader io.Reader, maxBytes ...int) *bufio.Scanner {
 	return scanner
 }
 
-func copyCodexSSEHeaders(c *gin.Context, resp *http.Response) {
-	if c == nil || c.Writer == nil || resp == nil {
-		return
-	}
-	// codex
-	for _, name := range []string{"X-Reasoning-Included", "X-Codex-Turn-State"} {
-		values := resp.Header.Values(name)
-		if !service.ShouldCopyUpstreamHeader(c, name, values) {
-			continue
-		}
-		for _, value := range values {
-			if value != "" {
-				c.Writer.Header().Add(name, value)
-			}
-		}
-	}
-}
-
 // StreamWriteBudget gives the writes of one stream a deadline of
 // streamWriteTimeout past the time a client reading at streamMinClientRate
 // needs for everything written so far. A fixed deadline per write cut slow
@@ -190,7 +172,10 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	defer cleanup()
 
 	scanner.Split(bufio.ScanLines)
-	copyCodexSSEHeaders(c, resp)
+	// 流式也走统一的响应头规则（默认名单含 Codex 的 X-Reasoning-Included / X-Codex-Turn-State）
+	if resp != nil {
+		service.CopyUpstreamResponseHeaders(c, resp.Header)
+	}
 	SetEventStreamHeaders(c)
 
 	ctx = context.WithValue(ctx, "stop_chan", stopChan)

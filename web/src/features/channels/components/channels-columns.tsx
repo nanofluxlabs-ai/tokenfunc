@@ -796,7 +796,7 @@ export function useChannelsColumns(
                         <div className='space-y-1 text-xs'>
                           <div className='wrap-anywhere'>{name}</div>
                           {channel.created_time > 0 && (
-                            <div className='text-muted-foreground'>
+                            <div>
                               {t('Created:')}{' '}
                               {formatTimestampToDate(channel.created_time)}
                             </div>

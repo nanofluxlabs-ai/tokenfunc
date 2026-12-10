@@ -1,56 +1,63 @@
 /*
-tokenfunc 二开：模型广场的展示货币切换（USD / CNY）。
-设备级偏好，写进 system-config store 并随之持久化到 localStorage，全站金额展示一起切换；
-选回站点默认值时清掉覆盖，继续跟随站点设置。人民币按平台挂牌汇率折算。
+tokenfunc 二开：模型广场的展示货币快捷切换（USD / CNY）。
+与个人资料「展示货币」偏好是同一份设置：登录用户切换即保存到账号并全站生效，游客只在本机生效。
+选中项高亮，悬停显示挂牌汇率换算。
 */
 import { useTranslation } from 'react-i18next'
 
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { getEffectiveDisplayType } from '@/lib/currency'
+import { Button } from '@/components/ui/button'
 import {
-  useSystemConfigStore,
-  type ViewerDisplayType,
-} from '@/stores/system-config-store'
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { useDisplayCurrencyPreference } from '@/hooks/use-display-currency-preference'
+import type { ViewerDisplayType } from '@/stores/system-config-store'
 
-function isViewerDisplayType(value: unknown): value is ViewerDisplayType {
-  return value === 'USD' || value === 'CNY'
-}
+const SEGMENTS: ViewerDisplayType[] = ['USD', 'CNY']
 
 export function DisplayCurrencyToggle() {
   const { t } = useTranslation()
-  const currency = useSystemConfigStore((state) => state.config.currency)
-  const setViewerDisplayType = useSystemConfigStore(
-    (state) => state.setViewerDisplayType
-  )
-  // 挂牌汇率没配（仍是占位的 1）时人民币折算没有意义，不给切换入口
-  if (!(currency.usdExchangeRate > 1)) return null
+  const { effective, cnyAvailable, usdExchangeRate, saving, save } =
+    useDisplayCurrencyPreference()
+  if (!cnyAvailable) return null
 
-  const effective = getEffectiveDisplayType(currency)
-  const selected = isViewerDisplayType(effective) ? [effective] : []
+  const rateText = t('1 USD = {{rate}} CNY (pegged rate)', {
+    rate: usdExchangeRate.toFixed(2),
+  })
 
   return (
-    <div className='flex items-center gap-2'>
-      <ToggleGroup
-        value={selected}
-        onValueChange={(values) => {
-          const next = values[0]
-          if (!isViewerDisplayType(next)) return
-          setViewerDisplayType(
-            next === currency.quotaDisplayType ? undefined : next
-          )
-        }}
-        variant='outline'
-        size='sm'
-        aria-label={t('Display currency')}
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <div
+            role='group'
+            aria-label={t('Display currency')}
+            className='bg-muted/60 inline-flex h-8 items-center rounded-lg border p-0.5'
+          />
+        }
       >
-        <ToggleGroupItem value='USD'>USD</ToggleGroupItem>
-        <ToggleGroupItem value='CNY'>CNY</ToggleGroupItem>
-      </ToggleGroup>
-      <span className='text-muted-foreground hidden text-xs tabular-nums sm:inline'>
-        {t('1 USD = {{rate}} CNY', {
-          rate: currency.usdExchangeRate.toFixed(2),
+        {SEGMENTS.map((segment) => {
+          const isActive = effective === segment
+          return (
+            <Button
+              key={segment}
+              type='button'
+              variant={isActive ? 'default' : 'ghost'}
+              size='sm'
+              aria-pressed={isActive}
+              disabled={saving}
+              onClick={() => void save(segment)}
+              className='h-full px-2.5 text-xs font-semibold'
+            >
+              {segment}
+            </Button>
+          )
         })}
-      </span>
-    </div>
+      </TooltipTrigger>
+      <TooltipContent side='bottom' className='text-xs'>
+        {rateText}
+      </TooltipContent>
+    </Tooltip>
   )
 }

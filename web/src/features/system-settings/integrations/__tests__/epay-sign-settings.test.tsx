@@ -61,6 +61,7 @@ function PaymentFixture(props: { values: PaymentValues }) {
       <div ref={setActions} />
       <PaymentSettingsSection
         defaultValues={props.values}
+        peggedExchangeRate={6.68}
         waffoDefaultValues={{
           WaffoEnabled: false,
           WaffoApiKey: '',

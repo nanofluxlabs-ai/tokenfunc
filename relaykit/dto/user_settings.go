@@ -18,6 +18,18 @@ type UserSetting struct {
 	SidebarModules                   string  `json:"sidebar_modules,omitempty"`                      // SidebarModules 左侧边栏模块配置
 	BillingPreference                string  `json:"billing_preference,omitempty"`                   // BillingPreference 扣费策略（订阅/钱包）
 	Language                         string  `json:"language,omitempty"`                             // Language 用户语言偏好 (zh, en)
+	QuotaDisplayCurrency             string  `json:"quota_display_currency,omitempty"`               // QuotaDisplayCurrency 额度展示货币偏好（USD / CNY），空值跟随站点设置（TokenFunc 二开）
+}
+
+// 额度展示货币偏好的合法取值；空串表示跟随站点设置
+const (
+	QuotaDisplayCurrencyUSD = "USD"
+	QuotaDisplayCurrencyCNY = "CNY"
+)
+
+// IsValidQuotaDisplayCurrency 偏好只接受 USD / CNY 或空（跟随站点）
+func IsValidQuotaDisplayCurrency(value string) bool {
+	return value == "" || value == QuotaDisplayCurrencyUSD || value == QuotaDisplayCurrencyCNY
 }
 
 var (

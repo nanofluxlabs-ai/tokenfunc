@@ -215,6 +215,8 @@ type PaymentSettingsSectionProps = {
   waffoPancakeProvisionedStoreID?: string
   waffoPancakeProvisionedProductID?: string
   complianceDefaults: PaymentComplianceDefaults
+  /** tokenfunc 二开：挂牌汇率（1 USD = N CNY），充值价只读引用它，在「货币与展示」修改 */
+  peggedExchangeRate: number
 }
 
 function parseWaffoPayMethods(value: string): PayMethod[] {
@@ -233,6 +235,7 @@ export function PaymentSettingsSection({
   waffoPancakeProvisionedStoreID,
   waffoPancakeProvisionedProductID,
   complianceDefaults,
+  peggedExchangeRate,
 }: PaymentSettingsSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -939,13 +942,26 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <p className='text-muted-foreground text-sm'>
-                  {t(
-                    'Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display'
-                  )}
-                </p>
-
                 <div className='grid gap-6 md:grid-cols-2'>
+                  {/* 充值价只读：数值就是挂牌汇率，避免再出现第二个汇率；改动去「货币与展示」 */}
+                  <FormItem>
+                    <FormLabel>{t('Top-up price (CNY per USD)')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        readOnly
+                        aria-readonly='true'
+                        value={peggedExchangeRate}
+                        className='bg-muted/40'
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t(
+                        'Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.'
+                      )}
+                    </FormDescription>
+                  </FormItem>
+
                   <FormField
                     control={form.control}
                     name='MinTopUp'

@@ -1627,7 +1627,6 @@
     "Upstream header value": "Значение заголовка апстрима",
     "Gateway request ID": "ID запроса шлюза",
     "Response header override must be valid JSON format": "Переопределение заголовков ответа должно быть в валидном формате JSON",
-    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "Цена пополнения в CNY следует фиксированному курсу из раздела «Биллинг > Валюта и отображение»",
     "Pegged exchange rate (1 USD = N CNY)": "Фиксированный курс (1 USD = N CNY)",
     "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Используется для цены пополнения в CNY, отображения в CNY, курса по умолчанию в коммерческих предложениях и пересчёта баланса каналов. Изменение влияет только на будущие пополнения и отображаемые суммы в CNY; списанная квота не меняется.",
     "Fetch reference rate": "Получить справочный курс",
@@ -1639,7 +1638,15 @@
     "Defaults to the pegged exchange rate in system settings": "По умолчанию используется фиксированный курс из системных настроек",
     "Top-up price has been merged into the USD exchange rate": "Цена пополнения объединена с фиксированным курсом",
     "Display currency": "Валюта отображения",
-    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
-    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Суммы в CNY пересчитаны по фиксированному курсу 1 USD = {{rate}} CNY; прошлые записи переоцениваются по текущему курсу"
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "Суммы в CNY пересчитаны по фиксированному курсу 1 USD = {{rate}} CNY; прошлые записи переоцениваются по текущему курсу",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (фиксированный курс)",
+    "Follow site setting ({{currency}})": "Как на сайте ({{currency}})",
+    "Display currency preference saved": "Валюта отображения сохранена",
+    "Display Currency": "Валюта отображения",
+    "Choose the currency used for balances, logs and model prices": "Выберите валюту для балансов, журналов и цен моделей",
+    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "Действует на всём сайте и синхронизируется с аккаунтом. CNY пересчитывается по фиксированному курсу 1 USD = {{rate}} CNY; биллинг остаётся в квоте USD.",
+    "Select currency": "Выберите валюту",
+    "Top-up price (CNY per USD)": "Цена пополнения (CNY за USD)",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Только чтение. Цена пополнения равна фиксированному курсу; меняйте её в разделе «Биллинг > Валюта и отображение»."
   }
 }

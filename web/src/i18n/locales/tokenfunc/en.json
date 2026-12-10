@@ -1627,7 +1627,6 @@
     "Upstream header value": "Upstream header value",
     "Gateway request ID": "Gateway request ID",
     "Response header override must be valid JSON format": "Response header override must be valid JSON format",
-    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display",
     "Pegged exchange rate (1 USD = N CNY)": "Pegged exchange rate (1 USD = N CNY)",
     "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.",
     "Fetch reference rate": "Fetch reference rate",
@@ -1639,7 +1638,15 @@
     "Defaults to the pegged exchange rate in system settings": "Defaults to the pegged exchange rate in system settings",
     "Top-up price has been merged into the USD exchange rate": "Top-up price has been merged into the USD exchange rate",
     "Display currency": "Display currency",
-    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
-    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate"
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY (pegged rate)",
+    "Follow site setting ({{currency}})": "Follow site setting ({{currency}})",
+    "Display currency preference saved": "Display currency preference saved",
+    "Display Currency": "Display Currency",
+    "Choose the currency used for balances, logs and model prices": "Choose the currency used for balances, logs and model prices",
+    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.",
+    "Select currency": "Select currency",
+    "Top-up price (CNY per USD)": "Top-up price (CNY per USD)",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display."
   }
 }

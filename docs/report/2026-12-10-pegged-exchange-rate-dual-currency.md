@@ -7,7 +7,7 @@
 - **统一 USD 本位记账，不拆站、不做双钱包。**
 - **平台挂牌固定汇率 R**，不跟当日市场汇率浮动。R 是全站唯一汇率：人民币充值入账、人民币展示、报价单默认汇率、渠道余额折算共用一个数。
 - **国产模型与同行人民币渠道的基准价改为「厂商国内站人民币价 ÷ R」**，人民币展示时与国内官网价逐项可对。这一步是解决「客户对照国内官网对不上」的关键，前面的代码改动是它的前提。
-- 展示货币切换做成**设备级偏好**（模型广场工具栏 USD / CNY），不进账户。
+- 展示货币是**账号级偏好**：个人资料「展示货币」卡片保存（跟随站点 / USD / CNY，随账号同步），模型广场工具栏的 USD / CNY 是同一份设置的快捷入口；游客只在本机生效。
 - R 调整只影响之后的充值与人民币展示，不改任何已计费额度；调整必须与国产模型重算放在同一维护窗口。
 
 ## 2. 问题
@@ -54,7 +54,8 @@
 ## 6. 展示货币解析顺序
 
 ```
-浏览者在模型广场选的 USD / CNY（设备级，localStorage） ▶ 站点设置 QuotaDisplayType
+账号偏好 quota_display_currency（个人资料保存，广场快捷切换写同一项） ▶ 站点设置 QuotaDisplayType
+游客：本机 localStorage 里的选择 ▶ 站点设置
 ```
 
 前端所有金额格式化走 `lib/currency.ts` 一个入口，切换后余额、日志、广场、账单一起变。人民币 = 美元 × R。
@@ -68,9 +69,10 @@
 - 新增 `GET /api/tokenfunc/exchange-rate/reference`（Root）：拉欧央行参考汇率，返回市场价、上浮 2% 的建议值、当前挂牌价；只读。
 - 设置页删充值价字段，挂牌汇率字段始终显示并附参考汇率按钮；钱包预估与模型广场改读 R，去掉恒为 1 的「按充值价显示」切换。
 
-### 7.2 展示货币切换（纯前端）
-- store 的 currency 增加 `viewerDisplayType`，随 store 持久化；`getConfig()` 以它覆盖站点展示类型。
-- 广场工具栏 USD / CNY 切换并标注「1 USD = R CNY」，选回站点默认即清除覆盖。
+### 7.2 展示货币偏好
+- 后端：`UserSetting` 新增 `quota_display_currency`（USD / CNY / 空=跟随站点），`PUT /api/user/self` 与语言偏好同样的分支保存，白名单校验。
+- 前端：store 的 currency 增加 `viewerDisplayType`，`getConfig()` 以它覆盖站点展示类型；登录态由账号偏好同步到 store，登出清除。个人资料新增「展示货币」卡片；广场工具栏 USD / CNY 快捷切换（选中高亮、悬停显示挂牌汇率），登录即保存到账号。
+- 支付网关「常规」保留只读的「充值价格」字段，值引用挂牌汇率。
 - 用量日志汇总在人民币模式下提示按当前挂牌汇率折算。
 
 ### 7.3 API 显式货币
@@ -99,4 +101,4 @@
 
 ## 10. 实现记录
 
-分支 `worktree-feat-pegged-exchange-rate`，commit：`85d80d265`（汇率收敛）、`7feaac4a1`（展示切换）、`c0282c54e`（API 字段）、`601dae946`（数据源地址）。本地验证见 `docs/worklog/2026-12-10-feat-pegged-exchange-rate-currency-toggle.md`。
+分支 `worktree-feat-pegged-exchange-rate`，PR #81，commit：`85d80d265`（汇率收敛）、`7feaac4a1`（展示切换）、`c0282c54e`（API 字段）、`601dae946`（数据源地址）及后续「偏好进账号 + 只读充值价」提交。本地验证见 `docs/worklog/2026-12-10-feat-pegged-exchange-rate-currency-toggle.md`。

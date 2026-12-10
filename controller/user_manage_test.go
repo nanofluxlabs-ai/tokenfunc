@@ -660,9 +660,11 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 		Language:                         "zhCN",
 		SidebarModules:                   `{"chat":{"enabled":true}}`,
 		BillingPreference:                "wallet_only",
+		QuotaDisplayCurrency:             dto.QuotaDisplayCurrencyCNY,
 	}
 	kept := func(setting dto.UserSetting) dto.UserSetting {
 		setting.Language, setting.SidebarModules, setting.BillingPreference = stored.Language, stored.SidebarModules, stored.BillingPreference
+		setting.QuotaDisplayCurrency = stored.QuotaDisplayCurrency
 		return setting
 	}
 	switchesChanged := `{"notify_type":"email","quota_warning_threshold":0,"quota_warning_enabled":true,"channel_notify_enabled":false,"upstream_model_update_notify_enabled":false}`
@@ -722,6 +724,42 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			assert.Contains(t, recorder.Body.String(), fmt.Sprintf(`"success":%t`, tc.wantSuccess))
 			require.NoError(t, db.First(&user, user.Id).Error)
 			assert.Equal(t, tc.want, user.GetSetting())
+		})
+	}
+}
+
+// TestUpdateSelfQuotaDisplayCurrency 额度展示货币偏好只接受 USD / CNY / 空，保存时不动其他设置
+func TestUpdateSelfQuotaDisplayCurrency(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		body        string
+		wantSuccess bool
+		want        string
+	}{
+		{name: "switch to CNY", body: `{"quota_display_currency":"CNY"}`, wantSuccess: true, want: dto.QuotaDisplayCurrencyCNY},
+		{name: "clear back to the site default", body: `{"quota_display_currency":""}`, wantSuccess: true, want: ""},
+		{name: "unknown currency is rejected", body: `{"quota_display_currency":"EUR"}`, wantSuccess: false, want: dto.QuotaDisplayCurrencyUSD},
+		{name: "non-string value is rejected", body: `{"quota_display_currency":1}`, wantSuccess: false, want: dto.QuotaDisplayCurrencyUSD},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := setupManageUserTestDB(t)
+			setting, err := common.Marshal(dto.UserSetting{Language: "zhCN", QuotaDisplayCurrency: dto.QuotaDisplayCurrencyUSD})
+			require.NoError(t, err)
+			user := model.User{Username: "currency-owner", Role: common.RoleCommonUser, Status: common.UserStatusEnabled, AffCode: "currency-owner-aff", Setting: string(setting)}
+			require.NoError(t, db.Create(&user).Error)
+
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPut, "/api/user/self", strings.NewReader(tc.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Set("id", user.Id)
+			UpdateSelf(c)
+
+			assert.Contains(t, recorder.Body.String(), fmt.Sprintf(`"success":%t`, tc.wantSuccess))
+			require.NoError(t, db.First(&user, user.Id).Error)
+			got := user.GetSetting()
+			assert.Equal(t, tc.want, got.QuotaDisplayCurrency)
+			assert.Equal(t, "zhCN", got.Language, "语言偏好不受影响")
 		})
 	}
 }

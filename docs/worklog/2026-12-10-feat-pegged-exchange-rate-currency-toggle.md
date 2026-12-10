@@ -15,6 +15,7 @@
 - 前端：系统设置删充值价字段，挂牌汇率字段始终显示并带「获取参考汇率」；钱包预估与广场读挂牌汇率，去掉 Standard / Recharge 切换；`system-config` store 增加 `viewerDisplayType`，`lib/currency` 以它覆盖站点展示类型；广场工具栏新增 USD / CNY 切换；日志汇总人民币模式提示折算口径；报价单默认汇率读站点 R。
 - 文档：企业集成文档（中英）补额度换算口径与 `/api/key-usage/logs`；OpenAPI 新增 `QuotaUnitInfo`。
 - 7 种语言 locale 新增文案，删除 `Default exchange rate (1 USD = N CNY)`。
+- 第二轮（黑鹰验收反馈）：充值价字段不删，改为只读引用挂牌汇率；广场切换选中态高亮、汇率换算改为悬停提示；展示货币改为账号偏好（`UserSetting.quota_display_currency`，`PUT /api/user/self` 保存，个人资料新增「展示货币」卡片），广场切换写同一项，游客仍只在本机生效。
 
 ## 验证
 
@@ -26,7 +27,7 @@
   - `PUT /api/option/` 写 `USDExchangeRate=0` 被拒，写 `Price` 被拒，写 `6.68` 成功且审计记录 `before 7.3 / after 6.68`；
   - `/api/user/amount` 10 美元预估 66.80；`/api/status` 的 `price` 与 `usd_exchange_rate` 同为 6.68；`/api/pricing` 含三个新字段；
   - 参考汇率接口返回市场价 6.6744（2026-12-09）、建议值 6.81；
-  - Chrome：货币与展示页只剩挂牌汇率一个字段，按钮取到建议值并可回填；支付网关页无充值价字段；广场工具栏 USD / CNY 切换后钱包余额 $200 ↔ ¥1,336，刷新保持；报价单生成页默认汇率 6.68。
+  - Chrome：货币与展示页只剩挂牌汇率一个字段，按钮取到建议值并可回填；支付网关页「充值价格」只读显示 6.68；广场工具栏 USD / CNY 选中高亮、悬停显示「1 USD = 6.68 CNY（平台挂牌汇率）」，切 CNY 后钱包 ¥1,336 且 `/api/user/self` 的 setting 里出现 `quota_display_currency: CNY`；个人资料「展示货币」选回跟随站点后全站回 $；报价单生成页默认汇率 6.68。
 
 ## 遗留
 

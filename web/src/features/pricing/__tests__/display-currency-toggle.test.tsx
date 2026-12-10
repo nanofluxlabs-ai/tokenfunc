@@ -1,11 +1,13 @@
 /*
-tokenfunc 二开：模型广场展示货币切换。
-保护点：选中态反映生效货币、选 CNY 写入设备级覆盖、选回站点默认清掉覆盖、挂牌汇率未配时不显示。
+tokenfunc 二开：模型广场展示货币快捷切换。
+保护点：选中项高亮且 aria-pressed 一致、悬停提示挂牌汇率、游客只写本地、登录用户保存到账号、挂牌汇率未配时不显示。
 */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import {
   DEFAULT_CURRENCY_CONFIG,
   useSystemConfigStore,
@@ -26,30 +28,37 @@ function setSiteCurrency(usdExchangeRate: number) {
 describe('DisplayCurrencyToggle', () => {
   beforeEach(() => {
     useSystemConfigStore.getState().setViewerDisplayType(undefined)
+    useAuthStore.getState().auth.setUser(null)
     setSiteCurrency(6.68)
+    vi.spyOn(api, 'put').mockResolvedValue({ data: { success: true } })
   })
 
   afterEach(() => {
     useSystemConfigStore.getState().setViewerDisplayType(undefined)
+    useAuthStore.getState().auth.setUser(null)
+    vi.restoreAllMocks()
   })
 
-  it('shows the site currency as selected and the pegged rate beside it', () => {
+  it('highlights the effective currency and reports it through aria-pressed', () => {
     render(<DisplayCurrencyToggle />)
-    expect(screen.getByRole('button', { name: 'USD' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    expect(screen.getByRole('button', { name: 'CNY' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
-    expect(screen.getByText('1 USD = 6.68 CNY')).toBeInTheDocument()
+    const usd = screen.getByRole('button', { name: 'USD' })
+    const cny = screen.getByRole('button', { name: 'CNY' })
+    expect(usd).toHaveAttribute('aria-pressed', 'true')
+    expect(cny).toHaveAttribute('aria-pressed', 'false')
+    expect(usd.className).not.toEqual(cny.className)
   })
 
-  it('selecting CNY stores a viewer override and selecting the site default clears it', async () => {
+  it('shows the pegged rate only on hover, not inline', async () => {
     const user = userEvent.setup()
     render(<DisplayCurrencyToggle />)
+    expect(screen.queryByText(/1 USD = 6.68 CNY/)).not.toBeInTheDocument()
+    await user.hover(screen.getByRole('group', { name: 'Display currency' }))
+    expect(await screen.findByText(/1 USD = 6.68 CNY/)).toBeInTheDocument()
+  })
 
+  it('as a guest, selecting CNY only changes the local store', async () => {
+    const user = userEvent.setup()
+    render(<DisplayCurrencyToggle />)
     await user.click(screen.getByRole('button', { name: 'CNY' }))
     expect(
       useSystemConfigStore.getState().config.currency.viewerDisplayType
@@ -58,11 +67,43 @@ describe('DisplayCurrencyToggle', () => {
       'aria-pressed',
       'true'
     )
+    expect(api.put).not.toHaveBeenCalled()
+  })
 
-    await user.click(screen.getByRole('button', { name: 'USD' }))
+  it('when signed in, selecting CNY saves the preference to the account', async () => {
+    useAuthStore
+      .getState()
+      .auth.setUser({ id: 7, username: 'carol', role: 1, setting: '{}' })
+    const user = userEvent.setup()
+    render(<DisplayCurrencyToggle />)
+    await user.click(screen.getByRole('button', { name: 'CNY' }))
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith('/api/user/self', {
+        quota_display_currency: 'CNY',
+      })
+    )
     expect(
       useSystemConfigStore.getState().config.currency.viewerDisplayType
-    ).toBeUndefined()
+    ).toBe('CNY')
+    const setting = useAuthStore.getState().auth.user?.setting
+    expect(JSON.parse(String(setting)).quota_display_currency).toBe('CNY')
+  })
+
+  it('rolls the local choice back when the account save fails', async () => {
+    useAuthStore
+      .getState()
+      .auth.setUser({ id: 7, username: 'carol', role: 1, setting: '{}' })
+    vi.spyOn(api, 'put').mockResolvedValue({
+      data: { success: false, message: 'nope' },
+    })
+    const user = userEvent.setup()
+    render(<DisplayCurrencyToggle />)
+    await user.click(screen.getByRole('button', { name: 'CNY' }))
+    await waitFor(() =>
+      expect(
+        useSystemConfigStore.getState().config.currency.viewerDisplayType
+      ).toBeUndefined()
+    )
   })
 
   it('renders nothing while the pegged rate is still the placeholder 1', () => {

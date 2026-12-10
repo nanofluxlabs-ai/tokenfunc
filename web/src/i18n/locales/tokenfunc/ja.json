@@ -1627,7 +1627,6 @@
     "Upstream header value": "アップストリームのヘッダー値",
     "Gateway request ID": "ゲートウェイのリクエスト ID",
     "Response header override must be valid JSON format": "レスポンスヘッダーオーバーライドは有効な JSON 形式である必要があります",
-    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "人民元のチャージ価格は「課金 > 通貨と表示」の固定レートに従います",
     "Pegged exchange rate (1 USD = N CNY)": "固定レート（1 USD = N CNY）",
     "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "人民元チャージの価格、人民元表示、見積書の既定レート、チャネル残高の換算に使います。変更は今後のチャージと表示上の人民元額にのみ影響し、課金済みのクォータは変わりません。",
     "Fetch reference rate": "参考レートを取得",
@@ -1639,7 +1638,15 @@
     "Defaults to the pegged exchange rate in system settings": "既定ではシステム設定の固定レートを使用します",
     "Top-up price has been merged into the USD exchange rate": "チャージ価格は固定レートに統合されました",
     "Display currency": "表示通貨",
-    "1 USD = {{rate}} CNY": "1 USD = {{rate}} CNY",
-    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民元の金額は固定レート 1 USD = {{rate}} CNY で換算され、過去の記録も現在のレートで再評価されます"
+    "CNY amounts are converted at the pegged rate 1 USD = {{rate}} CNY; past records are revalued at the current rate": "人民元の金額は固定レート 1 USD = {{rate}} CNY で換算され、過去の記録も現在のレートで再評価されます",
+    "1 USD = {{rate}} CNY (pegged rate)": "1 USD = {{rate}} CNY（固定レート）",
+    "Follow site setting ({{currency}})": "サイト設定に従う（{{currency}}）",
+    "Display currency preference saved": "表示通貨の設定を保存しました",
+    "Display Currency": "表示通貨",
+    "Choose the currency used for balances, logs and model prices": "残高・ログ・モデル価格の表示通貨を選びます",
+    "Applies across the site and syncs with your account. CNY is converted at the pegged rate 1 USD = {{rate}} CNY; billing itself stays in USD quota.": "サイト全体に適用され、アカウントに同期されます。人民元は固定レート 1 USD = {{rate}} CNY で換算され、課金自体は USD クォータのままです。",
+    "Select currency": "通貨を選択",
+    "Top-up price (CNY per USD)": "チャージ価格（1 USD あたりの CNY）",
+    "Read-only. Top-up price equals the pegged exchange rate; change it under Billing > Currency & Display.": "読み取り専用。チャージ価格は固定レートと同じです。変更は「課金 > 通貨と表示」で行ってください。"
   }
 }

@@ -2,7 +2,7 @@
 
 - 日期：2026-12-10
 - 分支：worktree-feat-pegged-exchange-rate
-- PR：
+- PR：#81
 - 关键 commit：85d80d265 / 7feaac4a1 / c0282c54e / 601dae946
 
 ## 背景

@@ -3,7 +3,7 @@
 - 日期：2026-12-10
 - 分支：main
 - PR：无（直接提交 main）
-- 关键 commit：待补
+- 关键 commit：37ac4fbd1
 
 ## 背景
 

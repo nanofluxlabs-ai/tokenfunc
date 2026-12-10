@@ -192,6 +192,7 @@ describe('request policy settings', () => {
     ['retry', 'Save Changes'],
     ['health', 'Save Changes'],
     ['affinity', 'Save Changes'],
+    ['upstream-errors', 'Save Changes'],
   ])(
     'opening %s and saving unchanged values does not write options',
     async (section, saveLabel) => {

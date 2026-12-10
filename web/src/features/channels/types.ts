@@ -109,6 +109,8 @@ export const channelSchema = z.object({
   param_override: z.string().nullish(),
   header_override: z.string().nullish(),
   response_header_override: z.string().nullish(),
+  // TokenFunc 二开：上游错误策略渠道覆盖
+  upstream_error_override: z.string().nullish(),
   remark: z.string().default(''),
   max_input_tokens: z.number().default(0),
   channel_info: channelInfoSchema.default({
@@ -248,6 +250,10 @@ export interface ChannelOpsResponse {
     request_policy?: {
       automatic_disable: boolean
       source: string
+    }
+    // TokenFunc 二开：上游错误策略当前模式
+    upstream_error?: {
+      mode: 'off' | 'observe' | 'enforce'
     }
   }
 }
@@ -433,6 +439,7 @@ export interface ChannelFormData {
   param_override?: string
   header_override?: string
   response_header_override?: string
+  upstream_error_override?: string
   settings?: string
   other?: string
   // Multi-key specific

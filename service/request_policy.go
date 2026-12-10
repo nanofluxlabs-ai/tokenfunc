@@ -34,6 +34,8 @@ type PolicyEvent struct {
 	ElapsedMS   int64          `json:"elapsed_ms"`
 	Decision    PolicyDecision `json:"decision"`
 	Health      string         `json:"health,omitempty"`
+	// TokenFunc 二开：上游错误策略给出的语义类别
+	Category string `json:"category,omitempty"`
 }
 
 // RequestPolicyState records how one request was routed so administrators can
@@ -132,7 +134,7 @@ func RecordPolicyFailure(c *gin.Context, channelID int, err *types.NewAPIError, 
 	}
 	source := RelayErrorSource(err)
 	state := RequestPolicy(c)
-	event := PolicyEvent{ChannelID: channelID, Status: err.StatusCode, ErrorCode: string(err.GetErrorCode()), ErrorSource: source, Decision: PolicyDecision{Action: "failure", Reason: "upstream_failure", Source: source}}
+	event := PolicyEvent{ChannelID: channelID, Status: err.StatusCode, ErrorCode: string(err.GetErrorCode()), ErrorSource: source, Decision: PolicyDecision{Action: "failure", Reason: "upstream_failure", Source: source}, Category: upstreamErrorCategoryOf(c)}
 	if source == "local" {
 		event.Decision.Reason = "local_rejection"
 	}

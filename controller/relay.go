@@ -105,6 +105,8 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			service.RecordRequestPolicyTermination(c, newAPIError)
 			logger.LogError(c, common.LogText("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
 			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
+			// TokenFunc 二开：按上游错误策略把供应商错误换成统一兜底文案（原文已进错误日志）
+			newAPIError = service.ApplyUpstreamErrorFallback(c, relayFormat, newAPIError, requestId)
 			upstreamURLs := common.UpstreamAddresses(c)
 			if relayFormat != types.RelayFormatOpenAIRealtime && c.Writer.Written() &&
 				strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream") {
@@ -247,14 +249,17 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if newAPIError == nil {
 			service.MarkRequestPolicySuccess(c, relayInfo.StreamStatus)
 			relayInfo.LastError = nil
-			// TokenFunc 二开：外部渠道一次成功即恢复推理维度
+			// TokenFunc 二开：外部渠道一次成功即恢复推理维度；冷却计数清零
 			service.RecordExternalChannelRelaySuccess(channel)
+			service.RecordUpstreamErrorCooldownSuccess(channel.Id)
 			return
 		}
 
 		newAPIError = service.NormalizeViolationFeeError(newAPIError)
 		relayInfo.LastError = newAPIError
 
+		// TokenFunc 二开：上游错误归类，供重试决策 / 兜底文案 / 冷却使用
+		service.ClassifyUpstreamError(c, channel, newAPIError)
 		decision := service.DecideRelayRetry(c, newAPIError, common.RetryTimes-retryParam.GetRetry())
 		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)
 		processChannelError(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, relayInfo)

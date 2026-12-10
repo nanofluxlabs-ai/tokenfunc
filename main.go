@@ -106,6 +106,8 @@ func main() {
 
 		go model.SyncChannelCache(common.SyncFrequency)
 	}
+	// TokenFunc 二开：渠道冷却快照跨实例同步
+	go model.StartChannelCooldownRefresher()
 	wsmanager.StartSubscriber(context.Background())
 
 	// Warm pricing after channel cache initialization so Advanced Custom

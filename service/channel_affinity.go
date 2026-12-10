@@ -27,6 +27,8 @@ const (
 	ginKeyChannelAffinityLogInfo     = "channel_affinity_log_info"
 	ginKeyChannelAffinitySkipRetry   = "channel_affinity_skip_retry_on_failure"
 	ginKeyChannelAffinityRetryOffset = "channel_affinity_retry_offset"
+	// TokenFunc 二开：strict 会话因上游错误策略破例换渠道后，成功时把绑定迁到新渠道（不依赖 switch_on_success）
+	ginKeyChannelAffinityRebindOnSuccess = "channel_affinity_rebind_on_success"
 
 	channelAffinityCacheNamespace           = "new-api:channel_affinity:v1"
 	channelAffinityUsageCacheStatsNamespace = "new-api:channel_affinity_usage_cache_stats:v1"
@@ -737,7 +739,7 @@ func RecordChannelAffinity(c *gin.Context, channelID int) {
 	if setting == nil || !setting.Enabled {
 		return
 	}
-	if setting.SwitchOnSuccess && c != nil {
+	if c != nil && (setting.SwitchOnSuccess || c.GetBool(ginKeyChannelAffinityRebindOnSuccess)) {
 		if successChannelID := c.GetInt("channel_id"); successChannelID > 0 {
 			channelID = successChannelID
 		}

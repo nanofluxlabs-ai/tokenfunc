@@ -21,6 +21,15 @@ func DecideRelayRetry(c *gin.Context, err *types.NewAPIError, retryTimes int) Po
 	if err == nil {
 		return PolicyDecision{Action: "stop", Reason: "request_completed", Source: "system"}
 	}
+	// TokenFunc 二开：strict 会话绑定的渠道出了 provider_fault / rate_limit / unknown 这类自身故障时，
+	// 死守绑定没有意义，放开重试并解绑；成功后再把绑定迁到新渠道
+	verdict, classified := UpstreamErrorVerdictOf(c)
+	if classified && verdict.Enforce && verdict.StrictOverride && verdict.Action.Retry && retryTimes > 0 &&
+		ShouldSkipRetryAfterChannelAffinityFailure(c) {
+		ClearCurrentChannelAffinityCache(c)
+		c.Set(ginKeyChannelAffinitySkipRetry, false)
+		c.Set(ginKeyChannelAffinityRebindOnSuccess, true)
+	}
 	if ShouldSkipRetryAfterChannelAffinityFailure(c) {
 		source := RequestPolicy(c).SessionModeSource
 		if source == "" {
@@ -49,6 +58,14 @@ func DecideRelayRetry(c *gin.Context, err *types.NewAPIError, retryTimes int) Po
 	}
 	if operation_setting.IsAlwaysSkipRetryCode(err.GetErrorCode()) || operation_setting.IsAlwaysSkipRetryStatusCode(code) {
 		return PolicyDecision{Action: "stop", Reason: "system_retry_exclusion", Source: "system"}
+	}
+	// TokenFunc 二开：已归类的上游错误按类别动作决定，比状态码段更细；observe 模式不介入
+	if classified && verdict.Enforce {
+		reason := "upstream_" + string(verdict.Category)
+		if verdict.Action.Retry {
+			return PolicyDecision{Action: "retry", Reason: reason, Source: "upstream_error_policy"}
+		}
+		return PolicyDecision{Action: "stop", Reason: reason, Source: "upstream_error_policy"}
 	}
 	if operation_setting.ShouldRetryByStatusCode(code) {
 		return PolicyDecision{Action: "retry", Reason: "retry_status_matched", Source: "global"}
@@ -82,6 +99,9 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 		}
 	}
 
+	// TokenFunc 二开：provider_fault 计入渠道冷却
+	RecordUpstreamErrorCooldown(c, channelError.ChannelId, err)
+
 	RecordRelayErrorLog(c, channelError.ChannelId, err, relayInfo)
 }
 
@@ -105,6 +125,7 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 	other.SetPublic("status_code", err.StatusCode)
 	AppendLogClientInfo(c, relayInfo, other)
 	AppendRelayLogAdminInfo(c, relayInfo, other)
+	AppendUpstreamErrorAdminInfo(c, other) // TokenFunc 二开
 	appendRequestPluginRecord(relayInfo, other)
 	AppendResponseModelLogInfo(relayInfo, other)
 	AppendTaskPluginContextAuditInfo(c, other)

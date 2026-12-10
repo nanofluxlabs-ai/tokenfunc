@@ -1282,6 +1282,8 @@ test.each(['stacked', 'inline'])(
       settings: JSON.stringify(settings),
       header_override: '{"*":true}',
       response_header_override: '{"X-Request-Id":"{request_id}"}',
+      upstream_error_override:
+        '{"actions":{"provider_fault":{"retry":true,"response":"fallback","fallback_status":502}}}',
     }
     const put = vi
       .spyOn(api, 'put')
@@ -1330,6 +1332,16 @@ test.each(['stacked', 'inline'])(
     expect(JSON.parse(editingChannel.response_header_override ?? '{}')).toEqual(
       { 'X-Request-Id': '{request_id}' }
     )
+    // 上游错误策略覆盖同样跟随保存
+    expect(JSON.parse(editingChannel.upstream_error_override ?? '{}')).toEqual({
+      actions: {
+        provider_fault: {
+          retry: true,
+          response: 'fallback',
+          fallback_status: 502,
+        },
+      },
+    })
 
     await waitFor(() =>
       expect(

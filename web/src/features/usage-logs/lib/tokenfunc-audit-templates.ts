@@ -78,6 +78,14 @@ export const TOKENFUNC_AUDIT_TEMPLATES: Record<string, string> = {
     'Batch set periodic quota of {{count}} enterprise API keys to {{reset_period}} {{period_quota}}',
   'enterprise.token.reveal_key':
     'Viewed the full key of enterprise API key {{name}} (ID: {{token_id}})',
+  'model.pricing.update': 'Updated pricing of {{count}} models',
+  'group_settings.update': 'Updated group settings: {{keys}}',
+  'group_pricing.update':
+    'Updated channel group pricing of user group {{user_group}}',
+  'user_group.create': 'Created user group {{label}} ({{key}})',
+  'user_group.update': 'Updated user group {{label}} ({{key}})',
+  'user_group.delete': 'Deleted user group {{key}}',
+  'user_group.reorder': 'Reordered user groups',
   'enterprise.bill.export': 'Exported bill {{bill_no}} ({{file}})',
   'enterprise.usage.export': 'Exported usage ({{file}})',
   'enterprise.finance_usage.export': 'Exported reconciliation usage ({{file}})',

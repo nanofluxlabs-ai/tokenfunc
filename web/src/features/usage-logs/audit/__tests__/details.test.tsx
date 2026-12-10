@@ -959,3 +959,86 @@ it('does not load scope labels for other records', async () => {
   await openDetails()
   expect(get).not.toHaveBeenCalled()
 })
+
+// TokenFunc：系统设置 / 分组定价保存记录的变更前后值
+it('shows system setting changes as labeled before and after values', async () => {
+  const { dialog } = await openDetails({
+    ...entry,
+    action: 'option.update',
+    route: '/api/option/',
+    content: 'Updated system setting QuotaForNewUser',
+    other: {
+      op: {
+        action: 'option.update',
+        params: { key: 'QuotaForNewUser', before: '100', after: '250' },
+      },
+    },
+  })
+  expect(
+    within(dialog).getByText('Updated system setting QuotaForNewUser')
+  ).toBeVisible()
+  expect(within(dialog).getByText('Previous value')).toBeVisible()
+  expect(within(dialog).getByText('100')).toBeVisible()
+  expect(within(dialog).getByText('New value')).toBeVisible()
+  expect(within(dialog).getByText('250')).toBeVisible()
+})
+
+it('shows json setting changes as nested changed entries with previous and new values', async () => {
+  const { dialog } = await openDetails({
+    ...entry,
+    action: 'option.update',
+    route: '/api/option/',
+    content: 'Updated system setting GroupRatio',
+    other: {
+      op: {
+        action: 'option.update',
+        params: {
+          key: 'GroupRatio',
+          diff: { vip: { from: 0.8, to: 0.5 }, gone: { from: 2, to: null } },
+          diff_truncated: 3,
+        },
+      },
+    },
+  })
+  expect(within(dialog).getByText('Changed entries')).toBeVisible()
+  expect(within(dialog).getByText('vip')).toBeVisible()
+  expect(within(dialog).getByText('0.8')).toBeVisible()
+  expect(within(dialog).getByText('0.5')).toBeVisible()
+  expect(within(dialog).getByText('Omitted entries')).toBeVisible()
+  expect(within(dialog).getByText('3')).toBeVisible()
+})
+
+it('summarizes group pricing updates by user group and lists channel group changes', async () => {
+  const { dialog } = await openDetails({
+    ...entry,
+    action: 'group_pricing.update',
+    route: '/api/tokenfunc/groups/settings',
+    content: 'Updated channel group pricing of user group ent_std',
+    other: {
+      op: {
+        action: 'group_pricing.update',
+        params: {
+          user_group: 'ent_std',
+          keys: 'GroupRatio',
+          options: [{ key: 'GroupRatio', diff: {} }],
+          rows: [
+            {
+              channel_group: 'gptpro',
+              from: { visible: true, ratio: 1 },
+              to: { visible: true, ratio: 0.9 },
+            },
+          ],
+        },
+      },
+    },
+  })
+  expect(
+    within(dialog).getByText(
+      'Updated channel group pricing of user group ent_std'
+    )
+  ).toBeVisible()
+  expect(within(dialog).getByText('Channel group changes')).toBeVisible()
+  expect(within(dialog).getByText('gptpro')).toBeVisible()
+  expect(within(dialog).getAllByText('Visible').length).toBe(2)
+  expect(within(dialog).getByText('0.9')).toBeVisible()
+})

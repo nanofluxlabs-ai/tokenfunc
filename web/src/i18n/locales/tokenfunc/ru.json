@@ -1608,6 +1608,18 @@
     "Fix the model owner aliases before saving": "Исправьте псевдонимы владельца моделей перед сохранением",
     "Model owner aliases must be a JSON object of channel type to owner name": "Псевдонимы владельца моделей должны быть JSON-объектом «тип канала → имя»",
     "Model owner aliases contain an unknown channel type {{key}}": "Псевдонимы владельца моделей содержат неизвестный тип канала {{key}}",
-    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Псевдоним для типа канала {{key}} должен содержать 1–64 символа без пробелов"
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Псевдоним для типа канала {{key}} должен содержать 1–64 символа без пробелов",
+    "Updated pricing of {{count}} models": "Обновлены цены {{count}} моделей",
+    "Updated group settings: {{keys}}": "Обновлены настройки групп: {{keys}}",
+    "Updated channel group pricing of user group {{user_group}}": "Обновлены цены групп каналов для группы пользователей {{user_group}}",
+    "Created user group {{label}} ({{key}})": "Создана группа пользователей {{label}} ({{key}})",
+    "Updated user group {{label}} ({{key}})": "Обновлена группа пользователей {{label}} ({{key}})",
+    "Deleted user group {{key}}": "Удалена группа пользователей {{key}}",
+    "Reordered user groups": "Изменён порядок групп пользователей",
+    "Changed entries": "Изменённые записи",
+    "Omitted entries": "Пропущено записей",
+    "Channel group changes": "Изменения групп каналов",
+    "Model pricing changes": "Изменения цен моделей",
+    "Label": "Название"
   }
 }

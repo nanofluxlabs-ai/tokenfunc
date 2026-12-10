@@ -1608,6 +1608,18 @@
     "Fix the model owner aliases before saving": "保存する前にモデル所有者エイリアスを修正してください",
     "Model owner aliases must be a JSON object of channel type to owner name": "モデル所有者エイリアスは「チャネルタイプ → 名前」の JSON オブジェクトである必要があります",
     "Model owner aliases contain an unknown channel type {{key}}": "モデル所有者エイリアスに不明なチャネルタイプ {{key}} が含まれています",
-    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "チャネルタイプ {{key}} のエイリアスはスペースを含まない 1〜64 文字である必要があります"
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "チャネルタイプ {{key}} のエイリアスはスペースを含まない 1〜64 文字である必要があります",
+    "Updated pricing of {{count}} models": "{{count}} 件のモデルの価格を更新しました",
+    "Updated group settings: {{keys}}": "グループ設定を更新しました：{{keys}}",
+    "Updated channel group pricing of user group {{user_group}}": "ユーザーグループ {{user_group}} のチャネルグループ価格を更新しました",
+    "Created user group {{label}} ({{key}})": "ユーザーグループ {{label}}（{{key}}）を作成しました",
+    "Updated user group {{label}} ({{key}})": "ユーザーグループ {{label}}（{{key}}）を更新しました",
+    "Deleted user group {{key}}": "ユーザーグループ {{key}} を削除しました",
+    "Reordered user groups": "ユーザーグループの並び順を変更しました",
+    "Changed entries": "変更された項目",
+    "Omitted entries": "省略された項目数",
+    "Channel group changes": "チャネルグループの変更",
+    "Model pricing changes": "モデル価格の変更",
+    "Label": "名称"
   }
 }

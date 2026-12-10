@@ -194,6 +194,37 @@ export function auditFieldLabel(key: string, t: TFunction): string {
       return t('Admin permissions updated')
     case 'provider_id':
       return t('Provider ID')
+    // TokenFunc：系统设置 / 分组定价 / 模型定价保存的变更前后值
+    case 'before':
+      return t('Previous value')
+    case 'after':
+      return t('New value')
+    case 'diff':
+      return t('Changed entries')
+    case 'diff_truncated':
+      return t('Omitted entries')
+    case 'options':
+      return t('Settings')
+    case 'changes':
+      return t('Model pricing changes')
+    case 'rows':
+      return t('Channel group changes')
+    case 'user_group':
+      return t('User group')
+    case 'channel_group':
+      return t('Channel group')
+    case 'visible':
+      return t('Visible')
+    case 'ratio':
+      return t('Ratio')
+    case 'label':
+      return t('Label')
+    case 'kind':
+      return t('Kind')
+    case 'keys':
+      return t('Order')
+    case 'model':
+      return t('Model')
     default:
       return key
   }

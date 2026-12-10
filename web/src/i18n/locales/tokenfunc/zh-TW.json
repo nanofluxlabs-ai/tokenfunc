@@ -1608,6 +1608,18 @@
     "Fix the model owner aliases before saving": "請先修正模型歸屬別名再儲存",
     "Model owner aliases must be a JSON object of channel type to owner name": "模型歸屬別名必須是「渠道類型 → 對外名」的 JSON 物件",
     "Model owner aliases contain an unknown channel type {{key}}": "模型歸屬別名包含未知的渠道類型 {{key}}",
-    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "渠道類型 {{key}} 的對外名必須是 1-64 個不含空格的字元"
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "渠道類型 {{key}} 的對外名必須是 1-64 個不含空格的字元",
+    "Updated pricing of {{count}} models": "修改 {{count}} 個模型的定價",
+    "Updated group settings: {{keys}}": "修改分組設定：{{keys}}",
+    "Updated channel group pricing of user group {{user_group}}": "修改使用者分組 {{user_group}} 的渠道分組定價",
+    "Created user group {{label}} ({{key}})": "新建使用者分組 {{label}}（{{key}}）",
+    "Updated user group {{label}} ({{key}})": "修改使用者分組 {{label}}（{{key}}）",
+    "Deleted user group {{key}}": "刪除使用者分組 {{key}}",
+    "Reordered user groups": "調整使用者分組排序",
+    "Changed entries": "變更條目",
+    "Omitted entries": "未顯示條目數",
+    "Channel group changes": "渠道分組變更",
+    "Model pricing changes": "模型定價變更",
+    "Label": "名稱"
   }
 }

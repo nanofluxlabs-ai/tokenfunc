@@ -1608,6 +1608,18 @@
     "Fix the model owner aliases before saving": "Hãy sửa bí danh chủ sở hữu mô hình trước khi lưu",
     "Model owner aliases must be a JSON object of channel type to owner name": "Bí danh chủ sở hữu mô hình phải là đối tượng JSON loại kênh → tên",
     "Model owner aliases contain an unknown channel type {{key}}": "Bí danh chủ sở hữu mô hình chứa loại kênh không xác định {{key}}",
-    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Bí danh cho loại kênh {{key}} phải từ 1-64 ký tự và không chứa khoảng trắng"
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Bí danh cho loại kênh {{key}} phải từ 1-64 ký tự và không chứa khoảng trắng",
+    "Updated pricing of {{count}} models": "Đã cập nhật giá của {{count}} mô hình",
+    "Updated group settings: {{keys}}": "Đã cập nhật cài đặt nhóm: {{keys}}",
+    "Updated channel group pricing of user group {{user_group}}": "Đã cập nhật giá nhóm kênh của nhóm người dùng {{user_group}}",
+    "Created user group {{label}} ({{key}})": "Đã tạo nhóm người dùng {{label}} ({{key}})",
+    "Updated user group {{label}} ({{key}})": "Đã cập nhật nhóm người dùng {{label}} ({{key}})",
+    "Deleted user group {{key}}": "Đã xóa nhóm người dùng {{key}}",
+    "Reordered user groups": "Đã sắp xếp lại các nhóm người dùng",
+    "Changed entries": "Các mục đã thay đổi",
+    "Omitted entries": "Số mục bị bỏ qua",
+    "Channel group changes": "Thay đổi nhóm kênh",
+    "Model pricing changes": "Thay đổi giá mô hình",
+    "Label": "Tên hiển thị"
   }
 }

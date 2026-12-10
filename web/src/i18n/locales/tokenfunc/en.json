@@ -1608,6 +1608,18 @@
     "Fix the model owner aliases before saving": "Fix the model owner aliases before saving",
     "Model owner aliases must be a JSON object of channel type to owner name": "Model owner aliases must be a JSON object of channel type to owner name",
     "Model owner aliases contain an unknown channel type {{key}}": "Model owner aliases contain an unknown channel type {{key}}",
-    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Model owner alias for channel type {{key}} must be 1-64 characters without spaces"
+    "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Model owner alias for channel type {{key}} must be 1-64 characters without spaces",
+    "Updated pricing of {{count}} models": "Updated pricing of {{count}} models",
+    "Updated group settings: {{keys}}": "Updated group settings: {{keys}}",
+    "Updated channel group pricing of user group {{user_group}}": "Updated channel group pricing of user group {{user_group}}",
+    "Created user group {{label}} ({{key}})": "Created user group {{label}} ({{key}})",
+    "Updated user group {{label}} ({{key}})": "Updated user group {{label}} ({{key}})",
+    "Deleted user group {{key}}": "Deleted user group {{key}}",
+    "Reordered user groups": "Reordered user groups",
+    "Changed entries": "Changed entries",
+    "Omitted entries": "Omitted entries",
+    "Channel group changes": "Channel group changes",
+    "Model pricing changes": "Model pricing changes",
+    "Label": "Label"
   }
 }

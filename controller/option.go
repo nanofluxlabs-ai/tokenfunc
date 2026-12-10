@@ -423,6 +423,7 @@ func UpdateOption(c *gin.Context) {
 		common.ApiSuccess(c, change)
 		return
 	}
+	previousValue := currentOptionValue(option.Key)
 	err = model.UpdateOption(option.Key, option.Value.(string))
 	if err != nil {
 		if errors.Is(err, system_setting.ErrPasskeyRPIDInvalid) {
@@ -432,10 +433,8 @@ func UpdateOption(c *gin.Context) {
 		}
 		return
 	}
-	// 出于安全考虑只记录被修改的配置项名称，不记录配置值（可能含密钥等敏感信息）。
-	recordManageAudit(c, "option.update", map[string]any{
-		"key": option.Key,
-	})
+	// TokenFunc 二开：记录变更前后值；密钥类 key 只记是否设置，大 JSON 只记逐键差异（见 auditOptionChange）
+	recordManageAudit(c, "option.update", auditOptionChange(option.Key, previousValue, option.Value.(string)))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",

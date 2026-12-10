@@ -526,3 +526,27 @@ func TestMigrateExplicitGroupVisibilityKeepsEffectiveVisibility(t *testing.T) {
 	require.NoError(t, MigrateExplicitGroupVisibility())
 	assert.Equal(t, map[string]string{"auto": "Auto"}, setting.GetUserUsableGroupsCopy())
 }
+
+func TestDiffUserGroupPricingKeepsOnlyVisibilityAndRatioChanges(t *testing.T) {
+	ratio := func(v float64) *float64 { return &v }
+	before := []UserGroupPricingRow{
+		{ChannelGroup: "default", Visible: true, EffectiveRatio: 1},
+		{ChannelGroup: "gptpro", Visible: true, Ratio: ratio(0.9), EffectiveRatio: 0.9},
+		{ChannelGroup: "gone", Visible: false, EffectiveRatio: 2},
+	}
+	after := []UserGroupPricingRow{
+		// 顺序变了但可见性与倍率不变：不算变化
+		{ChannelGroup: "gptpro", Visible: true, Ratio: ratio(0.9), EffectiveRatio: 0.9},
+		{ChannelGroup: "default", Visible: false, EffectiveRatio: 1},
+		{ChannelGroup: "ent_pool", Visible: true, EffectiveRatio: 1.5},
+	}
+
+	changes := DiffUserGroupPricing(before, after)
+
+	assert.Equal(t, []UserGroupPricingChange{
+		{ChannelGroup: "default", From: &UserGroupPricingState{Visible: true, Ratio: 1}, To: &UserGroupPricingState{Visible: false, Ratio: 1}},
+		{ChannelGroup: "ent_pool", From: nil, To: &UserGroupPricingState{Visible: true, Ratio: 1.5}},
+		{ChannelGroup: "gone", From: &UserGroupPricingState{Visible: false, Ratio: 2}, To: nil},
+	}, changes)
+	assert.Empty(t, DiffUserGroupPricing(before, before))
+}

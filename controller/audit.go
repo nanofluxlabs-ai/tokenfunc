@@ -47,6 +47,14 @@ var auditContentTemplates = map[string]string{
 	"user.passkey_delete":       "Deleted a passkey",
 	"user.reset_passkey":        "Reset the user passkey",
 	"option.update":             "Updated system setting ${key}",
+	"model.pricing.update":      "Updated pricing of ${count} models",
+
+	"group_settings.update": "Updated group settings: ${keys}",
+	"group_pricing.update":  "Updated channel group pricing of user group ${user_group}",
+	"user_group.create":     "Created user group ${label} (${key})",
+	"user_group.update":     "Updated user group ${label} (${key})",
+	"user_group.delete":     "Deleted user group ${key}",
+	"user_group.reorder":    "Reordered user groups",
 
 	"promoter.create":        "Set user ${username} (ID: ${user_id}) as promoter",
 	"promoter.update":        "Updated promoter ${username} (ID: ${user_id}): remark ${remark}, share rate ${share_rate}%",

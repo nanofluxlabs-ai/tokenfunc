@@ -149,6 +149,51 @@ func GetUserGroupPricing(userGroup string) []UserGroupPricingRow {
 	return rows
 }
 
+// UserGroupPricingState 审计里一个渠道分组在某用户分组下的状态：是否可见、实际倍率
+type UserGroupPricingState struct {
+	Visible bool    `json:"visible"`
+	Ratio   float64 `json:"ratio"`
+}
+
+// UserGroupPricingChange 审计里一个渠道分组的前后对比；一侧为 nil 表示该渠道分组当时不存在
+type UserGroupPricingChange struct {
+	ChannelGroup string                 `json:"channel_group"`
+	From         *UserGroupPricingState `json:"from"`
+	To           *UserGroupPricingState `json:"to"`
+}
+
+// DiffUserGroupPricing 比较保存前后的定价表，只保留可见性或实际倍率有变化的渠道分组，按 key 排序。
+// 顺序调整不算变化：它不影响计费，只影响下拉展示。
+func DiffUserGroupPricing(before, after []UserGroupPricingRow) []UserGroupPricingChange {
+	states := func(rows []UserGroupPricingRow) map[string]*UserGroupPricingState {
+		result := make(map[string]*UserGroupPricingState, len(rows))
+		for _, row := range rows {
+			result[row.ChannelGroup] = &UserGroupPricingState{Visible: row.Visible, Ratio: row.EffectiveRatio}
+		}
+		return result
+	}
+	previous, current := states(before), states(after)
+	keys := make(map[string]struct{}, len(previous)+len(current))
+	for key := range previous {
+		keys[key] = struct{}{}
+	}
+	for key := range current {
+		keys[key] = struct{}{}
+	}
+	changes := make([]UserGroupPricingChange, 0, len(keys))
+	for key := range keys {
+		from, to := previous[key], current[key]
+		if from != nil && to != nil && *from == *to {
+			continue
+		}
+		changes = append(changes, UserGroupPricingChange{ChannelGroup: key, From: from, To: to})
+	}
+	slices.SortFunc(changes, func(a, b UserGroupPricingChange) int {
+		return cmp.Compare(a.ChannelGroup, b.ChannelGroup)
+	})
+	return changes
+}
+
 // UserGroupPricingInput 保存定价表时的一行
 type UserGroupPricingInput struct {
 	ChannelGroup string   `json:"channel_group"`

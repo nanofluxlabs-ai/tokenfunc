@@ -73,6 +73,12 @@ func UpdateModelPricingConfig(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return
 	}
+	names := make([]string, 0, len(request.Changes))
+	for _, change := range request.Changes {
+		names = append(names, change.ModelName)
+	}
+	// TokenFunc 二开：保存前后各取一次快照，审计里记每个模型已配置定价的逐键差异
+	before, _ := model.GetModelPricingSnapshot(names)
 	if err := model.UpdateModelPricing(request.Changes); err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, model.ErrModelPricingConflict) {
@@ -81,10 +87,11 @@ func UpdateModelPricingConfig(c *gin.Context) {
 		c.JSON(status, gin.H{"success": false, "message": err.Error()})
 		return
 	}
-	names := make([]string, 0, len(request.Changes))
-	for _, change := range request.Changes {
-		names = append(names, change.ModelName)
-	}
-	recordManageAudit(c, "model.pricing.update", map[string]any{"models": names})
+	after, _ := model.GetModelPricingSnapshot(names)
+	recordManageAudit(c, "model.pricing.update", map[string]any{
+		"models":  names,
+		"count":   len(names),
+		"changes": auditModelPricingChanges(before, after),
+	})
 	common.ApiSuccess(c, gin.H{"updated_models": names})
 }

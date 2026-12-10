@@ -6,6 +6,7 @@ package controller
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -96,6 +97,7 @@ func CreateTokenFuncUserGroup(c *gin.Context) {
 		respondUserGroupError(c, err)
 		return
 	}
+	recordManageAudit(c, "user_group.create", map[string]any{"key": strings.TrimSpace(req.Key), "label": req.Label, "kind": req.Kind})
 	common.ApiSuccess(c, nil)
 }
 
@@ -110,6 +112,7 @@ func UpdateTokenFuncUserGroup(c *gin.Context) {
 		respondUserGroupError(c, err)
 		return
 	}
+	recordManageAudit(c, "user_group.update", map[string]any{"key": c.Param("key"), "label": req.Label, "kind": req.Kind})
 	common.ApiSuccess(c, nil)
 }
 
@@ -119,6 +122,7 @@ func DeleteTokenFuncUserGroup(c *gin.Context) {
 		respondUserGroupError(c, err)
 		return
 	}
+	recordManageAudit(c, "user_group.delete", map[string]any{"key": c.Param("key")})
 	common.ApiSuccess(c, nil)
 }
 
@@ -135,6 +139,7 @@ func ReorderTokenFuncUserGroups(c *gin.Context) {
 		respondUserGroupError(c, err)
 		return
 	}
+	recordManageAudit(c, "user_group.reorder", map[string]any{"keys": req.Keys})
 	common.ApiSuccess(c, nil)
 }
 
@@ -157,11 +162,18 @@ func SaveTokenFuncUserGroupPricing(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid request body")
 		return
 	}
-	if err := service.SaveUserGroupPricing(c.Param("key"), req.Rows); err != nil {
+	userGroup := c.Param("key")
+	before := service.GetUserGroupPricing(userGroup)
+	if err := service.SaveUserGroupPricing(userGroup, req.Rows); err != nil {
 		respondUserGroupError(c, err)
 		return
 	}
-	common.ApiSuccess(c, service.GetUserGroupPricing(c.Param("key")))
+	after := service.GetUserGroupPricing(userGroup)
+	recordManageAudit(c, "group_pricing.update", map[string]any{
+		"user_group": userGroup,
+		"rows":       service.DiffUserGroupPricing(before, after),
+	})
+	common.ApiSuccess(c, after)
 }
 
 // SaveTokenFuncGroupSettings 系统设置 › 分组定价 的统一保存：分组 option 与某用户分组的定价表一个事务落库
@@ -174,10 +186,29 @@ func SaveTokenFuncGroupSettings(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid request body")
 		return
 	}
+	// 审计：option 记保存前后的内存值差异，定价表记每个渠道分组的可见性 / 倍率前后对比
+	optionKeys := make([]string, 0, len(req.Options))
+	for key := range req.Options {
+		optionKeys = append(optionKeys, key)
+	}
+	slices.Sort(optionKeys)
+	previousOptions := snapshotOptionValues(optionKeys)
+	var previousRows []service.UserGroupPricingRow
+	if req.UserPricing != nil {
+		previousRows = service.GetUserGroupPricing(req.UserPricing.Group)
+	}
 	if err := service.SaveGroupSettings(req.Options, req.UserPricing); err != nil {
 		respondUserGroupError(c, err)
 		return
 	}
+	params := map[string]any{"keys": strings.Join(optionKeys, ", "), "options": auditOptionChanges(previousOptions)}
+	action := "group_settings.update"
+	if req.UserPricing != nil {
+		action = "group_pricing.update"
+		params["user_group"] = req.UserPricing.Group
+		params["rows"] = service.DiffUserGroupPricing(previousRows, service.GetUserGroupPricing(req.UserPricing.Group))
+	}
+	recordManageAudit(c, action, params)
 	common.ApiSuccess(c, nil)
 }
 

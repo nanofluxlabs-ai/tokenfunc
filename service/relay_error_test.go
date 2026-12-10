@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	kitdto "github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
@@ -218,6 +219,42 @@ func TestDecideRelayRetryReasons(t *testing.T) {
 			RequestPolicy(c).SessionModeSource = "global"
 		}, want: PolicyDecision{Action: "stop", Reason: "strict_session", Source: "global"}},
 		{name: "nil error", retries: 1, want: PolicyDecision{Action: "stop", Reason: "request_completed", Source: "system"}},
+		// TokenFunc 二开：上游错误策略
+		{name: "policy provider fault retries", err: upstream(http.StatusForbidden), retries: 1, setup: func(c *gin.Context) {
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, Enforce: true})
+		}, want: PolicyDecision{Action: "retry", Reason: "upstream_provider_fault", Source: "upstream_error_policy"}},
+		{name: "policy client error stops even when the status is retryable", err: upstream(http.StatusTooManyRequests), retries: 1, setup: func(c *gin.Context) {
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorClientError, Action: operation_setting.UpstreamErrorAction{Retry: false}, Enforce: true})
+		}, want: PolicyDecision{Action: "stop", Reason: "upstream_client_error", Source: "upstream_error_policy"}},
+		{name: "policy observe mode leaves status rules in charge", err: upstream(http.StatusTooManyRequests), retries: 1, setup: func(c *gin.Context) {
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorClientError, Action: operation_setting.UpstreamErrorAction{Retry: false}, Enforce: false})
+		}, want: PolicyDecision{Action: "retry", Reason: "retry_status_matched", Source: "global"}},
+		{name: "policy never overrides the always-skipped statuses", err: upstream(http.StatusGatewayTimeout), retries: 1, setup: func(c *gin.Context) {
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, Enforce: true})
+		}, want: PolicyDecision{Action: "stop", Reason: "system_retry_exclusion", Source: "system"}},
+		{name: "policy never overrides a pinned channel", err: upstream(http.StatusForbidden), retries: 1, setup: func(c *gin.Context) {
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, StrictOverride: true, Enforce: true})
+			GetChannelConstraints(c).AddPin(dto.ChannelPin{ChannelId: 1, Source: dto.PinSourceToken, Rank: dto.PinRankToken, RetryMode: dto.PinRetrySingleAttempt})
+		}, want: PolicyDecision{Action: "stop", Reason: "pinned_channel", Source: "channel_constraint"}},
+		{name: "strict session breaks out for a provider fault", err: upstream(http.StatusForbidden), retries: 1, setup: func(c *gin.Context) {
+			c.Set(ginKeyChannelAffinitySkipRetry, true)
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, StrictOverride: true, Enforce: true})
+		}, want: PolicyDecision{Action: "retry", Reason: "upstream_provider_fault", Source: "upstream_error_policy"}},
+		{name: "strict session holds for a client error", err: upstream(http.StatusBadRequest), retries: 1, setup: func(c *gin.Context) {
+			c.Set(ginKeyChannelAffinitySkipRetry, true)
+			RequestPolicy(c).SessionModeSource = "session_rule"
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorClientError, Action: operation_setting.UpstreamErrorAction{Retry: false}, Enforce: true})
+		}, want: PolicyDecision{Action: "stop", Reason: "strict_session", Source: "session_rule"}},
+		{name: "strict session holds when the budget is gone", err: upstream(http.StatusForbidden), retries: 0, setup: func(c *gin.Context) {
+			c.Set(ginKeyChannelAffinitySkipRetry, true)
+			RequestPolicy(c).SessionModeSource = "session_rule"
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, StrictOverride: true, Enforce: true})
+		}, want: PolicyDecision{Action: "stop", Reason: "strict_session", Source: "session_rule"}},
+		{name: "strict session holds in observe mode", err: upstream(http.StatusForbidden), retries: 1, setup: func(c *gin.Context) {
+			c.Set(ginKeyChannelAffinitySkipRetry, true)
+			RequestPolicy(c).SessionModeSource = "session_rule"
+			c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, StrictOverride: true, Enforce: false})
+		}, want: PolicyDecision{Action: "stop", Reason: "strict_session", Source: "session_rule"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())

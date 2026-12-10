@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -143,4 +144,38 @@ func TestClassifyUpstreamErrorStoresVerdictInContext(t *testing.T) {
 	c.Set(upstreamErrorVerdictContextKey, nil)
 	_, ok = UpstreamErrorVerdictOf(c)
 	assert.False(t, ok, "a later attempt without a verdict clears the previous one")
+}
+
+func TestStrictSessionBreakoutClearsBindingAndRebindsOnSuccess(t *testing.T) {
+	setting := operation_setting.GetChannelAffinitySetting()
+	previousSwitch := setting.SwitchOnSuccess
+	setting.SwitchOnSuccess = false
+	t.Cleanup(func() { setting.SwitchOnSuccess = previousSwitch })
+
+	cacheKey := channelAffinityCacheNamespace + ":strict-breakout-test"
+	cache := getChannelAffinityCache()
+	require.NoError(t, cache.SetWithTTL(cacheKey, 1, time.Minute))
+	t.Cleanup(func() { _, err := cache.DeleteMany([]string{cacheKey}); assert.NoError(t, err) })
+
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	setChannelAffinityContext(c, channelAffinityMeta{CacheKey: cacheKey, TTLSeconds: 60, RuleName: "claude cli trace", SkipRetry: true})
+	RequestPolicy(c).SessionMode = "strict"
+	c.Set(upstreamErrorVerdictContextKey, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Action: operation_setting.UpstreamErrorAction{Retry: true}, StrictOverride: true, Enforce: true})
+	require.True(t, ShouldSkipRetryAfterChannelAffinityFailure(c))
+
+	decision := DecideRelayRetry(c, openAIUpstreamError(403, "", "", "insufficient balance"), 1)
+	assert.Equal(t, PolicyDecision{Action: "retry", Reason: "upstream_provider_fault", Source: "upstream_error_policy"}, decision)
+	assert.False(t, ShouldSkipRetryAfterChannelAffinityFailure(c), "the breakout lifts the strict hold for this request")
+	_, found, err := cache.Get(cacheKey)
+	require.NoError(t, err)
+	assert.False(t, found, "the binding to the failed channel is dropped")
+
+	// 换到渠道 9 成功：即使全局 switch_on_success=false，绑定也迁到新渠道而不是写回失败的渠道 1
+	c.Set("channel_id", 9)
+	RecordChannelAffinity(c, 1)
+	cached, found, err := cache.Get(cacheKey)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, 9, cached)
 }

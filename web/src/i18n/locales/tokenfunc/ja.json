@@ -1720,6 +1720,14 @@
     "Upstream error policy mode": "上流エラーポリシーのモード",
     "Upstream errors are passed through as before.": "上流エラーは従来どおりそのまま返します。",
     "Use built-in rules": "組み込みルールを使用",
-    "View built-in rules": "組み込みルールを表示"
+    "View built-in rules": "組み込みルールを表示",
+    "Channel rules": "チャネルのルール",
+    "Channel upstream error rules": "チャネルの上流エラールール",
+    "Leave empty to follow the global upstream error policy": "空欄の場合はグローバルの上流エラーポリシーに従います",
+    "Rules here are checked before the global rules for this channel only; actions override only the checked categories.": "ここのルールはこのチャネルのみに適用され、グローバルルールより先に評価されます。処理はチェックしたカテゴリのみ上書きします。",
+    "The current JSON could not be parsed. Saving here replaces it.": "現在の JSON を解析できません。ここで保存すると置き換えられます。",
+    "The global rules apply to this channel.": "このチャネルにはグローバルルールが適用されます。",
+    "Upstream error override": "上流エラーポリシーの上書き",
+    "Classify this channel's errors before the global rules and override the action of single categories": "グローバルルールより先にこのチャネルのエラーを分類し、個別カテゴリの処理を上書きします"
   }
 }

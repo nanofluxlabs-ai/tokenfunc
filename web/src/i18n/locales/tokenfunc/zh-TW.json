@@ -1720,6 +1720,14 @@
     "Upstream error policy mode": "上游錯誤策略模式",
     "Upstream errors are passed through as before.": "上游錯誤照舊透傳。",
     "Use built-in rules": "使用內建規則",
-    "View built-in rules": "檢視內建規則"
+    "View built-in rules": "檢視內建規則",
+    "Channel rules": "管道規則",
+    "Channel upstream error rules": "管道上游錯誤規則",
+    "Leave empty to follow the global upstream error policy": "留空則沿用全域上游錯誤策略",
+    "Rules here are checked before the global rules for this channel only; actions override only the checked categories.": "這裡的規則只對本管道生效，先於全域規則匹配；動作只覆寫勾選的類別。",
+    "The current JSON could not be parsed. Saving here replaces it.": "目前 JSON 無法解析，在這裡儲存會覆寫它。",
+    "The global rules apply to this channel.": "本管道沿用全域規則。",
+    "Upstream error override": "上游錯誤策略覆寫",
+    "Classify this channel's errors before the global rules and override the action of single categories": "先於全域規則識別本管道的錯誤，並可覆寫單一類別的處理方式"
   }
 }

@@ -1720,6 +1720,14 @@
     "Upstream error policy mode": "Upstream error policy mode",
     "Upstream errors are passed through as before.": "Upstream errors are passed through as before.",
     "Use built-in rules": "Use built-in rules",
-    "View built-in rules": "View built-in rules"
+    "View built-in rules": "View built-in rules",
+    "Channel rules": "Channel rules",
+    "Channel upstream error rules": "Channel upstream error rules",
+    "Leave empty to follow the global upstream error policy": "Leave empty to follow the global upstream error policy",
+    "Rules here are checked before the global rules for this channel only; actions override only the checked categories.": "Rules here are checked before the global rules for this channel only; actions override only the checked categories.",
+    "The current JSON could not be parsed. Saving here replaces it.": "The current JSON could not be parsed. Saving here replaces it.",
+    "The global rules apply to this channel.": "The global rules apply to this channel.",
+    "Upstream error override": "Upstream error override",
+    "Classify this channel's errors before the global rules and override the action of single categories": "Classify this channel's errors before the global rules and override the action of single categories"
   }
 }

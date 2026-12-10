@@ -1720,6 +1720,14 @@
     "Upstream error policy mode": "Chế độ chính sách lỗi upstream",
     "Upstream errors are passed through as before.": "Lỗi upstream được chuyển nguyên như trước.",
     "Use built-in rules": "Dùng quy tắc tích hợp",
-    "View built-in rules": "Xem quy tắc tích hợp"
+    "View built-in rules": "Xem quy tắc tích hợp",
+    "Channel rules": "Quy tắc của kênh",
+    "Channel upstream error rules": "Quy tắc lỗi upstream của kênh",
+    "Leave empty to follow the global upstream error policy": "Để trống để theo chính sách lỗi upstream toàn cục",
+    "Rules here are checked before the global rules for this channel only; actions override only the checked categories.": "Các quy tắc ở đây chỉ áp dụng cho kênh này và được xét trước quy tắc toàn cục; hành động chỉ ghi đè các danh mục đã chọn.",
+    "The current JSON could not be parsed. Saving here replaces it.": "Không thể phân tích JSON hiện tại. Lưu tại đây sẽ thay thế nó.",
+    "The global rules apply to this channel.": "Kênh này áp dụng quy tắc toàn cục.",
+    "Upstream error override": "Ghi đè lỗi upstream",
+    "Classify this channel's errors before the global rules and override the action of single categories": "Phân loại lỗi của kênh này trước quy tắc toàn cục và ghi đè hành động của từng danh mục"
   }
 }

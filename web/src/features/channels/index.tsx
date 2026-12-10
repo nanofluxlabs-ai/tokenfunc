@@ -38,6 +38,7 @@ import { ChannelsDialogs } from './components/channels-dialogs'
 import { ChannelsPrimaryButtons } from './components/channels-primary-buttons'
 import { ChannelsProvider } from './components/channels-provider'
 import { ChannelsTable } from './components/channels-table'
+import { UpstreamErrorModeBadge } from './components/upstream-error-mode-badge'
 
 export function Channels() {
   const { t } = useTranslation()
@@ -93,6 +94,11 @@ export function Channels() {
           <span className='flex min-w-0 items-center gap-2'>
             <span className='truncate'>{t('Channels')}</span>
             {retryBadge}
+            {/* TokenFunc 二开：上游错误策略模式 */}
+            <UpstreamErrorModeBadge
+              mode={channelOpsQuery.data?.data?.upstream_error?.mode}
+              linkable={isRoot}
+            />
           </span>
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>

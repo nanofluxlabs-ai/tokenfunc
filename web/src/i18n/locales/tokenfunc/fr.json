@@ -1720,6 +1720,14 @@
     "Upstream error policy mode": "Mode de la politique d'erreurs amont",
     "Upstream errors are passed through as before.": "Les erreurs amont sont transmises comme avant.",
     "Use built-in rules": "Utiliser les règles intégrées",
-    "View built-in rules": "Voir les règles intégrées"
+    "View built-in rules": "Voir les règles intégrées",
+    "Channel rules": "Règles du canal",
+    "Channel upstream error rules": "Règles d'erreurs amont du canal",
+    "Leave empty to follow the global upstream error policy": "Laisser vide pour suivre la politique globale d'erreurs amont",
+    "Rules here are checked before the global rules for this channel only; actions override only the checked categories.": "Ces règles ne valent que pour ce canal et passent avant les règles globales ; les actions ne remplacent que les catégories cochées.",
+    "The current JSON could not be parsed. Saving here replaces it.": "Le JSON actuel est illisible. Enregistrer ici le remplace.",
+    "The global rules apply to this channel.": "Les règles globales s'appliquent à ce canal.",
+    "Upstream error override": "Remplacement des erreurs amont",
+    "Classify this channel's errors before the global rules and override the action of single categories": "Classe les erreurs de ce canal avant les règles globales et remplace l'action de catégories précises"
   }
 }

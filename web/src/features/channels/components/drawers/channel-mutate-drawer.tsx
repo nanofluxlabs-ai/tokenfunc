@@ -232,6 +232,7 @@ import {
 import { PluginLoginDialog } from '../dialogs/plugin-login-dialog'
 import { ResponseHeaderOverrideEditorDialog } from '../dialogs/response-header-override-editor-dialog'
 import { StatusCodeRiskDialog } from '../dialogs/status-code-risk-dialog'
+import { UpstreamErrorOverrideEditorDialog } from '../dialogs/upstream-error-override-editor-dialog'
 import {
   ModelMappingBatchDialog,
   type ModelMappingBatchResult,
@@ -504,6 +505,8 @@ export function ChannelMutateDrawer({
   const [paramOverrideEditorOpen, setParamOverrideEditorOpen] = useState(false)
   const [responseHeaderEditorOpen, setResponseHeaderEditorOpen] =
     useState(false)
+  // TokenFunc 二开：上游错误策略覆盖可视化编辑
+  const [upstreamErrorEditorOpen, setUpstreamErrorEditorOpen] = useState(false)
   const [advancedCustomEditorOpen, setAdvancedCustomEditorOpen] =
     useState(false)
   const [clipboardConnectionInfo, setClipboardConnectionInfo] =
@@ -2903,6 +2906,95 @@ export function ChannelMutateDrawer({
                 emptyMessage={t('No status code mappings configured.')}
                 template={{ '400': '500', '429': '503' }}
                 valueType='string'
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      {/* TokenFunc 二开：上游错误策略渠道覆盖（非敏感，与状态码映射同类） */}
+      <FormField
+        control={form.control}
+        name='upstream_error_override'
+        render={({ field }) => (
+          <FormItem className='space-y-3 border-t pt-4'>
+            <div className='flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between'>
+              <div className='space-y-1'>
+                <FormLabel>{t('Upstream error override')}</FormLabel>
+                <FormDescription>
+                  {t(
+                    "Classify this channel's errors before the global rules and override the action of single categories"
+                  )}
+                </FormDescription>
+              </div>
+              <div className='flex flex-wrap gap-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={isSubmitting}
+                  onClick={() => setUpstreamErrorEditorOpen(true)}
+                >
+                  <Wand2 className='mr-2 h-4 w-4' />
+                  {t('Visual edit')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  disabled={isSubmitting}
+                  onClick={() =>
+                    field.onChange(
+                      JSON.stringify(
+                        {
+                          rules: [
+                            {
+                              name: 'relay throttled',
+                              category: 'rate_limit',
+                              status_codes: ['403'],
+                              keywords: ['too many requests'],
+                            },
+                          ],
+                          actions: {
+                            rate_limit: {
+                              retry: true,
+                              response: 'fallback',
+                              fallback_status: 503,
+                            },
+                          },
+                        },
+                        null,
+                        2
+                      )
+                    )
+                  }
+                >
+                  {t('Fill Template')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  disabled={isSubmitting}
+                  onClick={() => field.onChange('')}
+                >
+                  {t('Clear')}
+                </Button>
+              </div>
+            </div>
+            <FormControl>
+              <JsonCodeEditor
+                value={field.value || ''}
+                onChange={field.onChange}
+                name={field.name}
+                onBlur={field.onBlur}
+                textareaRef={field.ref}
+                disabled={isSubmitting}
+                placeholder={t(
+                  'Leave empty to follow the global upstream error policy'
+                )}
+                heightClassName='h-40 min-h-40 max-h-40'
               />
             </FormControl>
             <FormMessage />
@@ -5555,6 +5647,20 @@ export function ChannelMutateDrawer({
           onOpenChange={setParamOverrideEditorOpen}
           onSave={(nextValue) => {
             form.setValue('param_override', nextValue, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }}
+        />
+      )}
+
+      {upstreamErrorEditorOpen && (
+        <UpstreamErrorOverrideEditorDialog
+          open={upstreamErrorEditorOpen}
+          value={formValues.upstream_error_override || ''}
+          onOpenChange={setUpstreamErrorEditorOpen}
+          onSave={(nextValue) => {
+            form.setValue('upstream_error_override', nextValue, {
               shouldDirty: true,
               shouldValidate: true,
             })

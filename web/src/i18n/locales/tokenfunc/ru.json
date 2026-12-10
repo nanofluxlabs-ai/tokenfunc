@@ -1720,6 +1720,14 @@
     "Upstream error policy mode": "Режим политики ошибок апстрима",
     "Upstream errors are passed through as before.": "Ошибки апстрима передаются как раньше.",
     "Use built-in rules": "Использовать встроенные правила",
-    "View built-in rules": "Показать встроенные правила"
+    "View built-in rules": "Показать встроенные правила",
+    "Channel rules": "Правила канала",
+    "Channel upstream error rules": "Правила ошибок апстрима канала",
+    "Leave empty to follow the global upstream error policy": "Оставьте пустым, чтобы следовать глобальной политике ошибок апстрима",
+    "Rules here are checked before the global rules for this channel only; actions override only the checked categories.": "Эти правила действуют только для этого канала и проверяются раньше глобальных; действия переопределяют только отмеченные категории.",
+    "The current JSON could not be parsed. Saving here replaces it.": "Текущий JSON не удалось разобрать. Сохранение здесь заменит его.",
+    "The global rules apply to this channel.": "К этому каналу применяются глобальные правила.",
+    "Upstream error override": "Переопределение ошибок апстрима",
+    "Classify this channel's errors before the global rules and override the action of single categories": "Классифицирует ошибки канала раньше глобальных правил и переопределяет действие отдельных категорий"
   }
 }

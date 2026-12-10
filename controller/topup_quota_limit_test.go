@@ -74,6 +74,24 @@ func TestTopUpQuotaValidation(t *testing.T) {
 	}
 }
 
+// TestGetPayMoneyUsesPeggedExchangeRate 人民币应付金额只由挂牌汇率 USDExchangeRate 决定，与人民币展示、报价单同源
+func TestGetPayMoneyUsesPeggedExchangeRate(t *testing.T) {
+	oldDisplayType := operation_setting.GetGeneralSetting().QuotaDisplayType
+	oldRate := operation_setting.USDExchangeRate
+	oldTopupRatio := common.TopupGroupRatio2JSONString()
+	operation_setting.GetGeneralSetting().QuotaDisplayType = operation_setting.QuotaDisplayTypeUSD
+	operation_setting.USDExchangeRate = 6.68
+	require.NoError(t, common.UpdateTopupGroupRatioByJSONString(`{"default":1,"vip":0.9}`))
+	t.Cleanup(func() {
+		operation_setting.GetGeneralSetting().QuotaDisplayType = oldDisplayType
+		operation_setting.USDExchangeRate = oldRate
+		require.NoError(t, common.UpdateTopupGroupRatioByJSONString(oldTopupRatio))
+	})
+
+	assert.InDelta(t, 66.8, getPayMoney(10, "default"), 1e-9, "10 美元额度 × 6.68")
+	assert.InDelta(t, 60.12, getPayMoney(10, "vip"), 1e-9, "充值分组倍率 0.9 叠加在挂牌汇率之上")
+}
+
 func TestValidateTopUpQuotaReturnsMaximumAmount(t *testing.T) {
 	oldQuotaPerUnit := common.QuotaPerUnit
 	oldDisplayType := operation_setting.GetGeneralSetting().QuotaDisplayType

@@ -116,7 +116,6 @@ const paymentSchema = z.object({
   EpaySignType: z.string(),
   EpayMerchantPrivateKey: z.string(),
   EpayPlatformPublicKey: z.string(),
-  Price: z.coerce.number().min(0),
   MinTopUp: z.coerce.number().min(0),
   CustomCallbackAddress: z
     .string()
@@ -438,7 +437,6 @@ export function PaymentSettingsSection({
       EpaySignType: values.EpaySignType,
       EpayMerchantPrivateKey: values.EpayMerchantPrivateKey.trim(),
       EpayPlatformPublicKey: values.EpayPlatformPublicKey.trim(),
-      Price: values.Price,
       MinTopUp: values.MinTopUp,
       CustomCallbackAddress: removeTrailingSlash(values.CustomCallbackAddress),
       PayMethods: values.PayMethods.trim(),
@@ -483,7 +481,6 @@ export function PaymentSettingsSection({
       EpaySignType: initialRef.current.EpaySignType,
       EpayMerchantPrivateKey: initialRef.current.EpayMerchantPrivateKey.trim(),
       EpayPlatformPublicKey: initialRef.current.EpayPlatformPublicKey.trim(),
-      Price: initialRef.current.Price,
       MinTopUp: initialRef.current.MinTopUp,
       CustomCallbackAddress: removeTrailingSlash(
         initialRef.current.CustomCallbackAddress
@@ -563,10 +560,6 @@ export function PaymentSettingsSection({
         key: 'payment_setting.epay_sign_type',
         value: sanitized.EpaySignType,
       })
-    }
-
-    if (sanitized.Price !== initial.Price) {
-      updates.push({ key: 'Price', value: sanitized.Price })
     }
 
     if (sanitized.MinTopUp !== initial.MinTopUp) {
@@ -946,33 +939,13 @@ export function PaymentSettingsSection({
                   </p>
                 </div>
 
-                <div className='grid gap-6 md:grid-cols-2'>
-                  <FormField
-                    control={form.control}
-                    name='Price'
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          {t('Price (local currency / USD)')}
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='0.01'
-                            min={0}
-                            {...safeNumberFieldProps(field)}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          {t(
-                            'How much to charge for each US dollar of balance (Epay)'
-                          )}
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    'Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display'
+                  )}
+                </p>
 
+                <div className='grid gap-6 md:grid-cols-2'>
                   <FormField
                     control={form.control}
                     name='MinTopUp'

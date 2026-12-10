@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "初回の保持タスク実行後にここに日ごとの記録が表示されます。",
     "Default discount": "既定割引",
     "Default discount (%)": "既定割引（%）",
-    "Default exchange rate (1 USD = N CNY)": "既定為替レート（1 USD = N CNY）",
     "Default validity (days)": "既定有効期間（日）",
     "Default {{d}}%, meaning official price × {{d}}%": "既定 {{d}}%（公式価格 × {{d}}%）",
     "Delete group \"{{name}}\"?": "グループ「{{name}}」を削除しますか？",
@@ -1627,6 +1626,17 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "キーはヘッダー名、re:正規表現、または *。true で許可、false で削除、文字列で書き換え",
     "Upstream header value": "アップストリームのヘッダー値",
     "Gateway request ID": "ゲートウェイのリクエスト ID",
-    "Response header override must be valid JSON format": "レスポンスヘッダーオーバーライドは有効な JSON 形式である必要があります"
+    "Response header override must be valid JSON format": "レスポンスヘッダーオーバーライドは有効な JSON 形式である必要があります",
+    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "人民元のチャージ価格は「課金 > 通貨と表示」の固定レートに従います",
+    "Pegged exchange rate (1 USD = N CNY)": "固定レート（1 USD = N CNY）",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "人民元チャージの価格、人民元表示、見積書の既定レート、チャネル残高の換算に使います。変更は今後のチャージと表示上の人民元額にのみ影響し、課金済みのクォータは変わりません。",
+    "Fetch reference rate": "参考レートを取得",
+    "Fetching reference rate...": "参考レートを取得中…",
+    "Failed to fetch the reference exchange rate": "参考レートの取得に失敗しました",
+    "Market rate {{rate}} ({{source}}, {{date}})": "市場レート {{rate}}（{{source}}、{{date}}）",
+    "Suggested pegged rate {{rate}}": "推奨固定レート {{rate}}",
+    "Apply suggested rate": "推奨値を適用",
+    "Defaults to the pegged exchange rate in system settings": "既定ではシステム設定の固定レートを使用します",
+    "Top-up price has been merged into the USD exchange rate": "チャージ価格は固定レートに統合されました"
   }
 }

@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "Days appear here after the first retention run.",
     "Default discount": "Default discount",
     "Default discount (%)": "Default discount (%)",
-    "Default exchange rate (1 USD = N CNY)": "Default exchange rate (1 USD = N CNY)",
     "Default validity (days)": "Default validity (days)",
     "Default {{d}}%, meaning official price × {{d}}%": "Default {{d}}%, meaning official price × {{d}}%",
     "Delete group \"{{name}}\"?": "Delete group \"{{name}}\"?",
@@ -1627,6 +1626,17 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Key is a header name, re:regex or *; true allows, false removes, a string rewrites",
     "Upstream header value": "Upstream header value",
     "Gateway request ID": "Gateway request ID",
-    "Response header override must be valid JSON format": "Response header override must be valid JSON format"
+    "Response header override must be valid JSON format": "Response header override must be valid JSON format",
+    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display",
+    "Pegged exchange rate (1 USD = N CNY)": "Pegged exchange rate (1 USD = N CNY)",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.",
+    "Fetch reference rate": "Fetch reference rate",
+    "Fetching reference rate...": "Fetching reference rate...",
+    "Failed to fetch the reference exchange rate": "Failed to fetch the reference exchange rate",
+    "Market rate {{rate}} ({{source}}, {{date}})": "Market rate {{rate}} ({{source}}, {{date}})",
+    "Suggested pegged rate {{rate}}": "Suggested pegged rate {{rate}}",
+    "Apply suggested rate": "Apply suggested rate",
+    "Defaults to the pegged exchange rate in system settings": "Defaults to the pegged exchange rate in system settings",
+    "Top-up price has been merged into the USD exchange rate": "Top-up price has been merged into the USD exchange rate"
   }
 }

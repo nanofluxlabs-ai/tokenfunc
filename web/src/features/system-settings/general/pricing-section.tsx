@@ -54,6 +54,7 @@ import { SettingsSection } from '../components/settings-section'
 import { useSettingsForm } from '../hooks/use-settings-form'
 import { useUpdateOption } from '../hooks/use-update-option'
 import { safeNumberFieldProps } from '../utils/numeric-field'
+import { ExchangeRateReferencePanel } from './exchange-rate-reference'
 
 const createPricingSchema = (t: (key: string) => string) =>
   z
@@ -229,36 +230,37 @@ export function PricingSection({ defaultValues }: PricingSectionProps) {
               )}
             />
 
-            {displayType !== 'TOKENS' && (
-              <FormField
-                control={form.control}
-                name='USDExchangeRate'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      {displayType === 'CNY'
-                        ? t('CNY per USD')
-                        : displayType === 'USD'
-                          ? t('USD Exchange Rate')
-                          : t('USD Exchange Rate')}
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        type='number'
-                        step='0.01'
-                        {...safeNumberFieldProps(field)}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'Real exchange rate between USD and your payment gateway currency'
-                      )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
+            {/* 挂牌汇率是全站唯一汇率：人民币充值应付、人民币展示、报价单默认汇率、渠道余额折算都读它，与展示类型无关，始终显示 */}
+            <FormField
+              control={form.control}
+              name='USDExchangeRate'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Pegged exchange rate (1 USD = N CNY)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      step='0.01'
+                      {...safeNumberFieldProps(field)}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.'
+                    )}
+                  </FormDescription>
+                  <ExchangeRateReferencePanel
+                    onApply={(rate) =>
+                      form.setValue('USDExchangeRate', rate, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             {displayType === 'CUSTOM' && (
               <div className='grid gap-4 sm:grid-cols-2'>

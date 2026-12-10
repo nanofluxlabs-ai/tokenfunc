@@ -42,7 +42,6 @@ export function MetaEditor(props: QuoteConfigEditorProps) {
         sample_claude_model_id: z.string(),
         sample_gpt_model_id: z.string(),
         exchange_rate_note: z.string(),
-        default_exchange_rate: z.number().min(1).max(20),
         default_validity_days: z.number().int().min(1).max(365),
       }),
     [t]
@@ -64,10 +63,7 @@ export function MetaEditor(props: QuoteConfigEditorProps) {
   }
 
   const textField = (
-    name: Exclude<
-      keyof Values,
-      'default_exchange_rate' | 'default_validity_days'
-    >,
+    name: Exclude<keyof Values, 'default_validity_days'>,
     label: string,
     options?: { multiline?: boolean; wide?: boolean }
   ) => (
@@ -91,7 +87,7 @@ export function MetaEditor(props: QuoteConfigEditorProps) {
   )
 
   const numberField = (
-    name: 'default_exchange_rate' | 'default_validity_days',
+    name: 'default_validity_days',
     label: string,
     attrs: { min: number; max: number; step: number }
   ) => (
@@ -154,11 +150,6 @@ export function MetaEditor(props: QuoteConfigEditorProps) {
             )}
             {textField('sample_claude_model_id', t('Sample Claude model ID'))}
             {textField('sample_gpt_model_id', t('Sample GPT model ID'))}
-            {numberField(
-              'default_exchange_rate',
-              t('Default exchange rate (1 USD = N CNY)'),
-              { min: 1, max: 20, step: 0.01 }
-            )}
             {numberField(
               'default_validity_days',
               t('Default validity (days)'),

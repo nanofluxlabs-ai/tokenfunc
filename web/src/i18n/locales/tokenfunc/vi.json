@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "Các ngày sẽ xuất hiện ở đây sau lần chạy lưu giữ đầu tiên.",
     "Default discount": "Chiết khấu mặc định",
     "Default discount (%)": "Chiết khấu mặc định (%)",
-    "Default exchange rate (1 USD = N CNY)": "Tỷ giá mặc định (1 USD = N CNY)",
     "Default validity (days)": "Hiệu lực mặc định (ngày)",
     "Default {{d}}%, meaning official price × {{d}}%": "Mặc định {{d}}%, tức giá chính thức × {{d}}%",
     "Delete group \"{{name}}\"?": "Xóa nhóm \"{{name}}\"?",
@@ -1627,6 +1626,17 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "Key là tên header, re:regex hoặc *; true cho phép, false xóa, chuỗi ghi đè",
     "Upstream header value": "Giá trị header từ upstream",
     "Gateway request ID": "ID yêu cầu của gateway",
-    "Response header override must be valid JSON format": "Ghi đè header phản hồi phải ở định dạng JSON hợp lệ"
+    "Response header override must be valid JSON format": "Ghi đè header phản hồi phải ở định dạng JSON hợp lệ",
+    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "Giá nạp bằng CNY theo tỷ giá cố định trong Thanh toán > Tiền tệ và hiển thị",
+    "Pegged exchange rate (1 USD = N CNY)": "Tỷ giá cố định (1 USD = N CNY)",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "Dùng cho giá nạp CNY, hiển thị CNY, tỷ giá mặc định của báo giá và quy đổi số dư kênh. Thay đổi chỉ ảnh hưởng đến các lần nạp sau và số CNY hiển thị; hạn mức đã tính phí không thay đổi.",
+    "Fetch reference rate": "Lấy tỷ giá tham chiếu",
+    "Fetching reference rate...": "Đang lấy tỷ giá tham chiếu…",
+    "Failed to fetch the reference exchange rate": "Không lấy được tỷ giá tham chiếu",
+    "Market rate {{rate}} ({{source}}, {{date}})": "Tỷ giá thị trường {{rate}} ({{source}}, {{date}})",
+    "Suggested pegged rate {{rate}}": "Tỷ giá cố định đề xuất {{rate}}",
+    "Apply suggested rate": "Áp dụng đề xuất",
+    "Defaults to the pegged exchange rate in system settings": "Mặc định dùng tỷ giá cố định trong cài đặt hệ thống",
+    "Top-up price has been merged into the USD exchange rate": "Giá nạp đã được gộp vào tỷ giá cố định"
   }
 }

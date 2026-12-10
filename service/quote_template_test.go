@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/quote_setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -54,10 +55,14 @@ func TestGenerateQuoteDynamicGroup(t *testing.T) {
 
 // TestGenerateQuoteRequestValidation 覆盖默认值回填与范围校验。
 func TestGenerateQuoteRequestValidation(t *testing.T) {
+	previousRate := operation_setting.USDExchangeRate
+	operation_setting.USDExchangeRate = 6.68
+	t.Cleanup(func() { operation_setting.USDExchangeRate = previousRate })
+
 	resp, err := GenerateQuoteMarkdown(QuoteRequest{GeneratedDate: "2026-06-11"})
 	require.NoError(t, err)
 	assert.Equal(t, "2026-07-11", resp.ExpiryDate, "默认有效期 30 天")
-	assert.Contains(t, resp.Markdown, "1 USD = 6.85 CNY", "默认汇率")
+	assert.Contains(t, resp.Markdown, "1 USD = 6.68 CNY", "未传汇率时取平台挂牌汇率")
 	assert.Contains(t, resp.Markdown, "折扣口径：**官方价 × 20.0% 折后**", "缺失折扣回填分组默认值")
 
 	for name, req := range map[string]QuoteRequest{

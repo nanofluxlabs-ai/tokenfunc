@@ -219,7 +219,6 @@
     "Days appear here after the first retention run.": "保留任务首次运行后，这里会按天列出归档记录。",
     "Default discount": "默认折扣",
     "Default discount (%)": "默认折扣（%）",
-    "Default exchange rate (1 USD = N CNY)": "默认汇率（1 USD = N CNY）",
     "Default validity (days)": "默认有效期（天）",
     "Default {{d}}%, meaning official price × {{d}}%": "默认 {{d}}%，表示官方价 × {{d}}%",
     "Delete group \"{{name}}\"?": "删除分组「{{name}}」？",
@@ -1627,6 +1626,17 @@
     "Key is a header name, re:regex or *; true allows, false removes, a string rewrites": "key 为头名、re:正则 或 *；true 放行、false 删除、字符串改写",
     "Upstream header value": "上游该头的原值",
     "Gateway request ID": "网关请求 ID",
-    "Response header override must be valid JSON format": "响应头覆盖必须是合法的 JSON 格式"
+    "Response header override must be valid JSON format": "响应头覆盖必须是合法的 JSON 格式",
+    "Top-up price in CNY follows the pegged exchange rate configured in Billing > Currency & Display": "人民币充值价按「计费 > 货币与展示」中的挂牌汇率计算",
+    "Pegged exchange rate (1 USD = N CNY)": "挂牌汇率（1 USD = N CNY）",
+    "Used for CNY top-up pricing, CNY display, quote default rate and channel balance conversion. Changing it only affects future top-ups and displayed CNY values; it never changes billed quota.": "用于人民币充值计价、人民币展示、报价单默认汇率与渠道余额折算。调整只影响之后的充值与人民币展示数值，不改变已计费的额度。",
+    "Fetch reference rate": "获取参考汇率",
+    "Fetching reference rate...": "正在获取参考汇率…",
+    "Failed to fetch the reference exchange rate": "获取参考汇率失败",
+    "Market rate {{rate}} ({{source}}, {{date}})": "市场价 {{rate}}（{{source}}，{{date}}）",
+    "Suggested pegged rate {{rate}}": "建议挂牌价 {{rate}}",
+    "Apply suggested rate": "应用建议值",
+    "Defaults to the pegged exchange rate in system settings": "默认取系统设置中的挂牌汇率",
+    "Top-up price has been merged into the USD exchange rate": "充值价已并入挂牌汇率"
   }
 }

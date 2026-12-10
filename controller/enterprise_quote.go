@@ -61,9 +61,6 @@ func validateQuoteConfig(cfg *quote_setting.QuoteSetting) error {
 		}
 		imageGroups[b.GroupKey] = true
 	}
-	if cfg.Meta.DefaultExchangeRate < 1 || cfg.Meta.DefaultExchangeRate > 20 {
-		return fmt.Errorf("默认汇率取值范围 [1, 20]")
-	}
 	if cfg.Meta.DefaultValidityDays < 1 || cfg.Meta.DefaultValidityDays > 365 {
 		return fmt.Errorf("默认有效期取值范围 [1, 365] 天")
 	}

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/quote_setting"
 )
 
@@ -48,7 +49,8 @@ func validateAndFillQuoteRequest(req *QuoteRequest, cfg *quote_setting.QuoteSett
 		}
 	}
 	if req.ExchangeRate <= 0 {
-		req.ExchangeRate = cfg.Meta.DefaultExchangeRate
+		// 未指定时取平台挂牌汇率，与充值、人民币展示同一个数；合同另有约定可在请求里覆盖
+		req.ExchangeRate = operation_setting.USDExchangeRate
 	}
 	if req.ValidityDays <= 0 {
 		req.ValidityDays = cfg.Meta.DefaultValidityDays

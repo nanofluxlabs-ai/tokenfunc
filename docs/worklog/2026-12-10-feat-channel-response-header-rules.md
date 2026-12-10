@@ -27,11 +27,19 @@
 - 7 个 TokenFunc 语言包新增 7 个 key，`bun run i18n:sync` 归位，上游 locale 无 diff。
 - 黑鹰看过页面后要求和参数覆盖一样有可视化编辑：新增 `ResponseHeaderOverrideEditorDialog`（「Visual edit」按钮打开），每行「匹配方式（头名 / 正则 / 全部）+ 头名或正则 + 动作（放行 / 删除 / 改写）+ 改写值」，正则与全部不提供改写；保存前校验头名必填、正则可编译、改写值必填；JSON ↔ 规则行互转抽在 `lib/response-header-rules.ts`。再补 9 个 key。
 
+### 发版后追加（v2026.12.10.2 之后，黑鹰反馈默认名单写死没法维护）
+
+- 默认放行名单从 `service` 包常量改为请求策略选项 `response_header_setting.default_allowlist`（新包 `setting/response_header_setting`，出厂值即原名单），`model.IsRequestPolicyOption` 放行该 key，`CopyUpstreamResponseHeaders` 每次按当前选项文本解析（文本不变时复用缓存集合）。
+- 前端「系统设置 → 请求处理」新增「响应头」分区：一行一个头名的文本框 + 恢复默认，保存走 `PATCH /api/option/request_policy`；渠道编辑快捷选项新增「透传上游响应头」开关（写入 `response_header_override` 的 `"*": true`，复用请求头透传的同一组工具函数）；响应头覆盖块说明补一句名单在请求处理页维护。
+- 定位：默认关是双方确认过的方案，这次只是把名单从代码挪到配置，行为不变。
+
 ## 验证
 
 - `GOWORK=off go build ./...`、`gofmt -l` 无输出；`go test ./service -run CopyUpstreamResponseHeaders` 过（默认名单、放行 / 删除 / 改写 / 新增、正则大小写与优先级、通配、坏正则忽略、多值保留、nil 安全）；`go test ./relay/helper ./relay/channel/openai ./relay/channel/minimax ./middleware` 过；`make test-db PKG='./model/ ./controller/ ./middleware/'` 在真实 PG 上过（新列 AutoMigrate）。
 - 前端：`bunx vitest run src/features/channels` 51 文件 496 用例过（含追加的响应头规则随保存断言）；可视化编辑补上后 `response-header-rules.test.ts`（解析 / 序列化往返、空值、坏 JSON、校验）与渠道配置测试共 114 用例过，`bun check -b` 无类型错误；`bun check -b` 无类型错误；改动文件 `oxfmt --check` 通过。`bun run lint` 在改动前的 main 上就因 `scripts/sync-i18n.mjs` 与渠道目录两个上游文件报错，与本次无关。
 - 本地 `make api` + bun mock 上游（返回 `X-Vendor-Id` / `X-Tokenwoo-Request-Id` / `Anthropic-Ratelimit-Requests` / `Cache-Control`）端到端：无规则时非流式与流式都只剩 Content-Type、Cache-Control 与 `x-tokenfunc-*`；`{"X-Vendor-Id":true,"re:^anthropic-ratelimit-.*$":true}` 两头放行；`{"X-Vendor-Id":"tf-{upstream}","X-Request-Id":"{request_id}","cache-control":false}` 非流式与流式都改写成功且 Cache-Control 被删（流式的 Cache-Control: no-cache 由 SSE 固定头随后写入，预期）；`{"*":true}` 全放行，叠加 `"X-Tokenwoo-Request-Id":false` 后该头单独删除。冒烟渠道与令牌已删除。
+
+- 名单配置化后：`go test ./setting/response_header_setting ./service ./model -run 'Allowlist|CopyUpstreamResponseHeaders|RequestPolicy'` 过；vitest 渠道快捷开关（新增响应头开关用例）/ 响应头规则 / 请求处理页 5 文件 85 用例过；`bun check -b` 无错。本地 `make api` + mock 上游：出厂名单 → 名单只留 Content-Type 后 Cache-Control 消失 → 名单加入 X-Vendor-Id 后无需渠道规则即透出 → 恢复出厂名单，均即时生效；渠道 15 / 名单 / 磁盘阈值已恢复。
 
 ## 遗留
 

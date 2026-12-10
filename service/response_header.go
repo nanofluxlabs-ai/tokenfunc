@@ -9,14 +9,16 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/setting/response_header_setting"
 
 	"github.com/gin-gonic/gin"
 )
 
 // 上游响应头回写客户端的统一入口。
 //
-// 默认 fail-closed：只放行与内容本身有关的标准头，供应商自带的
-// X-Vendor-Request-Id / x-envoy-* 一类一律丢弃，避免暴露上游。
+// 默认 fail-closed：只放行默认名单（response_header_setting.default_allowlist，
+// 出厂为内容 / 缓存类标准头，管理员可在「请求处理」页维护）里的头，
+// 供应商自带的 X-Vendor-Request-Id / x-envoy-* 一类一律丢弃，避免暴露上游。
 // 渠道的 response_header_override 可以在此基础上放行、删除或改写：
 //
 //	{"X-Request-Id": true}                  放行上游该头
@@ -27,25 +29,6 @@ import (
 //
 // 精确头名优先于正则，正则优先于 *。Content-Length 单独管理，
 // X-TokenFunc-Request-Id 只捕获进上下文不透出，两者不受规则影响。
-var upstreamResponseHeaderAllowlist = map[string]struct{}{
-	"content-type":        {},
-	"content-encoding":    {},
-	"content-language":    {},
-	"content-disposition": {},
-	"content-range":       {},
-	"accept-ranges":       {},
-	"cache-control":       {},
-	"expires":             {},
-	"pragma":              {},
-	"etag":                {},
-	"last-modified":       {},
-	"retry-after":         {},
-	"vary":                {},
-	// Codex CLI 依赖的两个流式响应头
-	"x-reasoning-included": {},
-	"x-codex-turn-state":   {},
-}
-
 const (
 	responseHeaderRuleAllKey        = "*"
 	responseHeaderRuleRegexPrefix   = "re:"
@@ -79,6 +62,7 @@ func CopyUpstreamResponseHeaders(c *gin.Context, src http.Header) {
 		return
 	}
 	rules := parseResponseHeaderRules(common.GetContextKeyStringMap(c, constant.ContextKeyChannelResponseHeaderOverride))
+	allowlist := response_header_setting.AllowlistSet()
 	dst := c.Writer.Header()
 	requestID := c.GetString(common.RequestIdKey)
 
@@ -95,7 +79,7 @@ func CopyUpstreamResponseHeaders(c *gin.Context, src http.Header) {
 		}
 		action, matched := rules.lookup(name, lower)
 		if !matched {
-			_, action.allow = upstreamResponseHeaderAllowlist[lower]
+			_, action.allow = allowlist[lower]
 		}
 		if !action.allow {
 			continue

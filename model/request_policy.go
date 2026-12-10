@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/response_header_setting"
 	"gorm.io/gorm"
 )
 
@@ -56,6 +57,8 @@ func requestPolicyDefaultOptions() map[string]string {
 	defaults["AutomaticDisableChannelEnabled"] = strconv.FormatBool(common.AutomaticDisableChannelEnabled)
 	defaults["AutomaticEnableChannelEnabled"] = strconv.FormatBool(common.AutomaticEnableChannelEnabled)
 	defaults["ChannelDisableThreshold"] = strconv.FormatFloat(common.ChannelDisableThreshold, 'f', -1, 64)
+	// TokenFunc 二开：上游响应头默认放行名单
+	defaults[response_header_setting.OptionKeyDefaultAllowlist] = response_header_setting.DefaultAllowlistText()
 	return defaults
 }
 
@@ -67,8 +70,9 @@ func IsRequestPolicyOption(key string) bool {
 	case "AutomaticEnableChannelEnabled", "ChannelDisableThreshold", "monitor_setting.auto_test_channel_enabled", "monitor_setting.auto_test_channel_minutes", "monitor_setting.channel_test_concurrency", "monitor_setting.channel_test_mode", "RetryTimes", "AutomaticRetryStatusCodes", "AutomaticDisableChannelEnabled", "AutomaticDisableStatusCodes", "AutomaticDisableKeywords":
 		return true
 	}
-	// TokenFunc 二开：外部渠道探测配置也归请求策略管
-	return slices.Contains(operation_setting.ExternalProbeOptionKeys, key)
+	// TokenFunc 二开：外部渠道探测配置与响应头默认放行名单也归请求策略管
+	return key == response_header_setting.OptionKeyDefaultAllowlist ||
+		slices.Contains(operation_setting.ExternalProbeOptionKeys, key)
 }
 
 func CurrentRequestPolicy() *RequestPolicySnapshot {

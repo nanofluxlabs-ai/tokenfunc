@@ -15,7 +15,7 @@ type MonitorSetting struct {
 	ChannelTestConcurrency int     `json:"channel_test_concurrency"`
 
 	// TokenFunc 二开：外部渠道探测。快探 = GET 接口可用性；慢探 = 真实推理请求。
-	// 连续失败达 FailThreshold 进入 failed（暂停派发），failed 态下连续成功达 RecoverThreshold 恢复。
+	// 连续失败达 FailThreshold 进入 failed（暂停派发），failed 态下连续成功达 RecoverThreshold 恢复；推理成功同时恢复 api 维度。
 	ExternalChannelFastProbeEnabled          bool `json:"external_channel_fast_probe_enabled"`
 	ExternalChannelFastProbeSeconds          int  `json:"external_channel_fast_probe_seconds"`
 	ExternalChannelFastProbeFailThreshold    int  `json:"external_channel_fast_probe_fail_threshold"`

@@ -147,7 +147,7 @@ func DeleteOrphanChannelHealthRows() error {
 var (
 	channelDispatchPausedMu sync.RWMutex
 	channelDispatchPaused   = map[int]struct{}{}
-	// channelInferencePending 推理维度有未清零失败计数或处于 failed 的渠道。
+	// channelInferencePending 有待推理成功清除的状态的渠道：推理维度有未清零失败计数或处于 failed，或 api 维度处于 failed（推理成功联动恢复）。
 	// relay 成功只对这些渠道写库；与暂停集合一样随写入同步、随渠道缓存周期从库重建，重启和多实例都不丢。
 	channelInferencePending = map[int]struct{}{}
 )
@@ -168,10 +168,10 @@ func setMember(set map[int]struct{}, id int, member bool) {
 }
 
 func (s *ChannelHealthState) inferencePending() bool {
-	return s.InferenceFailCount > 0 || s.InferenceHealth == ChannelHealthFailed
+	return s.InferenceFailCount > 0 || s.InferenceHealth == ChannelHealthFailed || s.ApiHealth == ChannelHealthFailed
 }
 
-// IsChannelInferencePending 渠道推理维度是否有待 relay 成功清除的失败状态
+// IsChannelInferencePending 渠道是否有待 relay 成功清除的失败状态（推理计数 / 推理 failed / api failed）
 func IsChannelInferencePending(channelId int) bool {
 	channelDispatchPausedMu.RLock()
 	defer channelDispatchPausedMu.RUnlock()

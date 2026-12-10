@@ -13,6 +13,8 @@ import (
 // 外部渠道健康态状态机（TokenFunc 二开）。
 // 所有写路径（快探 / 慢探 / relay / 手动测试）都经这里：更新计数与维度健康、写事件、同步暂停派发集合。
 // 失败处置统一为「软屏蔽」：不改 channels.status，只在分发时跳过；恢复后自动继续派发。
+// 推理成功（慢探 / relay / 手动测试）证明 base_url 可达且 key 有效，正是接口探测要验证的全部：
+// 推理维度判定为 ok 时，api 维度若处于 failed 一并恢复；反向不联动（推理失败不能推出接口不通）。
 
 // ChannelHealthTransition 一次记录引起的状态变化
 type ChannelHealthTransition struct {
@@ -118,6 +120,16 @@ func recordChannelHealth(channel *model.Channel, pick func(*model.ChannelHealthS
 	dim := pick(state, setting)
 	pausedBefore := state.IsDispatchPaused()
 	enteredFailed, leftFailed := applyHealthResult(dim, ok, immediate, detail, common.GetTimestamp())
+	// 推理维度最终判定为 ok 时联动 api 维度：failed 置 ok 并清零；ok 态只清零未达阈值的失败计数；
+	// unknown（从未探测）不动，不凭推理结果冒出「接口可用」徽章。LastApiProbeAt 保持，这不是一次探测。
+	apiLeftFailed := false
+	if ok && dim.name == model.ChannelHealthDimensionInference && state.InferenceHealth == model.ChannelHealthOK && state.ApiHealth != model.ChannelHealthUnknown {
+		apiLeftFailed = state.ApiHealth == model.ChannelHealthFailed
+		state.ApiHealth = model.ChannelHealthOK
+		state.ApiFailCount = 0
+		state.ApiSuccessCount = 0
+		state.LastApiError = ""
+	}
 	if err := model.SaveChannelHealthState(state); err != nil {
 		return transition, err
 	}
@@ -135,11 +147,16 @@ func recordChannelHealth(channel *model.Channel, pick func(*model.ChannelHealthS
 	case !ok:
 		recordHealthEvent(channel.Id, dim.name, model.ChannelHealthEventProbeFailed, source, detail)
 	}
+	resumedDimensions := dim.name
+	if apiLeftFailed {
+		recordHealthEvent(channel.Id, model.ChannelHealthDimensionApi, model.ChannelHealthEventDispatchResumed, source, "inference succeeded")
+		resumedDimensions = dim.name + ", " + model.ChannelHealthDimensionApi
+	}
 	if transition.Paused {
 		notifyChannelHealth(channel, fmt.Sprintf("外部渠道「%s」（#%d）已暂停派发", channel.Name, channel.Id), fmt.Sprintf("维度：%s，来源：%s，原因：%s", dim.name, source, common.LocalLogPreview(detail)))
 	}
 	if transition.Resumed {
-		notifyChannelHealth(channel, fmt.Sprintf("外部渠道「%s」（#%d）已恢复派发", channel.Name, channel.Id), fmt.Sprintf("维度：%s，来源：%s", dim.name, source))
+		notifyChannelHealth(channel, fmt.Sprintf("外部渠道「%s」（#%d）已恢复派发", channel.Name, channel.Id), fmt.Sprintf("维度：%s，来源：%s", resumedDimensions, source))
 	}
 	return transition, nil
 }

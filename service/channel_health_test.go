@@ -9,6 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -333,4 +334,105 @@ func TestChannelHealthDispatchGateSkipsPausedChannelInMemoryCache(t *testing.T) 
 	require.NotNil(t, paused.HealthState)
 	assert.True(t, paused.HealthState.DispatchPaused)
 	assert.Nil(t, plain.HealthState)
+}
+
+// 推理成功证明接口可达：推理维度最终判定为 ok 时联动恢复 api 维度；反向不联动；unknown 不动
+func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	pauseApi := func(channel *model.Channel) {
+		for range 3 {
+			_, err := RecordChannelApiProbe(channel, ChannelHealthVerdictTransient, "HTTP 502")
+			require.NoError(t, err)
+		}
+		require.True(t, model.IsChannelDispatchPaused(channel.Id))
+	}
+
+	// 慢探一次成功：api failed → ok，计数与错误清零，探测时间不动，记一条 api 维度的恢复事件
+	channel := newHealthTestChannel(t, 1, true)
+	pauseApi(channel)
+	before, err := model.GetChannelHealthState(channel.Id)
+	require.NoError(t, err)
+	transition, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictOK, "")
+	require.NoError(t, err)
+	assert.True(t, transition.Resumed)
+	state, err := model.GetChannelHealthState(channel.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
+	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
+	assert.Equal(t, 0, state.ApiFailCount)
+	assert.Empty(t, state.LastApiError)
+	assert.Equal(t, before.LastApiProbeAt, state.LastApiProbeAt)
+	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
+	assert.Equal(t, []string{
+		model.ChannelHealthEventProbeFailed, model.ChannelHealthEventProbeFailed,
+		model.ChannelHealthEventDispatchPaused, model.ChannelHealthEventDispatchResumed,
+	}, eventKinds(t, channel.Id))
+	events, err := model.GetChannelHealthEvents(channel.Id, 1)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, model.ChannelHealthDimensionApi, events[0].Dimension)
+	assert.Equal(t, model.ChannelHealthSourceSlowProbe, events[0].Source)
+
+	// 两维度都 failed 时 relay（精简渠道）一次成功同时恢复：api failed 的渠道也在待清除集合里
+	both := newHealthTestChannel(t, 2, true)
+	pauseApi(both)
+	RecordExternalChannelRelayFailure(both, upstreamErr(502, "bad gateway"))
+	RecordExternalChannelRelayFailure(both, upstreamErr(503, "unavailable"))
+	require.True(t, model.IsChannelInferencePending(both.Id))
+	RecordExternalChannelRelaySuccess(&model.Channel{Id: both.Id, Type: both.Type, Name: both.Name})
+	state, err = model.GetChannelHealthState(both.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
+	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
+	assert.False(t, model.IsChannelDispatchPaused(both.Id))
+	assert.False(t, model.IsChannelInferencePending(both.Id))
+
+	// 推理恢复阈值 > 1 时以推理维度的最终判定为准：未达阈值不恢复 api
+	setting := operation_setting.GetMonitorSetting()
+	previous := setting.ExternalChannelSlowProbeRecoverThreshold
+	setting.ExternalChannelSlowProbeRecoverThreshold = 2
+	t.Cleanup(func() { setting.ExternalChannelSlowProbeRecoverThreshold = previous })
+	slow := newHealthTestChannel(t, 3, true)
+	pauseApi(slow)
+	for range 2 {
+		_, err := RecordChannelInferenceProbe(slow, ChannelHealthVerdictTransient, "timeout")
+		require.NoError(t, err)
+	}
+	transition, err = RecordChannelInferenceProbe(slow, ChannelHealthVerdictOK, "")
+	require.NoError(t, err)
+	assert.False(t, transition.Resumed)
+	state, err = model.GetChannelHealthState(slow.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthFailed, state.ApiHealth)
+	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth)
+	transition, err = RecordChannelInferenceProbe(slow, ChannelHealthVerdictOK, "")
+	require.NoError(t, err)
+	assert.True(t, transition.Resumed)
+	state, err = model.GetChannelHealthState(slow.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
+	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
+	setting.ExternalChannelSlowProbeRecoverThreshold = previous
+
+	// 反向不联动：推理失败不碰 api
+	reverse := newHealthTestChannel(t, 4, true)
+	_, err = RecordChannelApiProbe(reverse, ChannelHealthVerdictOK, "HTTP 200")
+	require.NoError(t, err)
+	for range 2 {
+		_, err := RecordChannelInferenceProbe(reverse, ChannelHealthVerdictTransient, "timeout")
+		require.NoError(t, err)
+	}
+	state, err = model.GetChannelHealthState(reverse.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
+	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth)
+
+	// 从未探测过的 api 维度保持 unknown
+	fresh := newHealthTestChannel(t, 5, true)
+	RecordChannelManualTestSuccess(fresh)
+	state, err = model.GetChannelHealthState(fresh.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthUnknown, state.ApiHealth)
+	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
+	assert.Empty(t, eventKinds(t, fresh.Id))
 }

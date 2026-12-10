@@ -64,6 +64,7 @@ export const DEFAULT_RESPONSE_HEADER_ALLOWLIST = [
   'X-Codex-Turn-State',
 ].join('\n')
 export type ResponseHeaderSettings = {
+  'response_header_setting.filter_enabled': boolean
   'response_header_setting.default_allowlist': string
 }
 export type RequestPolicySettings = RetrySettings &
@@ -99,6 +100,7 @@ export const defaultRequestPolicySettings: RequestPolicySettings = {
   'channel_affinity_setting.max_entries': 100000,
   'channel_affinity_setting.default_ttl_seconds': 3600,
   'channel_affinity_setting.rules': '[]',
+  'response_header_setting.filter_enabled': true,
   'response_header_setting.default_allowlist':
     DEFAULT_RESPONSE_HEADER_ALLOWLIST,
 }

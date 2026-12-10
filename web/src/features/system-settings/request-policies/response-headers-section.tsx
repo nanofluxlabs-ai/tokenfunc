@@ -1,4 +1,4 @@
-// tokenfunc 二开：上游响应头默认放行名单（请求处理 → 响应头）
+// tokenfunc 二开：上游响应头过滤开关 + 默认放行名单（请求处理 → 响应头）
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as z from 'zod'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -16,10 +17,15 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { SettingsForm } from '../components/settings-form-layout'
+import {
+  SettingsForm,
+  SettingsSwitchContent,
+  SettingsSwitchItem,
+} from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
@@ -29,7 +35,8 @@ import {
 } from './defaults'
 import { useSavePolicy } from './use-save-policy'
 
-const OPTION_KEY = 'response_header_setting.default_allowlist' as const
+const ENABLED_KEY = 'response_header_setting.filter_enabled' as const
+const ALLOWLIST_KEY = 'response_header_setting.default_allowlist' as const
 // RFC 7230 token 字符；与后端按换行 / 逗号切分后逐项 trim 的解析一致
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
 
@@ -48,6 +55,11 @@ function invalidHeaderNames(text: string): string[] {
     .filter((name) => name && !HEADER_NAME.test(name))
 }
 
+type NormalizedValues = {
+  [ENABLED_KEY]: boolean
+  [ALLOWLIST_KEY]: string
+}
+
 type ResponseHeadersSectionProps = {
   defaultValues: ResponseHeaderSettings
 }
@@ -60,6 +72,7 @@ export function ResponseHeadersSection({
   const schema = useMemo(
     () =>
       z.object({
+        filter_enabled: z.boolean(),
         allowlist: z.string().superRefine((value, ctx) => {
           const invalid = invalidHeaderNames(value)
           if (invalid.length > 0) {
@@ -78,30 +91,40 @@ export function ResponseHeadersSection({
 
   const formDefaults = useMemo<FormValues>(
     () => ({
-      allowlist: (defaultValues[OPTION_KEY] ?? '').replaceAll('\r\n', '\n'),
+      filter_enabled: defaultValues[ENABLED_KEY] ?? true,
+      allowlist: (defaultValues[ALLOWLIST_KEY] ?? '').replaceAll('\r\n', '\n'),
     }),
     [defaultValues]
   )
-  const baselineRef = useRef(normalizeHeaderAllowlist(formDefaults.allowlist))
+  const normalize = (values: FormValues): NormalizedValues => ({
+    [ENABLED_KEY]: values.filter_enabled,
+    [ALLOWLIST_KEY]: normalizeHeaderAllowlist(values.allowlist),
+  })
+  const baselineRef = useRef<NormalizedValues>(normalize(formDefaults))
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: formDefaults,
   })
   useResetForm(form, formDefaults)
   useEffect(() => {
-    baselineRef.current = normalizeHeaderAllowlist(formDefaults.allowlist)
+    baselineRef.current = normalize(formDefaults)
   }, [formDefaults])
 
+  const filterEnabled = form.watch('filter_enabled')
+
   const onSubmit = async (values: FormValues) => {
-    const normalized = normalizeHeaderAllowlist(values.allowlist)
-    if (normalized === baselineRef.current) {
+    const normalized = normalize(values)
+    const updates = (Object.keys(normalized) as Array<keyof NormalizedValues>)
+      .filter((key) => normalized[key] !== baselineRef.current[key])
+      .map((key) => [key, String(normalized[key])] as const)
+    if (updates.length === 0) {
       toast.info(t('No changes to save'))
       return
     }
     try {
-      await savePolicy.mutateAsync({ [OPTION_KEY]: normalized })
+      await savePolicy.mutateAsync(Object.fromEntries(updates))
       baselineRef.current = normalized
-      form.setValue('allowlist', normalized)
+      form.setValue('allowlist', normalized[ALLOWLIST_KEY])
     } catch (error) {
       handleServerError(error)
     }
@@ -124,6 +147,38 @@ export function ResponseHeadersSection({
           />
           <FormField
             control={form.control}
+            name='filter_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Filter upstream response headers')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    aria-label={t('Filter upstream response headers')}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          {!filterEnabled && (
+            <Alert variant='destructive'>
+              <AlertDescription>
+                {t(
+                  'Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider'
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          <FormField
+            control={form.control}
             name='allowlist'
             render={({ field }) => (
               <FormItem>
@@ -135,6 +190,7 @@ export function ResponseHeadersSection({
                     type='button'
                     variant='ghost'
                     size='sm'
+                    disabled={!filterEnabled}
                     onClick={() =>
                       form.setValue(
                         'allowlist',
@@ -151,8 +207,10 @@ export function ResponseHeadersSection({
                     {...field}
                     rows={14}
                     spellCheck={false}
+                    disabled={!filterEnabled}
                     className='font-mono text-xs'
                     placeholder='Content-Type'
+                    aria-label={t('Default upstream response header allowlist')}
                   />
                 </FormControl>
                 <FormDescription>

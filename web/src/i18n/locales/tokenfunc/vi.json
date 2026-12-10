@@ -1646,6 +1646,9 @@
     "Pass Through Response Headers": "Chuyển tiếp header phản hồi",
     "Forward every upstream response header to the client; may expose the upstream provider": "Chuyển tiếp toàn bộ header phản hồi upstream cho client; có thể lộ nhà cung cấp upstream",
     "Fix the Response Header Override JSON first": "Hãy sửa JSON ghi đè header phản hồi trước",
-    "The default allowlist is managed on the Request processing page": "Danh sách cho phép mặc định được quản lý ở trang Xử lý yêu cầu"
+    "The default allowlist is managed on the Request processing page": "Danh sách cho phép mặc định được quản lý ở trang Xử lý yêu cầu",
+    "Filter upstream response headers": "Lọc header phản hồi upstream",
+    "When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply": "Khi tắt, mọi header phản hồi upstream được chuyển cho client; quy tắc kênh xóa hoặc ghi đè header vẫn áp dụng",
+    "Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider": "Đã tắt lọc: header phản hồi upstream được chuyển nguyên trạng và có thể lộ nhà cung cấp upstream"
   }
 }

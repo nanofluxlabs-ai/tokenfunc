@@ -308,6 +308,30 @@ describe('request policy settings', () => {
     expect(api.put).not.toHaveBeenCalled()
   })
 
+  // tokenfunc 二开：响应头过滤总闸关闭后名单置灰，只提交变化的 key
+  it('turning response header filtering off disables the allowlist and saves only the switch', async () => {
+    await renderPolicies('/system-settings/request-policies/response-headers')
+    const allowlist = await screen.findByRole('textbox', {
+      name: 'Default upstream response header allowlist',
+    })
+    expect(allowlist).not.toBeDisabled()
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Filter upstream response headers' })
+    )
+    expect(allowlist).toBeDisabled()
+    expect(
+      screen.getByText(
+        'Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider'
+      )
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith('/api/option/request_policy', {
+        options: { 'response_header_setting.filter_enabled': 'false' },
+      })
+    )
+  })
+
   it('the affinity cache section opens with the keyboard and keeps the existing values', async () => {
     await renderPolicies('/system-settings/request-policies/affinity')
     const toggle = await screen.findByRole('button', {

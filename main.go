@@ -106,8 +106,6 @@ func main() {
 
 		go model.SyncChannelCache(common.SyncFrequency)
 	}
-	// TokenFunc 二开：渠道冷却快照跨实例同步
-	go model.StartChannelCooldownRefresher()
 	wsmanager.StartSubscriber(context.Background())
 
 	// Warm pricing after channel cache initialization so Advanced Custom
@@ -387,9 +385,9 @@ func InitResources() error {
 		if err := model.MigrateSensitiveWords(); err != nil {
 			common.SysError(common.LogText("failed to migrate sensitive words: %s", err.Error()))
 		}
-		// TokenFunc 二开：外部渠道推理探测并入定时测试，迁移旧慢探配置
-		if err := model.MigrateExternalSlowProbeOptions(); err != nil {
-			common.SysError("failed to migrate external slow probe options: " + err.Error())
+		// TokenFunc 二开：外部渠道推理探测并入定时测试、渠道冷却退役，迁移旧配置
+		if err := model.MigrateChannelHealthOptions(); err != nil {
+			common.SysError("failed to migrate channel health options: " + err.Error())
 		}
 	}
 	model.InitOptionMap()

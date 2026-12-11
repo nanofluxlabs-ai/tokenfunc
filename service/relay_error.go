@@ -101,9 +101,6 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 		}
 	}
 
-	// TokenFunc 二开：provider_fault 计入渠道冷却
-	RecordUpstreamErrorCooldown(c, channelError.ChannelId, err)
-
 	RecordRelayErrorLog(c, channelError.ChannelId, err, relayInfo)
 }
 

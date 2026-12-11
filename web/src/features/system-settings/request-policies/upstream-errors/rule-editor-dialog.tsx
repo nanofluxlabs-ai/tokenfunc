@@ -34,7 +34,6 @@ import {
   validateUpstreamErrorRule,
 } from '@/lib/upstream-error-policy'
 
-import { SettingsSwitchField } from '../../components/settings-form-layout'
 import { upstreamErrorCategoryLabel } from './labels'
 
 const RULE_FORM_ID = 'upstream-error-rule-form'
@@ -48,7 +47,6 @@ type Draft = {
   keywords: string[]
   messageRegex: string
   channelTypes: string
-  cooldown: boolean
 }
 
 function toDraft(rule: UpstreamErrorRule | null): Draft {
@@ -61,7 +59,6 @@ function toDraft(rule: UpstreamErrorRule | null): Draft {
     keywords: rule?.keywords ?? [],
     messageRegex: (rule?.message_regex ?? []).join('\n'),
     channelTypes: (rule?.channel_types ?? []).join(','),
-    cooldown: rule?.cooldown !== false,
   }
 }
 
@@ -106,7 +103,8 @@ function fromDraft(
   assign('keywords', draft.keywords)
   assign('message_regex', messageRegex)
   assign('channel_types', channelTypes)
-  assign('cooldown', draft.cooldown ? undefined : false)
+  // 渠道冷却已退役：编辑时顺手去掉旧规则上的 cooldown 字段
+  delete rule['cooldown']
   return rule
 }
 
@@ -286,15 +284,6 @@ export function UpstreamErrorRuleEditorDialog(
             </span>
           </div>
         ) : null}
-        <SettingsSwitchField
-          controlId='upstream-error-rule-cooldown'
-          checked={draft.cooldown}
-          onCheckedChange={(checked) => set('cooldown', checked)}
-          label={t('Count toward channel cooldown')}
-          description={t(
-            'Turn off for single-model failures such as a missing model.'
-          )}
-        />
         {error ? (
           <p role='alert' className='text-destructive text-sm'>
             {t(error)}

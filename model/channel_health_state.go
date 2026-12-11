@@ -220,7 +220,7 @@ func excludeDispatchPausedIDs(ids []int) []int {
 	channelDispatchPausedMu.RLock()
 	defer channelDispatchPausedMu.RUnlock()
 	if len(channelDispatchPaused) == 0 {
-		return excludeCoolingDownIDs(ids)
+		return ids
 	}
 	kept := make([]int, 0, len(ids))
 	for _, id := range ids {
@@ -229,8 +229,7 @@ func excludeDispatchPausedIDs(ids []int) []int {
 		}
 		kept = append(kept, id)
 	}
-	// 冷却是软排除：暂停是硬门，冷却去空了会回退
-	return excludeCoolingDownIDs(kept)
+	return kept
 }
 
 // excludeDispatchPausedAbilities DB 分发路径的 AND 门：直接查表，不依赖进程内集合
@@ -249,7 +248,7 @@ func excludeDispatchPausedAbilities(abilities []Ability) []Ability {
 		Where("channel_health_states.api_health = ? OR channel_health_states.inference_health = ?", ChannelHealthFailed, ChannelHealthFailed).
 		Pluck("channel_health_states.channel_id", &paused).Error
 	if err != nil || len(paused) == 0 {
-		return excludeCoolingDownAbilities(abilities)
+		return abilities
 	}
 	pausedSet := make(map[int]struct{}, len(paused))
 	for _, id := range paused {
@@ -262,5 +261,5 @@ func excludeDispatchPausedAbilities(abilities []Ability) []Ability {
 		}
 		kept = append(kept, ability)
 	}
-	return excludeCoolingDownAbilities(kept)
+	return kept
 }

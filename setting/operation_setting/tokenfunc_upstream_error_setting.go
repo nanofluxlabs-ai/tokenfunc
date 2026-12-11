@@ -70,13 +70,6 @@ type UpstreamErrorRule struct {
 	MessageRegex []string `json:"message_regex,omitempty"`
 	// ChannelTypes 为空不限；只对全局规则有意义
 	ChannelTypes []int `json:"channel_types,omitempty"`
-	// Cooldown 为 nil / true 时命中该规则的失败计入渠道冷却；单模型故障（model not found）设为 false
-	Cooldown *bool `json:"cooldown,omitempty"`
-}
-
-// CooldownEnabled 规则是否计入冷却；未设置视为计入
-func (rule UpstreamErrorRule) CooldownEnabled() bool {
-	return rule.Cooldown == nil || *rule.Cooldown
 }
 
 // UpstreamErrorAction 一个类别的动作
@@ -95,10 +88,6 @@ type UpstreamErrorSetting struct {
 	Actions             map[UpstreamErrorCategory]UpstreamErrorAction `json:"actions"`
 	// StrictOverrideCategories strict 会话规则遇到这些类别时允许破例换渠道；空 = 关闭破例
 	StrictOverrideCategories []UpstreamErrorCategory `json:"strict_override_categories"`
-	CooldownEnabled          bool                    `json:"cooldown_enabled"`
-	CooldownThreshold        int                     `json:"cooldown_threshold"`
-	CooldownWindowSeconds    int                     `json:"cooldown_window_seconds"`
-	CooldownMinutes          int                     `json:"cooldown_minutes"`
 }
 
 // UpstreamErrorOverride 渠道列 upstream_error_override 的 JSON 结构：规则先于全局匹配，动作只覆盖出现的类别
@@ -116,10 +105,6 @@ var UpstreamErrorOptionKeys = []string{
 	upstreamErrorOptionPrefix + "rules",
 	upstreamErrorOptionPrefix + "actions",
 	upstreamErrorOptionPrefix + "strict_override_categories",
-	upstreamErrorOptionPrefix + "cooldown_enabled",
-	upstreamErrorOptionPrefix + "cooldown_threshold",
-	upstreamErrorOptionPrefix + "cooldown_window_seconds",
-	upstreamErrorOptionPrefix + "cooldown_minutes",
 }
 
 // DefaultUpstreamErrorActions 默认动作表：client_error / content_policy 透传不重试，其余换渠道后兜底
@@ -141,10 +126,6 @@ var upstreamErrorSetting = UpstreamErrorSetting{
 	StrictOverrideCategories: []UpstreamErrorCategory{
 		UpstreamErrorProviderFault, UpstreamErrorRateLimit, UpstreamErrorUnknown,
 	},
-	CooldownEnabled:       false,
-	CooldownThreshold:     3,
-	CooldownWindowSeconds: 60,
-	CooldownMinutes:       5,
 }
 
 func init() {
@@ -155,8 +136,6 @@ func init() {
 func GetUpstreamErrorSetting() *UpstreamErrorSetting {
 	return &upstreamErrorSetting
 }
-
-var upstreamErrorNoCooldown = false
 
 // 内置账户类关键词，与 AutomaticDisableKeywords 合并使用（自动禁用 = 冷却的永久版，两者同源）
 var builtinProviderAccountKeywords = []string{
@@ -192,7 +171,7 @@ func BuiltinUpstreamErrorRules() []UpstreamErrorRule {
 			"rate_limit_error", "rate_limit_exceeded", "overloaded_error", "overloaded", "requests_limit",
 			"tokens_limit", "concurrency_limit",
 		}},
-		{Name: "builtin:model-not-found-code", Category: UpstreamErrorProviderFault, Cooldown: &upstreamErrorNoCooldown, ErrorCodes: []string{
+		{Name: "builtin:model-not-found-code", Category: UpstreamErrorProviderFault, ErrorCodes: []string{
 			"model_not_found", "model_not_exist", "not_found_error",
 		}},
 		{Name: "builtin:content-policy-text", Category: UpstreamErrorContentPolicy, StatusCodes: []string{"400", "403", "422"}, Keywords: []string{
@@ -204,7 +183,7 @@ func BuiltinUpstreamErrorRules() []UpstreamErrorRule {
 		{Name: "builtin:rate-limit-text", Category: UpstreamErrorRateLimit, Keywords: []string{
 			"rate limit", "too many requests", "请求过于频繁",
 		}},
-		{Name: "builtin:model-not-found-text", Category: UpstreamErrorProviderFault, Cooldown: &upstreamErrorNoCooldown, StatusCodes: []string{"400", "404"}, Keywords: []string{
+		{Name: "builtin:model-not-found-text", Category: UpstreamErrorProviderFault, StatusCodes: []string{"400", "404"}, Keywords: []string{
 			"model not found", "does not exist", "no such model", "unsupported model", "model is not available",
 			"不存在", "暂不支持",
 		}},
@@ -229,22 +208,8 @@ func ParseUpstreamErrorOptions(raw map[string]string) (*UpstreamErrorSetting, er
 		return nil, fmt.Errorf("invalid upstream error mode: %q", setting.Mode)
 	}
 	var err error
-	for key, target := range map[string]*bool{
-		upstreamErrorOptionPrefix + "builtin_rules_enabled": &setting.BuiltinRulesEnabled,
-		upstreamErrorOptionPrefix + "cooldown_enabled":      &setting.CooldownEnabled,
-	} {
-		if *target, err = strconv.ParseBool(raw[key]); err != nil {
-			return nil, fmt.Errorf("invalid boolean: %s", key)
-		}
-	}
-	for key, target := range map[string]*int{
-		upstreamErrorOptionPrefix + "cooldown_threshold":      &setting.CooldownThreshold,
-		upstreamErrorOptionPrefix + "cooldown_window_seconds": &setting.CooldownWindowSeconds,
-		upstreamErrorOptionPrefix + "cooldown_minutes":        &setting.CooldownMinutes,
-	} {
-		if *target, err = strconv.Atoi(raw[key]); err != nil || *target < 1 {
-			return nil, fmt.Errorf("%s must be an integer no less than 1", key)
-		}
+	if setting.BuiltinRulesEnabled, err = strconv.ParseBool(raw[upstreamErrorOptionPrefix+"builtin_rules_enabled"]); err != nil {
+		return nil, fmt.Errorf("invalid boolean: %s", upstreamErrorOptionPrefix+"builtin_rules_enabled")
 	}
 	if setting.Rules, err = parseUpstreamErrorRules(raw[upstreamErrorOptionPrefix+"rules"]); err != nil {
 		return nil, err

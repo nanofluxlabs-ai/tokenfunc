@@ -50,7 +50,7 @@ func optionValues(t *testing.T) map[string]string {
 	return values
 }
 
-func TestMigrateExternalSlowProbeOptions(t *testing.T) {
+func TestMigrateChannelHealthOptions(t *testing.T) {
 	setupSlowProbeMigrationPostgres(t)
 
 	t.Run("慢探开着、定时测试关着：接上定时测试并迁移阈值", func(t *testing.T) {
@@ -62,19 +62,23 @@ func TestMigrateExternalSlowProbeOptions(t *testing.T) {
 			{Key: retiredSlowProbeRecoverThresholdKey, Value: "2"},
 			{Key: "monitor_setting.auto_test_channel_enabled", Value: "false"},
 			{Key: "monitor_setting.channel_test_mode", Value: "scheduled_all"},
+			{Key: "tokenfunc_upstream_error_setting.cooldown_enabled", Value: "true"},
+			{Key: "tokenfunc_upstream_error_setting.cooldown_minutes", Value: "5"},
+			{Key: "tokenfunc_upstream_error_setting.mode", Value: "enforce"},
 		}).Error)
 		pending := "external_slow_probe"
 		require.NoError(t, DB.Create(&SystemTask{TaskID: "slow-pending", Type: retiredExternalSlowProbeTaskType, Status: SystemTaskStatusPending, ActiveKey: &pending}).Error)
 		require.NoError(t, DB.Create(&SystemTask{TaskID: "slow-done", Type: retiredExternalSlowProbeTaskType, Status: SystemTaskStatusSucceeded}).Error)
 
-		require.NoError(t, MigrateExternalSlowProbeOptions())
+		require.NoError(t, MigrateChannelHealthOptions())
 		values := optionValues(t)
 		assert.Equal(t, "true", values["monitor_setting.auto_test_channel_enabled"])
 		assert.Equal(t, "5", values["monitor_setting.auto_test_channel_minutes"])
 		assert.Equal(t, "passive_recovery", values["monitor_setting.channel_test_mode"])
 		assert.Equal(t, "3", values["monitor_setting.external_channel_inference_fail_threshold"])
 		assert.Equal(t, "2", values["monitor_setting.external_channel_inference_recover_threshold"])
-		for _, key := range []string{retiredSlowProbeEnabledKey, retiredSlowProbeSecondsKey, retiredSlowProbeFailThresholdKey, retiredSlowProbeRecoverThresholdKey} {
+		assert.Equal(t, "enforce", values["tokenfunc_upstream_error_setting.mode"], "错误策略的其余配置不动")
+		for _, key := range append([]string{retiredSlowProbeEnabledKey, retiredSlowProbeSecondsKey, retiredSlowProbeFailThresholdKey, retiredSlowProbeRecoverThresholdKey}, retiredChannelCooldownOptionKeys...) {
 			assert.NotContains(t, values, key)
 		}
 		var taskIDs []string
@@ -82,7 +86,7 @@ func TestMigrateExternalSlowProbeOptions(t *testing.T) {
 		assert.Equal(t, []string{"slow-done"}, taskIDs, "只清未完成的任务行，历史记录留给每日清理")
 
 		// 幂等：旧 key 已删，再跑不改任何值
-		require.NoError(t, MigrateExternalSlowProbeOptions())
+		require.NoError(t, MigrateChannelHealthOptions())
 		assert.Equal(t, values, optionValues(t))
 	})
 
@@ -98,7 +102,7 @@ func TestMigrateExternalSlowProbeOptions(t *testing.T) {
 			{Key: "monitor_setting.channel_test_mode", Value: "auto_ban_only"},
 		}).Error)
 
-		require.NoError(t, MigrateExternalSlowProbeOptions())
+		require.NoError(t, MigrateChannelHealthOptions())
 		values := optionValues(t)
 		assert.Equal(t, "10", values["monitor_setting.auto_test_channel_minutes"])
 		assert.Equal(t, "auto_ban_only", values["monitor_setting.channel_test_mode"])
@@ -113,7 +117,7 @@ func TestMigrateExternalSlowProbeOptions(t *testing.T) {
 			{Key: retiredSlowProbeRecoverThresholdKey, Value: "2"},
 		}).Error)
 
-		require.NoError(t, MigrateExternalSlowProbeOptions())
+		require.NoError(t, MigrateChannelHealthOptions())
 		values := optionValues(t)
 		assert.NotContains(t, values, "monitor_setting.auto_test_channel_enabled")
 		assert.Equal(t, "2", values["monitor_setting.external_channel_inference_recover_threshold"])

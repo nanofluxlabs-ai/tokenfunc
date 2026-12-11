@@ -139,7 +139,7 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 			snapshot = CurrentRequestPolicy()
 			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"tokenfunc_upstream_error_setting.rules": `[{"name":"bad","category":"billing","status_codes":["403"]}]`}))
 			assert.Same(t, snapshot, CurrentRequestPolicy())
-			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"tokenfunc_upstream_error_setting.cooldown_threshold": "0"}))
+			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"tokenfunc_upstream_error_setting.mode": "shadow"}))
 			assert.Same(t, snapshot, CurrentRequestPolicy())
 		})
 	}

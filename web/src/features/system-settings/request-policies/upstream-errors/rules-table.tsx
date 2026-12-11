@@ -86,9 +86,6 @@ export function UpstreamErrorRulesTable(props: UpstreamErrorRulesTableProps) {
               <Badge variant='secondary'>
                 {upstreamErrorCategoryLabel(t, rule.category)}
               </Badge>
-              {rule.cooldown === false ? (
-                <Badge variant='outline'>{t('No cooldown')}</Badge>
-              ) : null}
             </div>
           ),
         },

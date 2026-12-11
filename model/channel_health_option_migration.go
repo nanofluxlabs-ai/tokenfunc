@@ -26,11 +26,27 @@ const (
 	defaultRetiredSlowProbeSeconds      = 300
 )
 
-// MigrateExternalSlowProbeOptions 把慢探配置迁到定时测试与推理阈值，在 InitOptionMap 之前由主节点执行
-func MigrateExternalSlowProbeOptions() error {
+// retiredChannelCooldownOptionKeys 上游错误策略里已删除的渠道冷却配置（冷却并入健康状态机后不再需要）
+var retiredChannelCooldownOptionKeys = []string{
+	"tokenfunc_upstream_error_setting.cooldown_enabled",
+	"tokenfunc_upstream_error_setting.cooldown_threshold",
+	"tokenfunc_upstream_error_setting.cooldown_window_seconds",
+	"tokenfunc_upstream_error_setting.cooldown_minutes",
+}
+
+// MigrateChannelHealthOptions 渠道健康相关的一次性 option 迁移，在 InitOptionMap 之前由主节点执行
+func MigrateChannelHealthOptions() error {
 	if DB == nil {
 		return fmt.Errorf("database is not initialized")
 	}
+	if err := DB.Where(commonKeyCol+" IN ?", retiredChannelCooldownOptionKeys).Delete(&Option{}).Error; err != nil {
+		return err
+	}
+	return migrateExternalSlowProbeOptions()
+}
+
+// migrateExternalSlowProbeOptions 把慢探配置迁到定时测试与推理阈值
+func migrateExternalSlowProbeOptions() error {
 	retiredKeys := []string{retiredSlowProbeEnabledKey, retiredSlowProbeSecondsKey, retiredSlowProbeFailThresholdKey, retiredSlowProbeRecoverThresholdKey}
 	return DB.Transaction(func(tx *gorm.DB) error {
 		var rows []Option

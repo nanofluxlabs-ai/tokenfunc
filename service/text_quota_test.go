@@ -286,7 +286,13 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 							assert.Equal(t, float64(100), billable["cr"])
 							assert.Equal(t, float64(400), billable["img"])
 						}
-					} else {
+					} else if tc.unit == billingexpr.BillingUnitToken && tc.usage != nil {
+						// tokenfunc：按 token 结算一律记录计费 token，供日志详情还原计费过程
+						billable, ok := other["billing_tokens"].(map[string]any)
+						require.True(t, ok)
+						assert.Equal(t, float64(tc.usage.PromptTokens), billable["p"])
+						assert.Equal(t, float64(tc.usage.CompletionTokens), billable["c"])
+					} else if tc.unit == billingexpr.BillingUnitRequest {
 						assert.NotContains(t, other, "billing_tokens")
 						assert.NotContains(t, other, "image_cache_tokens")
 					}

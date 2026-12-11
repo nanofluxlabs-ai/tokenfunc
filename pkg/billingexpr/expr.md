@@ -94,7 +94,8 @@ Anthropic 的独立缓存计数语义不采用这一 OpenAI 图片拆分。
 
 图片缓存表达式的消费日志保存 `image_cache_tokens` 与 `billing_tokens`，后者由结算结果携带，
 通过公共日志注入记录实际参与结算的计价用量，覆盖文本、audio 和 realtime 入口。
-求值失败回退预扣时不伪造实际用量；固定价格和未引用 `img_cr` 的表达式不新增这些字段。
+求值失败回退预扣时不伪造实际用量；固定价格不新增这些字段。
+tokenfunc 取舍：所有按 token 结算的表达式都记录 `billing_tokens`（上游仅限引用 `img_cr` 的表达式），供日志详情的「计费过程」逐项还原算式。
 文本/图片日志的 `cache_tokens` 继续保留上游缓存总量。Images 的 `output_tokens` 是图片输出，
 内置图片价格使用 `c`，无需上游额外报告 `output_tokens_details.image_tokens`。
 

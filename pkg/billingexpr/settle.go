@@ -49,7 +49,9 @@ func ComputeTieredQuotaWithRequest(snap *BillingSnapshot, params TokenParams, re
 		CrossedTier:            crossed,
 		Clamp:                  clamp,
 	}
-	if trace.BillingUnit == BillingUnitToken && UsedVarsByHash(snap.ExprString, snap.ExprHash)["img_cr"] {
+	// tokenfunc：按 token 结算一律记录归一化后的计费 token（上游只在引用 img_cr 时记录），
+	// 日志详情的「计费过程」依赖它逐项还原算式。
+	if trace.BillingUnit == BillingUnitToken {
 		result.BillingTokens = &params
 	}
 	return result, nil

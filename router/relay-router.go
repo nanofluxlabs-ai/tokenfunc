@@ -64,7 +64,7 @@ func SetRelayRouter(router *gin.Engine) {
 	playgroundRouter := router.Group("/pg")
 	playgroundRouter.Use(middleware.RouteTag("relay"))
 	playgroundRouter.Use(middleware.SystemPerformanceCheck())
-	playgroundRouter.Use(middleware.UserAuth(), middleware.Distribute(), middleware.ResponseBodyFilter())
+	playgroundRouter.Use(middleware.UserAuth(), middleware.Distribute(), middleware.DebugCapture(), middleware.ResponseBodyFilter())
 	{
 		playgroundRouter.POST("/chat/completions", controller.Playground)
 	}
@@ -90,6 +90,8 @@ func SetRelayRouter(router *gin.Engine) {
 		//http router
 		httpRouter := relayV1Router.Group("")
 		httpRouter.Use(middleware.Distribute())
+		// TokenFunc 二开：L3 抓包必须在响应体过滤之前注册（位于其内层，拿到客户端实际收到的字节）
+		httpRouter.Use(middleware.DebugCapture())
 		// TokenFunc 二开：响应体写回前按请求策略剥离字段 / 还原模型名
 		httpRouter.Use(middleware.ResponseBodyFilter())
 
@@ -215,6 +217,7 @@ func SetRelayRouter(router *gin.Engine) {
 	relayGeminiRouter.Use(middleware.TokenAuth())
 	relayGeminiRouter.Use(middleware.ModelRequestRateLimit())
 	relayGeminiRouter.Use(middleware.Distribute())
+	relayGeminiRouter.Use(middleware.DebugCapture())
 	relayGeminiRouter.Use(middleware.ResponseBodyFilter())
 	{
 		// Gemini API 路径格式: /v1beta/models/{model_name}:{action}

@@ -186,13 +186,15 @@ func attachSkeleton(c *gin.Context, info *relaycommon.RelayInfo, req *http.Reque
 	resp.Body = tee
 }
 
-// RecordUpstreamAttemptFailure 上游连接失败（没有响应）时调用：errors / all 档都记录一条骨架
+// RecordUpstreamAttemptFailure 上游连接失败（没有响应）时调用：errors / all 档都记录一条骨架，命中抓包任务时抓上游请求
 func RecordUpstreamAttemptFailure(c *gin.Context, info *relaycommon.RelayInfo, req *http.Request) {
-	if c == nil || skeletonMode(c) == trace_setting.SkeletonModeOff {
+	if c == nil {
 		return
 	}
-	rec := newSkeletonRecord(c, info, req, 0)
-	emitSkeleton(rec, &responseShape{transportFailed: true})
+	if skeletonMode(c) != trace_setting.SkeletonModeOff {
+		emitSkeleton(newSkeletonRecord(c, info, req, 0), &responseShape{transportFailed: true})
+	}
+	captureAttempt(c, info, req, nil)
 }
 
 // skeletonTee 包装上游响应体：读取时累积响应形态，Close 时写骨架日志（只写一次）

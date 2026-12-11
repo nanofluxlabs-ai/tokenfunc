@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -128,14 +129,32 @@ func TestResponseShapeAcrossProtocols(t *testing.T) {
 	}
 }
 
+// syncBuffer 并发安全的日志缓冲：抓包由后台协程写出，测试协程同时读取
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 // captureEventLog 把 info 级日志重定向到缓冲区
-func captureEventLog(t *testing.T) *bytes.Buffer {
+func captureEventLog(t *testing.T) *syncBuffer {
 	t.Helper()
-	var output bytes.Buffer
+	output := &syncBuffer{}
 	previousJSON := common.LogFormatJSON
 	common.LogWriterMu.Lock()
 	previousWriter := gin.DefaultWriter
-	gin.DefaultWriter = &output
+	gin.DefaultWriter = output
 	common.LogWriterMu.Unlock()
 	common.LogFormatJSON = true
 	t.Cleanup(func() {
@@ -144,7 +163,7 @@ func captureEventLog(t *testing.T) *bytes.Buffer {
 		common.LogWriterMu.Unlock()
 		common.LogFormatJSON = previousJSON
 	})
-	return &output
+	return output
 }
 
 func TestSkeletonEmittedPerModeWithoutRawContent(t *testing.T) {

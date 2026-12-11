@@ -59,6 +59,7 @@ func CaptureUpstreamResponseTrace(c *gin.Context, info *relaycommon.RelayInfo, r
 	}
 	captureUpstreamHeaders(c, resp.Header)
 	attachSkeleton(c, info, req, resp)
+	captureAttempt(c, info, req, resp)
 }
 
 func captureUpstreamHeaders(c *gin.Context, header http.Header) {

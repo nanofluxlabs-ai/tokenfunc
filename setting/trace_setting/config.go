@@ -35,6 +35,7 @@ var OptionKeys = []string{
 	OptionKeyUpstreamResponseHeaderAllowlist,
 	OptionKeyRecordUpstreamHeaderNames,
 	OptionKeySkeletonMode,
+	OptionKeyDebugCaptures,
 }
 
 // DefaultUpstreamRequestIDHeaders 出厂的上游请求 ID 头名，按顺序取第一个非空值。
@@ -71,6 +72,8 @@ type TraceSetting struct {
 	RecordUpstreamHeaderNames bool `json:"record_upstream_header_names"`
 	// SkeletonMode L2 骨架档位：off / errors / all。骨架只记请求与响应的形态（参数、结构、长度），不含任何原文
 	SkeletonMode string `json:"skeleton_mode"`
+	// DebugCaptures L3 抓包任务（JSON 数组，见 DebugCapture）
+	DebugCaptures string `json:"debug_captures"`
 }
 
 var setting = TraceSetting{
@@ -79,6 +82,7 @@ var setting = TraceSetting{
 	UpstreamResponseHeaderAllowlist: "",
 	RecordUpstreamHeaderNames:       true,
 	SkeletonMode:                    SkeletonModeErrors,
+	DebugCaptures:                   "[]",
 }
 
 func init() {
@@ -248,6 +252,9 @@ func ValidateOptions(raw map[string]string) error {
 	}
 	if !IsSkeletonMode(raw[OptionKeySkeletonMode]) {
 		return fmt.Errorf("invalid skeleton mode: %q", raw[OptionKeySkeletonMode])
+	}
+	if _, err := ParseDebugCaptures(raw[OptionKeyDebugCaptures]); err != nil {
+		return err
 	}
 	return nil
 }

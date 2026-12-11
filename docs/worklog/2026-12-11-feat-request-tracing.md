@@ -1,0 +1,40 @@
+# 上下游调用追踪与排障：上游请求 ID、请求骨架、抓包任务
+
+- 日期：2026-12-11
+- 分支：worktree-feat-request-tracing
+- PR：
+- 关键 commit：6394c3fb2（L1）、6d7f3c30a（L2）、86cf7cafe（L3）、a543bdce9（前端）
+
+## 背景
+
+渠道 #34（tokenwoo GLM）的 stop 序列问题排查时，给不出上游请求 ID、还原不了调用示例、无法对照上游原始响应与网关返回内容，只能靠计费 token 数反推「谁截断的」。设计见 `docs/tokenfunc/request-tracing.md`（7 版方案 + tokenfunc 会话 review 13 条）。
+
+## 变更
+
+- L1：上游请求 ID 按 `trace_setting.upstream_request_id_headers` 提取（渠道 `trace_override` 可覆盖），两处提取收敛到 `CaptureUpstreamResponseTrace`；`admin_info.trace` 记白名单下游请求头、凭据头只记 present、上游响应头名与白名单值。
+- L2：每次上游尝试写系统日志 `event:"upstream_request"`，记 down / up / resp 三段形态（参数、消息角色与内容块类型、长度、finish、usage），不含原文、不记 hash；档位 off / errors / all，默认 errors，渠道可覆盖。
+- L3：抓包任务存请求策略选项 `trace_setting.debug_captures`（不建表），范围（渠道 / 用户 / 令牌）+ 有效期 ≤ 24h；抓四段原文各头尾 32KB，写 `event:"debug_capture"`（每行 ≤ 15KB）；保存带原值冲突检测（409）、写管理审计；进度、整渠道估算接口。
+- 前端：「响应头与响应体」页加上游请求 ID 头名；新页「诊断与追踪」（头部元信息、骨架档位、抓包任务可视化 / JSON 双模式）；渠道编辑加「调用追踪覆盖」；7 种语言。
+
+## Bug 根因
+
+上游请求 ID 回归：上游 new-api 用同一常量 `RequestIdKey="X-Oneapi-Request-Id"` 既作下游请求 ID 头，又作提取上游 ID 的头。`febd9fbce`（2026-10-10 品牌改名）改成 `X-TokenFunc-Request-Id` 后，new-api 系第三方中转站回的 `X-Oneapi-Request-Id` 不再被提取，此后所有第三方渠道的 `upstream_request_id` 都为空。透传语义不变（是否回给客户端仍由 12-10 的响应头放行规则决定）。
+
+## 验证
+
+- 后端：`make test-db PKG='-count=1 ./model/ ./service/ ./middleware/ ./controller/ ./logger/ ./setting/... ./relay/... ./router/...'` 38 个包全部 ok；追踪相关用例 `go test -race -count=5` 通过（含读关并发、panic 释放名额、无任务零分配、过期任务不影响快照重建）。
+- 前端：`bun check -b` 无类型错误；改动文件 oxlint / oxfmt 通过；`src/features/channels`、`request-policies`、`usage-logs`、`lib/trace-setting` 共 1100+ 用例通过。
+- 本地端到端（worktree API :3004 + mock 上游）：
+  - L1：mock 回 `X-Oneapi-Request-Id`，日志 `upstream_request_id` 有值，下游响应头不含上游 ID 头。
+  - L2：errors 档正常请求不记、500 记一条；all 档 stop 案例骨架读出 `stop_sequences: array[1] → stop: array[1]`、`reasoning:57, text:absent, finish:stop`；日志中无原文与客户标识。
+  - L3：四段齐全（流式 / 非流式），④ 为过滤后字节；凭据不泄露；>24h 拒绝、并发冲突 409、新建 / 停止审计正确。
+  - 压测（ab 2000 请求、并发 32、mock 上游）：无任务 vs 整渠道抓包，吞吐约 -11%、p50 +4ms；2000 请求写出 8000 行抓包、进度计数 +2000。
+  - 浏览器走查（playwright headless）：新建整渠道任务弹估算确认、列表显示「全部用户」、非法 JSON 拦截切换、停止后移除。
+
+## 遗留
+
+- L3 未覆盖 Responses WebSocket / Realtime / AWS Bedrock（不抓、不报错）；异步任务路径未专门验证抓包。
+- 未在生产实测 CLS 对抓包行的采集；构造上每行 ≤ 15000 字节，上线后先开内部令牌任务确认能在 CLS 按 `request_id` 拼回。
+- 抓包客户流量前需完成用户协议「排障例外」条款（黑鹰负责）。
+- oncall skill（工作区根仓库 `.claude/skills/oncall/SKILL.md`）待补 `upstream_request` / `debug_capture` 的 CLS 查询语句。
+- 复现 curl、后台读取 CLS 展示不在本次范围。

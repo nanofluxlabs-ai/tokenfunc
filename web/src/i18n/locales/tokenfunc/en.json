@@ -1785,6 +1785,8 @@
     "Restore requested model name": "Restore requested model name",
     "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed",
     "Replace response id": "Replace response id",
-    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id."
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.",
+    "Request rule": "Request rule",
+    "For reference only; the actual charge prevails": "For reference only; the actual charge prevails"
   }
 }

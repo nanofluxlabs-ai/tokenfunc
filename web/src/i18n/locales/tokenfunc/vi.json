@@ -1785,6 +1785,8 @@
     "Restore requested model name": "Khôi phục tên model đã yêu cầu",
     "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Ghi lại trường model trong phản hồi thành model client đã yêu cầu, tránh lộ tên model upstream sau khi ánh xạ",
     "Replace response id": "Thay thế id phản hồi",
-    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Thay id của phản hồi Chat Completions và Claude Messages bằng giá trị tạo từ request id của gateway. id của Responses API được giữ nguyên vì client gửi lại dưới dạng previous_response_id."
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Thay id của phản hồi Chat Completions và Claude Messages bằng giá trị tạo từ request id của gateway. id của Responses API được giữ nguyên vì client gửi lại dưới dạng previous_response_id.",
+    "Request rule": "Quy tắc yêu cầu",
+    "For reference only; the actual charge prevails": "Chỉ để tham khảo; số tiền thực trừ là chuẩn"
   }
 }

@@ -1785,6 +1785,8 @@
     "Restore requested model name": "還原請求的模型名稱",
     "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "將回應中的 model 改回用戶端請求的模型名稱，避免模型映射後的上游模型名稱外洩",
     "Replace response id": "替換回應 id",
-    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "將 Chat Completions 與 Claude Messages 回應的 id 換成依閘道 request id 產生的值。Responses API 的 id 保持不變，因為用戶端會作為 previous_response_id 回傳。"
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "將 Chat Completions 與 Claude Messages 回應的 id 換成依閘道 request id 產生的值。Responses API 的 id 保持不變，因為用戶端會作為 previous_response_id 回傳。",
+    "Request rule": "請求規則",
+    "For reference only; the actual charge prevails": "僅供參考，以實際扣費為準"
   }
 }

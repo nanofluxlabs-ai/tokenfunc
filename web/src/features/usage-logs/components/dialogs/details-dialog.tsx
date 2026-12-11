@@ -114,6 +114,7 @@ import {
   RequestPluginAdminSteps,
   RequestPluginRecord,
 } from '../request-plugin-record'
+import { BillingProcess } from './billing-process'
 import { DetailRow, DetailSection } from './log-detail-layout'
 
 // Maps a channel-update changed-field token (as recorded by the backend audit)
@@ -450,7 +451,8 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
     })
   }
 
-  if (other.image_cache_tokens !== undefined) {
+  // tokenfunc：按 token 结算一律记录 image_cache_tokens，为 0 时不展示
+  if (other.image_cache_tokens) {
     rows.push({
       label: t('Image Cache'),
       value: other.image_cache_tokens.toLocaleString(),
@@ -520,7 +522,8 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
           </Label>
           {BILLING_PRICING_VARS.map((variable) => {
             const count = other.billing_tokens?.[variable.key]
-            if (count === undefined || !Number.isFinite(count)) return null
+            // tokenfunc：billing_tokens 现对所有 token 结算记录，0 值行不展示
+            if (!count || !Number.isFinite(count)) return null
             return (
               <DetailRow
                 key={variable.key}
@@ -1351,6 +1354,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
             other={other}
             isAdmin={props.isAdmin}
           />
+        )}
+
+        {isConsume && other && !isViolation && (
+          <BillingProcess log={props.log} other={other} />
         )}
 
         {/* Tiered pricing breakdown (when billing_mode is tiered_expr) */}

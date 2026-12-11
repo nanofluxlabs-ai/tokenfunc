@@ -1785,6 +1785,8 @@
     "Restore requested model name": "Restaurer le nom de modèle demandé",
     "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Réécrit le champ model des réponses avec le modèle demandé par le client, pour ne pas exposer les noms de modèles amont mappés",
     "Replace response id": "Remplacer l'id de réponse",
-    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Remplace l'id des réponses Chat Completions et Claude Messages par une valeur dérivée de l'id de requête de la passerelle. Les id de l'API Responses sont conservés car les clients les renvoient comme previous_response_id."
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Remplace l'id des réponses Chat Completions et Claude Messages par une valeur dérivée de l'id de requête de la passerelle. Les id de l'API Responses sont conservés car les clients les renvoient comme previous_response_id.",
+    "Request rule": "Règle de requête",
+    "For reference only; the actual charge prevails": "À titre indicatif ; le montant réellement débité fait foi"
   }
 }

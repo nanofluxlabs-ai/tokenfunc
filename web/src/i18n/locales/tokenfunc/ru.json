@@ -1785,6 +1785,8 @@
     "Restore requested model name": "Восстанавливать запрошенное имя модели",
     "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Заменяет поле model в ответах на модель, запрошенную клиентом, чтобы не раскрывать сопоставленные имена моделей апстрима",
     "Replace response id": "Заменять id ответа",
-    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Заменяет id ответов Chat Completions и Claude Messages значением на основе id запроса шлюза. id Responses API сохраняются, так как клиенты отправляют их обратно как previous_response_id."
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Заменяет id ответов Chat Completions и Claude Messages значением на основе id запроса шлюза. id Responses API сохраняются, так как клиенты отправляют их обратно как previous_response_id.",
+    "Request rule": "Правило запроса",
+    "For reference only; the actual charge prevails": "Только для справки; действует фактическое списание"
   }
 }

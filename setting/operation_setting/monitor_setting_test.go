@@ -98,6 +98,11 @@ func TestValidateExternalProbeOptionsEnforcesMinimums(t *testing.T) {
 		"monitor_setting.external_channel_fast_probe_recover_threshold": "1",
 		"monitor_setting.external_channel_inference_fail_threshold":     "2",
 		"monitor_setting.external_channel_inference_recover_threshold":  "1",
+		"monitor_setting.external_channel_model_health_enabled":         "true",
+		"monitor_setting.external_channel_model_fail_threshold":         "2",
+		"monitor_setting.external_channel_model_reprobes_per_round":     "0",
+		"monitor_setting.external_channel_escalate_failed_models":       "3",
+		"monitor_setting.external_channel_escalate_window_seconds":      "600",
 	}
 	require.NoError(t, ValidateExternalProbeOptions(valid))
 
@@ -107,6 +112,9 @@ func TestValidateExternalProbeOptionsEnforcesMinimums(t *testing.T) {
 		"monitor_setting.external_channel_fast_probe_enabled":          "yes",
 		"monitor_setting.external_channel_inference_fail_threshold":    "abc",
 		"monitor_setting.external_channel_inference_recover_threshold": "0",
+		"monitor_setting.external_channel_model_health_enabled":        "yes",
+		"monitor_setting.external_channel_model_reprobes_per_round":    "-1",
+		"monitor_setting.external_channel_escalate_window_seconds":     "59",
 	} {
 		raw := make(map[string]string, len(valid))
 		for k, v := range valid {

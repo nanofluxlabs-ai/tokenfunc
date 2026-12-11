@@ -713,7 +713,7 @@ func TestDistributeModelNotFoundStatusFollowsChannelConfiguration(t *testing.T) 
 	}
 	require.NoError(t, db.Create(&abilities).Error)
 	// 外部渠道任一维度 failed 即暂停派发，模型仍在候选缓存里
-	require.NoError(t, db.Create(&model.ChannelHealthState{ChannelId: channels[2].Id, ApiHealth: model.ChannelHealthFailed, InferenceHealth: model.ChannelHealthUnknown}).Error)
+	require.NoError(t, db.Create(&model.ChannelHealthState{ChannelId: channels[2].Id, ApiHealth: model.ChannelHealthUnknown, InferenceHealth: model.ChannelHealthFailed}).Error)
 	model.InitChannelCache()
 
 	call := func(modelName string) (int, map[string]any) {

@@ -75,7 +75,7 @@ describe('channel health layout', () => {
         'API probe options',
         [
           'API probe interval (seconds)',
-          'API failures before pausing',
+          'API failures before an inference check',
           'API successes before resuming',
         ],
       ],
@@ -84,6 +84,15 @@ describe('channel health layout', () => {
         [
           'Inference failures before pausing',
           'Inference successes before resuming',
+        ],
+      ],
+      [
+        'Per-model pausing options',
+        [
+          'Model failures before pausing',
+          'Model reprobes per channel per round',
+          'Failed models before pausing the channel',
+          'Escalation window (seconds)',
         ],
       ],
     ] as const) {
@@ -104,6 +113,7 @@ describe('channel health layout', () => {
       'Re-enable on success',
       'Disable on failure',
       'API probes',
+      'Per-model pausing',
     ]) {
       expect(formItemOf(screen.getByRole('switch', { name }))).toHaveAttribute(
         'data-settings-form-span',

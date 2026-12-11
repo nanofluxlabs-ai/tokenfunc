@@ -945,9 +945,13 @@ func TestChannel(c *gin.Context) {
 		})
 		return
 	}
-	// TokenFunc 二开：外部渠道手动测试成功直接恢复推理维度
+	// TokenFunc 二开：外部渠道手动测试成功直接恢复渠道级推理维度与被测模型
 	if channel.GetIsExternal() {
-		go service.RecordChannelManualTestSuccess(channel)
+		testedModel := testModel
+		if testedModel == "" {
+			testedModel = service.ExternalChannelTestModel(channel)
+		}
+		go service.RecordChannelManualTestSuccess(channel, testedModel)
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

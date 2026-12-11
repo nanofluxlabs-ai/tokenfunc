@@ -123,3 +123,53 @@ func TestMigrateChannelHealthOptions(t *testing.T) {
 		assert.Equal(t, "2", values["monitor_setting.external_channel_inference_recover_threshold"])
 	})
 }
+
+// 老表主键是 channel_id：AutoMigrate 补 model / failed_since 列，主键迁移改成 (channel_id, model)；
+// 老行 model 自动为 ”，继续作为渠道级行生效；重复执行幂等
+func TestMigrateChannelHealthStatePrimaryKeyFromLegacyTable(t *testing.T) {
+	setupSlowProbeMigrationPostgres(t)
+	t.Cleanup(func() { require.NoError(t, DB.Migrator().DropTable(&ChannelHealthState{})) })
+	require.NoError(t, DB.Migrator().DropTable(&ChannelHealthState{}))
+	require.NoError(t, DB.Exec(`CREATE TABLE channel_health_states (
+		channel_id bigint PRIMARY KEY,
+		api_health varchar(16) NOT NULL DEFAULT 'unknown',
+		inference_health varchar(16) NOT NULL DEFAULT 'unknown',
+		api_fail_count bigint NOT NULL DEFAULT 0,
+		api_success_count bigint NOT NULL DEFAULT 0,
+		inference_fail_count bigint NOT NULL DEFAULT 0,
+		inference_success_count bigint NOT NULL DEFAULT 0,
+		last_api_probe_at bigint NOT NULL DEFAULT 0,
+		last_inference_probe_at bigint NOT NULL DEFAULT 0,
+		last_api_error varchar(512) NOT NULL DEFAULT '',
+		last_inference_error varchar(512) NOT NULL DEFAULT '',
+		updated_at bigint NOT NULL DEFAULT 0)`).Error)
+	require.NoError(t, DB.Exec(`INSERT INTO channel_health_states (channel_id, inference_health, inference_fail_count) VALUES (7, 'failed', 2)`).Error)
+
+	primaryKey := func() []string {
+		var columns []string
+		require.NoError(t, DB.Raw(`SELECT a.attname FROM pg_index i
+			JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+			WHERE i.indrelid = 'channel_health_states'::regclass AND i.indisprimary ORDER BY a.attname`).Scan(&columns).Error)
+		return columns
+	}
+	for range 2 {
+		require.NoError(t, DB.AutoMigrate(&ChannelHealthState{}))
+		require.NoError(t, migrateChannelHealthStatePrimaryKey())
+		assert.Equal(t, []string{"channel_id", "model"}, primaryKey())
+	}
+
+	legacy, err := GetChannelHealthState(7)
+	require.NoError(t, err)
+	assert.Equal(t, "", legacy.Model)
+	assert.True(t, legacy.DispatchPaused, "老行作为渠道级行继续生效")
+
+	// 同一渠道可以再写模型级行，渠道级读不到它
+	require.NoError(t, SaveChannelHealthState(&ChannelHealthState{ChannelId: 7, Model: "gpt-4o", InferenceHealth: ChannelHealthFailed, InferenceFailCount: 2}))
+	models, err := GetChannelModelHealthStates([]int{7})
+	require.NoError(t, err)
+	require.Len(t, models[7], 1)
+	assert.Equal(t, "gpt-4o", models[7][0].Model)
+	channelLevel, err := GetChannelHealthStates([]int{7})
+	require.NoError(t, err)
+	assert.Equal(t, "", channelLevel[7].Model)
+}

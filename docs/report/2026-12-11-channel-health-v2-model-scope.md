@@ -2,7 +2,7 @@
 
 - 日期：2026-12-11
 - 类型：方案设计（最终版）
-- 状态：待黑鹰确认排期
+- 状态：已实施（2026-12-11，分支 worktree-feat-channel-health-v2）。与本文的差异——黑鹰已拍板：内测阶段不做影子模式，P2–P4 一次上线、只留总开关回退；error-policy 的渠道冷却已删除，临时屏蔽统一由本状态机负责。实施中调整、黑鹰 12-11 已确认：推理确认失败按范围处理（测试模型 5xx 只计入该模型，不整渠道暂停；4.5 原文是确认失败即整渠道暂停）。细节见 worklog 2026-12-11-feat-channel-health-v2.md
 - 前置：`docs/worklog/2026-12-10-fix-channel-health-api-follows-inference.md`（方案 A 止血，已合 main 待发版）
 - 涉及：`controller/channel-test.go`、`controller/channel_health_probe.go`、`service/channel_health*.go`、`service/relay_error.go`、`model/channel_health_*.go`、`model/ability.go`、`model/channel_cache.go`、`setting/operation_setting/monitor_setting.go`、`web/src/features/channels`、`web/src/features/system-settings/request-policies/channel-health-section.tsx`
 

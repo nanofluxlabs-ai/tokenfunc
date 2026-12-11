@@ -99,4 +99,54 @@ describe('ChannelHealthBadges', () => {
     expect(badgeOf('API ↑')).toHaveClass('text-success')
     expect(badgeOf('Inference ↓')).toHaveClass('text-destructive')
   })
+
+  it('shows a paused-models badge counting only failed models', () => {
+    render(
+      <ChannelHealthBadges
+        channel={channel({
+          is_external: true,
+          model_health_states: [
+            {
+              channel_id: 1,
+              model: 'o3',
+              inference_health: 'failed',
+              inference_fail_count: 2,
+            },
+            {
+              channel_id: 1,
+              model: 'gpt-4o',
+              inference_health: 'failed',
+              inference_fail_count: 2,
+            },
+            {
+              channel_id: 1,
+              model: 'gpt-4o-mini',
+              inference_health: 'ok',
+              inference_fail_count: 1,
+            },
+          ],
+        })}
+      />
+    )
+    expect(screen.getByText('2 models paused')).toBeInTheDocument()
+  })
+
+  it('shows no paused-models badge when no model is failed', () => {
+    render(
+      <ChannelHealthBadges
+        channel={channel({
+          is_external: true,
+          model_health_states: [
+            {
+              channel_id: 1,
+              model: 'o3',
+              inference_health: 'ok',
+              inference_fail_count: 1,
+            },
+          ],
+        })}
+      />
+    )
+    expect(screen.queryByText(/models paused/)).not.toBeInTheDocument()
+  })
 })

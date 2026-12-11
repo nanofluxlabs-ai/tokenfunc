@@ -231,10 +231,40 @@ func GetChannelHealthEvents(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	modelStates, err := model.GetChannelModelHealthStates([]int{id})
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	common.ApiSuccess(c, gin.H{
-		"state":  state,
-		"events": events,
+		"state":        state,
+		"model_states": modelStates[id],
+		"events":       events,
 	})
+}
+
+// ResumeChannelDispatch 手动恢复外部渠道派发：清掉渠道级暂停与全部模型级屏蔽（TokenFunc 二开）
+func ResumeChannelDispatch(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	channel, err := model.GetChannelById(id, false)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if !channel.GetIsExternal() {
+		common.ApiErrorT(c, "Only external channels have a health state")
+		return
+	}
+	changed, err := service.ResumeChannelDispatch(channel)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{"changed": changed})
 }
 
 func GetChannelDefaultBaseURLs(c *gin.Context) {

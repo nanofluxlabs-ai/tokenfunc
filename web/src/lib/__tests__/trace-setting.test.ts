@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatCaptureRemaining,
   invalidHeaderNames,
   normalizeHeaderList,
   parseDebugCaptures,
@@ -134,5 +135,19 @@ describe('trace override', () => {
     expect(parseTraceOverride('{bad')).toBeNull()
     expect(parseTraceOverride('')).toEqual({})
     expect(parseTraceOverride('{"skeleton_mode":"sometimes"}')).toEqual({})
+  })
+})
+
+describe('formatCaptureRemaining', () => {
+  it('shows a fresh one-hour task as 1h rather than adding a phantom minute', () => {
+    expect(formatCaptureRemaining(NOW + 3600, NOW)).toBe('1h')
+    expect(formatCaptureRemaining(NOW + 3605, NOW)).toBe('1h')
+    expect(formatCaptureRemaining(NOW + 3900, NOW)).toBe('1h 5m')
+  })
+
+  it('rounds the last minute up and reports expiry as null', () => {
+    expect(formatCaptureRemaining(NOW + 59, NOW)).toBe('1m')
+    expect(formatCaptureRemaining(NOW + 720, NOW)).toBe('12m')
+    expect(formatCaptureRemaining(NOW, NOW)).toBeNull()
   })
 })

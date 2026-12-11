@@ -106,6 +106,19 @@ export function isCaptureActive(capture: DebugCapture, nowSeconds: number) {
   return capture.expires_at > nowSeconds
 }
 
+/** 剩余时间：1h / 1h 5m / 12m（不足一分钟按 1m 显示）；已过期返回 null */
+export function formatCaptureRemaining(
+  expiresAt: number,
+  nowSeconds: number
+): string | null {
+  const seconds = expiresAt - nowSeconds
+  if (seconds <= 0) return null
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
+  return `${Math.max(1, minutes)}m`
+}
+
 export type CaptureIssue = { index: number; message: string }
 
 function asNonNegativeInt(value: unknown): number | null {

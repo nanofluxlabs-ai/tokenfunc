@@ -112,7 +112,7 @@ function skeletonModeDescription(
   return t('Upstream status 400 and above or connection failures')
 }
 
-/** 每 30 秒刷新一次「当前时间」，用于剩余时间与过期判断 */
+/** 每 30 秒刷新一次「当前时间」，用于剩余时间与过期判断；保存后调用 refresh 立即更新 */
 function useNowSeconds() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   useEffect(() => {
@@ -122,7 +122,7 @@ function useNowSeconds() {
     )
     return () => window.clearInterval(timer)
   }, [])
-  return now
+  return [now, () => setNow(Math.floor(Date.now() / 1000))] as const
 }
 
 function TraceEditor(props: { config: PolicyConfig }) {
@@ -130,7 +130,7 @@ function TraceEditor(props: { config: PolicyConfig }) {
   const client = useQueryClient()
   const mutation = useSavePolicy()
   const currentUserId = useAuthStore((s) => s.auth.user?.id ?? 0)
-  const nowSeconds = useNowSeconds()
+  const [nowSeconds, refreshNow] = useNowSeconds()
   const defaults = useMemo(
     () => headerValues(props.config.options),
     [props.config.options]
@@ -208,6 +208,7 @@ function TraceEditor(props: { config: PolicyConfig }) {
       void client.invalidateQueries({
         queryKey: ['request-policy', 'debug-capture-progress'],
       })
+      refreshNow()
       toast.success(t('Saved successfully'))
       return true
     } catch (error) {

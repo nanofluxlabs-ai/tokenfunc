@@ -40,6 +40,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import {
   type DebugCapture,
+  formatCaptureRemaining,
   isCaptureActive,
   isChannelOnlyCapture,
   parseDebugCaptures,
@@ -64,15 +65,6 @@ type CaptureTasksCardProps = {
 }
 
 type Mode = 'visual' | 'json'
-
-/** 剩余时间：1h 12m / 5m / 已过期 */
-function remainingLabel(expiresAt: number, nowSeconds: number): string | null {
-  const seconds = expiresAt - nowSeconds
-  if (seconds <= 0) return null
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.max(1, Math.floor((seconds % 3600) / 60))
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`
-}
 
 export function CaptureTasksCard(props: CaptureTasksCardProps) {
   const { t, i18n } = useTranslation()
@@ -186,7 +178,7 @@ export function CaptureTasksCard(props: CaptureTasksCardProps) {
               {savedCaptures.map((capture) => {
                 const active = isCaptureActive(capture, props.nowSeconds)
                 const progress = props.progress[capture.id]
-                const remaining = remainingLabel(
+                const remaining = formatCaptureRemaining(
                   capture.expires_at,
                   props.nowSeconds
                 )

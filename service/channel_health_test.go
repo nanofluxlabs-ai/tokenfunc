@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -210,8 +211,9 @@ func TestClassifyChannelHealthFailure(t *testing.T) {
 		{"503 上游不可用", upstreamErr(503, "Service temporarily unavailable"), ChannelHealthFailureFromRelay, ChannelHealthVerdictTransient},
 		{"504 网关超时", upstreamErr(504, "gateway timeout"), ChannelHealthFailureFromProbe, ChannelHealthVerdictTransient},
 		{"真实流量 400", upstreamErr(400, "messages: invalid role"), ChannelHealthFailureFromRelay, ChannelHealthVerdictIgnore},
-		{"真实流量 404", upstreamErr(404, "model not found"), ChannelHealthFailureFromRelay, ChannelHealthVerdictIgnore},
-		{"探测 400", upstreamErr(400, "unsupported model"), ChannelHealthFailureFromProbe, ChannelHealthVerdictTransient},
+		{"真实流量 404 与模型无关仍忽略", upstreamErr(404, "route not found"), ChannelHealthFailureFromRelay, ChannelHealthVerdictIgnore},
+		{"真实流量 404 模型不存在", upstreamErr(404, "model not found"), ChannelHealthFailureFromRelay, ChannelHealthVerdictModelMissing},
+		{"探测 400 模型不存在", upstreamErr(400, "unsupported model"), ChannelHealthFailureFromProbe, ChannelHealthVerdictModelMissing},
 		{"探测 404", upstreamErr(404, "no available accounts supporting model"), ChannelHealthFailureFromProbe, ChannelHealthVerdictTransient},
 		{"探测 429", upstreamErr(429, "too many requests"), ChannelHealthFailureFromProbe, ChannelHealthVerdictIgnore},
 	}
@@ -691,4 +693,90 @@ func TestChannelHealthManualResumeAndProbeConfirmation(t *testing.T) {
 	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
 	assert.False(t, state.DispatchPaused)
 	assert.Contains(t, eventKinds(t, conflict.Id), model.ChannelHealthEventProbeConflict)
+}
+
+func upstreamModelMissingErr(modelName string) *types.NewAPIError {
+	return types.WithOpenAIError(types.OpenAIError{
+		Message: fmt.Sprintf("Model %q is not available for this group", modelName),
+		Type:    "invalid_request_error",
+		Code:    "model_not_found",
+	}, http.StatusNotFound)
+}
+
+// 上游不提供该模型：错误码或 400/404 文案命中即判 model_missing（只认上游返回），其余 4xx 仍忽略
+func TestClassifyUpstreamModelMissing(t *testing.T) {
+	cases := []struct {
+		name string
+		err  *types.NewAPIError
+		want ChannelHealthVerdict
+	}{
+		{name: "上游 404 + model_not_found", err: upstreamModelMissingErr("gpt-4o"), want: ChannelHealthVerdictModelMissing},
+		{name: "上游 404 文案 model not found", err: upstreamErr(http.StatusNotFound, "The model gpt-9 model not found"), want: ChannelHealthVerdictModelMissing},
+		{name: "上游 400 文案 does not exist", err: upstreamErr(http.StatusBadRequest, "The model `claude-9` does not exist"), want: ChannelHealthVerdictModelMissing},
+		{name: "上游 400 参数错仍忽略", err: upstreamErr(http.StatusBadRequest, "Invalid value for 'temperature'"), want: ChannelHealthVerdictIgnore},
+		{name: "网关自身 404 不算", err: types.NewErrorWithStatusCode(errors.New("model not found"), types.ErrorCodeModelNotFound, http.StatusNotFound), want: ChannelHealthVerdictIgnore},
+	}
+	for _, tc := range cases {
+		verdict := ClassifyChannelHealthFailure(tc.err, ChannelHealthFailureFromRelay)
+		assert.Equal(t, tc.want, verdict, tc.name)
+		if verdict == ChannelHealthVerdictModelMissing {
+			assert.Equal(t, ChannelHealthScopeModel, ClassifyChannelHealthScope(tc.err, verdict), tc.name)
+		}
+	}
+}
+
+// 上游不提供该模型：一次即暂停该模型、记原因与事件（同原因不重复）、不计入升级；成功清除原因；模型级关闭时忽略
+func TestChannelModelHealthUpstreamModelMissing(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	channel := newMultiModelHealthChannel(t, 1, "a,b,c,d")
+
+	RecordExternalChannelRelayFailure(channel, "a", upstreamModelMissingErr("a"))
+	assert.True(t, model.IsChannelModelDispatchPaused(channel.Id, "a"), "一次即暂停")
+	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
+	state, err := model.GetChannelModelHealthState(channel.Id, "a")
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthFailReasonModelMissing, state.FailReason)
+	RecordExternalChannelRelayFailure(channel, "a", upstreamModelMissingErr("a"))
+	events, err := model.GetChannelHealthEvents(channel.Id, 10)
+	require.NoError(t, err)
+	require.Len(t, events, 1, "同一原因不重复记事件 / 通知")
+	assert.Equal(t, model.ChannelHealthEventModelMissing, events[0].Kind)
+	assert.Equal(t, "a", events[0].Model)
+
+	// 3 个模型都是配置问题也不升级整渠道：剩下唯一的真实模型 d 坏了才升级
+	RecordExternalChannelRelayFailure(channel, "b", upstreamModelMissingErr("b"))
+	RecordExternalChannelRelayFailure(channel, "c", upstreamModelMissingErr("c"))
+	assert.False(t, model.IsChannelDispatchPaused(channel.Id), "model_missing 不计入升级")
+	for range 2 {
+		RecordExternalChannelRelayFailure(channel, "d", upstreamErr(http.StatusBadGateway, "bad gateway"))
+	}
+	assert.True(t, model.IsChannelDispatchPaused(channel.Id), "唯一真实模型故障，升级整渠道")
+
+	// 成功一次即恢复并清原因
+	RecordExternalChannelRelaySuccess(channel, "a")
+	assert.False(t, model.IsChannelModelDispatchPaused(channel.Id, "a"))
+	state, err = model.GetChannelModelHealthState(channel.Id, "a")
+	require.NoError(t, err)
+	assert.Empty(t, state.FailReason)
+
+	// 列表装配带原因
+	channels := []*model.Channel{channel}
+	require.NoError(t, model.AttachChannelHealthStates(channels))
+	reasons := map[string]string{}
+	for _, row := range channel.ModelHealthStates {
+		reasons[row.Model] = row.FailReason
+	}
+	assert.Equal(t, model.ChannelHealthFailReasonModelMissing, reasons["b"])
+	assert.Empty(t, reasons["d"])
+
+	// 模型级关闭：配置问题不算到整渠道，直接忽略
+	setting := operation_setting.GetMonitorSetting()
+	previous := setting.ExternalChannelModelHealthEnabled
+	setting.ExternalChannelModelHealthEnabled = false
+	t.Cleanup(func() { setting.ExternalChannelModelHealthEnabled = previous })
+	legacy := newMultiModelHealthChannel(t, 2, "x,y")
+	RecordExternalChannelRelayFailure(legacy, "x", upstreamModelMissingErr("x"))
+	assert.False(t, model.IsChannelDispatchPaused(legacy.Id))
+	assert.False(t, model.IsChannelModelDispatchPaused(legacy.Id, "x"))
+	assert.Empty(t, eventKinds(t, legacy.Id))
 }

@@ -5,6 +5,7 @@ import {
   hasResumableHealthBlock,
   isDispatchPaused,
   isExternalChannel,
+  isUpstreamModelMissing,
   pausedChannelModels,
 } from '../channel-health'
 
@@ -23,6 +24,7 @@ function state(
     last_api_error: '',
     last_inference_error: '',
     failed_since: 0,
+    fail_reason: '',
     updated_at: 0,
     dispatch_paused: false,
     ...overrides,
@@ -142,5 +144,12 @@ describe('hasResumableHealthBlock', () => {
         model_health_states: [modelState('o3', 'ok')],
       })
     ).toBe(false)
+  })
+})
+
+describe('isUpstreamModelMissing', () => {
+  it('is true only for the model_missing reason', () => {
+    expect(isUpstreamModelMissing({ fail_reason: 'model_missing' })).toBe(true)
+    expect(isUpstreamModelMissing({ fail_reason: '' })).toBe(false)
   })
 })

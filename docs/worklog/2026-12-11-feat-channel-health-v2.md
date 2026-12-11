@@ -3,7 +3,7 @@
 - 日期：2026-12-11
 - 分支：worktree-feat-channel-health-v2
 - PR：
-- 关键 commit：P1 b4bed66a3（后端）、e9d9d3864（前端）、9ed9fa3d1（删冷却），已合 main 73db0b4b7；P2–P4 5910baacc（后端）、6e865b224（前端）、9b7a50099（推理确认按范围）、8b4f41b61（改回单表）
+- 关键 commit：P1 b4bed66a3（后端）、e9d9d3864（前端）、9ed9fa3d1（删冷却），已合 main 73db0b4b7；P2–P4 5910baacc（后端）、6e865b224（前端）、9b7a50099（推理确认按范围）、8b4f41b61（改回单表）；上游不提供模型 15667bd86（后端）、71551fca4（前端）
 
 ## 背景
 
@@ -78,10 +78,29 @@
 - 单表迁移：`TestMigrateChannelHealthStatePrimaryKeyFromLegacyTable`（手建老结构表 + 老行，AutoMigrate + 主键迁移执行两次：主键为 (channel_id, model)、老行仍作渠道级暂停生效、同渠道可再写模型级行且渠道级读不到）；本地 worktree 库（老结构）实际启动：第一次打出主键迁移日志、老行保留，`DEBUG=true` 第二次启动 `ALTER TABLE` 0 条（SQL 1522 行，证明在打印）。
 - 单表重构后全量：`make test-db` 54 个包 ok、无失败；前端全量 vitest 3815/3816 通过，唯一失败是未改动的 `visual-billing-editor.test.tsx`，单独重跑 42/42 通过，属全量负载下的时序抖动。
 
+## 上游不提供模型（model_missing，同分支后续）
+
+背景：黑鹰在开发库用真实外部渠道 #20 验证时发现，#20 模型列表含 `gpt-4o`，上游返回 `404 model_not_found`；按「真实流量 4xx 忽略」健康态毫无变化，每个 `gpt-4o` 请求都先在 #20 失败一次，只有它能接时客户一直收到 404。方案 `docs/report/2026-12-11-channel-health-upstream-model-missing.md`，黑鹰确认：根因是配置，运行时只暂停该模型并提醒改配置，不自动改模型列表；只有它能接时返回 503（方案 A）；通知沿用 `NotifyRootUser`。
+
+- 新判定 `model_missing`：上游错误码 / type 命中 `model_not_found / model_not_exist / not_found_error`，或 400 / 404 且消息命中模型不存在类关键词；只认上游返回（网关自身 404 不算）；真实流量与探测一致；其余 4xx 仍忽略。识别口径从上游错误策略内置规则抽成 `operation_setting.UpstreamModelNotFound*` 两边共用。
+- 一次即暂停该模型（模型级），`channel_health_states` 加 `fail_reason` 列（AutoMigrate 加列，老行为空），同原因不重复记事件 / 通知；成功（relay / 复探）或手动恢复即清除。
+- 不计入升级：升级时 failed 模型与渠道模型总数都扣掉 `model_missing`，配置问题不拖停整渠道。
+- 模型级总开关关闭或拿不到模型名时忽略（与 v1 对 404 一致）。
+- 通知 Root：「外部渠道「X」（#N）的上游不提供模型 M…请从渠道模型列表移除或检查上游分组」，限频键按渠道 + 模型。
+- 前端：「N 个模型暂停」tooltip 对 `model_missing` 提示改配置；模型列上游不提供的模型标红、故障暂停标黄；健康事件新增「上游不提供模型」；七语言二开文案。
+
+验证：
+
+- Go：新增 `TestClassifyUpstreamModelMissing`（错误码 / 404 文案 / 400 文案命中，400 参数错仍忽略，网关自身 404 不算）、`TestChannelModelHealthUpstreamModelMissing`（一次即暂停、原因落库、同原因不重复事件、3 个 model_missing 不升级而唯一真实模型故障才升级、成功清原因、列表装配带原因、开关关闭忽略）；旧用例「真实流量 404 model not found 忽略」「探测 400 unsupported model 计 transient」按新语义改为 model_missing，并补「真实流量 404 与模型无关仍忽略」。`make test-db` 全量 54 个包 ok、无失败。
+- 前端：渠道模块 54 个文件 514 个用例通过（新增 tooltip 原因文案、工具函数）；typecheck 通过；改动文件 oxlint 无 error；`i18n:sync` 后上游 locale 无 diff。
+- 开发库实测（本分支 API 跑在 3000 连 dev schema）：#20 上 `gpt-4o` 第一次 404 → 模型级 `failed`、`fail_reason=model_missing`、事件 `model_missing`、日志打出通知内容；第二次 503（分组下无可用渠道）；`gpt-5.6-terra` 仍 200。本地 root（#1）没绑邮箱也没配其他通知方式，日志「用户 1 没有绑定邮箱，未发送邮件通知」，通知未实际送出——生产是否送达取决于 id 最小 root 的通知设置。
+
 ## 遗留
 
 - 生产发版后迁移会按生产慢探配置自动打开定时测试（若慢探开着）；发版报告里要提示管理员确认间隔与模式。
 - 快探地址系统性失败的渠道：每次进入 api failed 都会发一次推理确认（默认 30s × 3 = 90s 一次），并持续写 `probe_failed / probe_conflict` 事件；看到 `probe_conflict` 应把该渠道的探测地址改成上游真实可达的 GET 接口，或关掉快探。
-- 错误策略的类别还没接进分类器（目前范围判定只看状态码、错误码与账户关键词）；需要时可把 `model not found` 等类别映射为模型级。
+- 健康通知（渠道暂停 / 恢复、上游不提供模型）只发给 id 最小的 root；发版前确认该账号的通知方式（邮件需 SMTP，或配 Webhook / Bark / Gotify）。
+- 只有配错的渠道能接某模型时，`/v1/models` 与模型广场仍列出该模型（两者只看 abilities），客户请求得 503，直到管理员按通知改配置；黑鹰 12-11 决定不做按健康态隐藏。
+- 错误策略的其他类别还没接进分类器（目前除模型不存在外，范围判定只看状态码、错误码与账户关键词）。
 - 模型级状态按请求模型名计；渠道改名 / 删模型后的遗留行不影响派发（不会命中），只在列表与升级计数里多算，手动恢复可清。
 - `docs/tokenfunc/channel-availability.md`（外部 = 软屏蔽状态机、非外部 = 上游自动禁用）待黑鹰同意后新增。

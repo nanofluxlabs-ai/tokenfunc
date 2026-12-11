@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { channelSchema, type Channel } from '../../types'
@@ -148,5 +149,30 @@ describe('ChannelHealthBadges', () => {
       />
     )
     expect(screen.queryByText(/models paused/)).not.toBeInTheDocument()
+  })
+
+  it('tells the admin to fix the model list when the upstream does not provide a paused model', async () => {
+    render(
+      <ChannelHealthBadges
+        channel={channel({
+          is_external: true,
+          model_health_states: [
+            {
+              channel_id: 1,
+              model: 'gpt-4o',
+              inference_health: 'failed',
+              inference_fail_count: 1,
+              fail_reason: 'model_missing',
+            },
+          ],
+        })}
+      />
+    )
+    await userEvent.hover(screen.getByText('1 models paused'))
+    expect(
+      await screen.findByText(
+        'The upstream does not provide this model. Remove it from the channel model list or check the upstream group.'
+      )
+    ).toBeInTheDocument()
   })
 })

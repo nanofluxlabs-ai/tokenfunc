@@ -32,24 +32,35 @@ func recordChannelInferenceOutcome(channel *model.Channel, modelName string, ver
 			return transition, err
 		}
 		if modelName != "" && model.IsChannelModelPending(channel.Id, modelName) {
-			if _, err := recordChannelModelHealth(channel, modelName, true, source, ""); err != nil {
+			if _, err := recordChannelModelHealth(channel, modelName, verdict, source, ""); err != nil {
 				return transition, err
 			}
 		}
 		return transition, nil
 	}
+	if verdict == ChannelHealthVerdictModelMissing {
+		// 配置问题只算到该模型上；拿不到模型名或模型级关闭时忽略，不把配置错算到整渠道头上（与 v1 对 404 的处理一致）
+		if !modelLevel {
+			return ChannelHealthTransition{}, nil
+		}
+		_, err := recordChannelModelHealth(channel, modelName, verdict, source, detail)
+		return ChannelHealthTransition{}, err
+	}
 	if scope == ChannelHealthScopeChannel || !modelLevel {
 		return recordChannelHealth(channel, inferenceDimension, verdict, false, source, detail)
 	}
-	enteredFailed, err := recordChannelModelHealth(channel, modelName, false, source, detail)
+	enteredFailed, err := recordChannelModelHealth(channel, modelName, verdict, source, detail)
 	if err != nil || !enteredFailed {
 		return ChannelHealthTransition{}, err
 	}
 	return escalateChannelIfManyModelsFailed(channel, source)
 }
 
-// recordChannelModelHealth 模型级单次流转：失败连续达阈值进入 failed，成功一次即恢复。返回本次是否进入 failed
-func recordChannelModelHealth(channel *model.Channel, modelName string, ok bool, source, detail string) (bool, error) {
+// recordChannelModelHealth 模型级单次流转：故障连续达阈值进入 failed，「上游不提供该模型」立即 failed，成功一次即恢复。
+// 返回本次是否因故障进入 failed（model_missing 不返回 true，不参与升级）
+func recordChannelModelHealth(channel *model.Channel, modelName string, verdict ChannelHealthVerdict, source, detail string) (bool, error) {
+	ok := verdict == ChannelHealthVerdictOK
+	missing := verdict == ChannelHealthVerdictModelMissing
 	unlock := lockChannelHealth(channel.Id)
 	defer unlock()
 
@@ -63,17 +74,32 @@ func recordChannelModelHealth(channel *model.Channel, modelName string, ok bool,
 	dim := inferenceDimension(state, setting)
 	dim.failThreshold = setting.ExternalChannelModelFailThreshold
 	dim.recoverThreshold = 1
-	enteredFailed, leftFailed := applyHealthResult(dim, ok, ok, detail, now)
+	enteredFailed, leftFailed := applyHealthResult(dim, ok, ok || missing, detail, now)
 	if enteredFailed {
 		state.FailedSince = now
 	}
-	if leftFailed {
+	// 原因跟着最近一次失败走：之前因 5xx 暂停、后来上游说没有这个模型，也改记为 model_missing
+	newlyMissing := missing && state.FailReason != model.ChannelHealthFailReasonModelMissing
+	switch {
+	case ok:
+		state.FailReason = ""
 		state.FailedSince = 0
+	case missing:
+		state.FailReason = model.ChannelHealthFailReasonModelMissing
+	default:
+		state.FailReason = ""
 	}
 	if err := model.SaveChannelHealthState(state); err != nil {
 		return false, err
 	}
+	if newlyMissing {
+		recordHealthEvent(channel.Id, modelName, model.ChannelHealthDimensionInference, model.ChannelHealthEventModelMissing, source, detail)
+		notifyChannelModelMissing(channel, modelName, detail)
+		return false, nil
+	}
 	switch {
+	case missing:
+		// 已记过 model_missing，同一原因不重复记事件
 	case enteredFailed:
 		recordHealthEvent(channel.Id, modelName, model.ChannelHealthDimensionInference, model.ChannelHealthEventModelPaused, source, detail)
 	case leftFailed:
@@ -86,6 +112,15 @@ func recordChannelModelHealth(channel *model.Channel, modelName string, ok bool,
 	return enteredFailed, nil
 }
 
+// notifyChannelModelMissing 上游不提供该模型：通知 Root 去改渠道配置（限频键按渠道 + 模型，频率受系统通知限频约束）
+func notifyChannelModelMissing(channel *model.Channel, modelName, detail string) {
+	subject := fmt.Sprintf("外部渠道「%s」（#%d）的上游不提供模型 %s", channel.Name, channel.Id, modelName)
+	content := fmt.Sprintf("该模型已在此渠道上暂停派发（其他模型不受影响）。请从渠道模型列表移除 %s，或检查上游分组；上游加回后定时测试复探成功会自动恢复。上游返回：%s",
+		modelName, common.LocalLogPreview(detail))
+	common.SysLog(subject + "，" + content)
+	NotifyRootUser(fmt.Sprintf("channel_model_missing_%d_%s", channel.Id, modelName), subject, content)
+}
+
 // escalateChannelIfManyModelsFailed 升级规则：failed 模型数 ≥ min(阈值, 渠道模型数)，且其中 ≥ min(2, 该数) 个在窗口内进入 failed，
 // 说明是渠道整体故障而不是个别模型，整渠道暂停。渠道已暂停时不重复升级。
 func escalateChannelIfManyModelsFailed(channel *model.Channel, source string) (ChannelHealthTransition, error) {
@@ -93,10 +128,23 @@ func escalateChannelIfManyModelsFailed(channel *model.Channel, source string) (C
 		return ChannelHealthTransition{}, nil
 	}
 	setting := operation_setting.GetMonitorSetting()
-	need := min(setting.ExternalChannelEscalateFailedModels, max(len(channel.GetModels()), 1))
-	failed, err := model.ListFailedChannelModels(channel.Id, 0)
-	if err != nil || len(failed) < need {
+	rows, err := model.ListFailedChannelModels(channel.Id, 0)
+	if err != nil {
 		return ChannelHealthTransition{}, err
+	}
+	// 上游不提供的模型是配置问题，不代表渠道故障：既不计入 failed，也不计入渠道模型总数
+	failed := make([]*model.ChannelHealthState, 0, len(rows))
+	missing := 0
+	for _, row := range rows {
+		if row.FailReason == model.ChannelHealthFailReasonModelMissing {
+			missing++
+			continue
+		}
+		failed = append(failed, row)
+	}
+	need := min(setting.ExternalChannelEscalateFailedModels, max(len(channel.GetModels())-missing, 1))
+	if len(failed) < need {
+		return ChannelHealthTransition{}, nil
 	}
 	windowStart := common.GetTimestamp() - int64(setting.ExternalChannelEscalateWindowSeconds)
 	recent := 0

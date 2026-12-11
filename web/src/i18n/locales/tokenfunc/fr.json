@@ -1771,6 +1771,8 @@
     "Model reprobes per channel per round": "Nouveaux tests de modèles par canal et par tour",
     "Failed models before pausing the channel": "Modèles en échec avant de suspendre le canal",
     "Escalation window (seconds)": "Fenêtre d'extension (secondes)",
-    "Only external channels have a health state": "Seuls les canaux externes ont un état de santé"
+    "Only external channels have a health state": "Seuls les canaux externes ont un état de santé",
+    "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "L'amont ne fournit pas ce modèle. Retirez-le de la liste des modèles du canal ou vérifiez le groupe amont.",
+    "Model not provided upstream": "Modèle non fourni par l'amont"
   }
 }

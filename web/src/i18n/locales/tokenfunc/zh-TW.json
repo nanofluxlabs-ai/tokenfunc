@@ -1771,6 +1771,8 @@
     "Model reprobes per channel per round": "每個渠道每輪複探的模型數",
     "Failed models before pausing the channel": "多少個模型出錯後暫停整個渠道",
     "Escalation window (seconds)": "升級窗口（秒）",
-    "Only external channels have a health state": "只有外部渠道才有健康狀態"
+    "Only external channels have a health state": "只有外部渠道才有健康狀態",
+    "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "上游不提供該模型。請從渠道模型列表移除，或檢查上游分組。",
+    "Model not provided upstream": "上游不提供模型"
   }
 }

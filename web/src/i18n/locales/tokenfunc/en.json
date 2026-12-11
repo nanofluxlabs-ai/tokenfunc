@@ -1771,6 +1771,8 @@
     "Model reprobes per channel per round": "Model reprobes per channel per round",
     "Failed models before pausing the channel": "Failed models before pausing the channel",
     "Escalation window (seconds)": "Escalation window (seconds)",
-    "Only external channels have a health state": "Only external channels have a health state"
+    "Only external channels have a health state": "Only external channels have a health state",
+    "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.",
+    "Model not provided upstream": "Model not provided upstream"
   }
 }

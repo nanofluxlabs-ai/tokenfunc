@@ -268,3 +268,24 @@ func TestSkeletonTeeConcurrentReadAndClose(t *testing.T) {
 	waitSkeletonIdle(t)
 	assert.Equal(t, 1, strings.Count(output.String(), `"event":"upstream_request"`))
 }
+
+// 队列中请求体在途字节超出预算时不再带请求体，骨架里标注 skipped_over_budget
+func TestSkeletonDropsBodiesOverInflightBudget(t *testing.T) {
+	output := captureEventLog(t)
+	skeletonInflightBytes.Add(skeletonInflightBudget)
+	t.Cleanup(func() { skeletonInflightBytes.Add(-skeletonInflightBudget) })
+	body := []byte(`{"model":"m","messages":[]}`)
+	rec := &skeletonRecord{requestID: "rid-budget", status: 500, upProtocol: "openai",
+		upGetBody: func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }}
+	emitSkeleton(rec, &responseShape{})
+	waitSkeletonIdle(t)
+	var line string
+	for l := range strings.SplitSeq(output.String(), "\n") {
+		if gjson.Get(l, "request_id").String() == "rid-budget" {
+			line = l
+		}
+	}
+	require.NotEmpty(t, line)
+	assert.Equal(t, "skipped_over_budget", gjson.Parse(gjson.Get(line, "skeleton").String()).Get("up.body").String())
+	assert.EqualValues(t, skeletonInflightBudget, skeletonInflightBytes.Load(), "the rejected job releases its share of the budget")
+}

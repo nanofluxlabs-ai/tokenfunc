@@ -7,14 +7,14 @@
 | 项 | 方案 | 实现 | 原因 |
 |---|---|---|---|
 | 头名列表的存储格式 | JSON 字符串数组 | 一行一个的文本（也接受逗号），与 `response_header_setting.default_allowlist` 一致；渠道覆盖 `trace_override.upstream_request_id_headers` 仍是 JSON 数组 | 与现有响应头名单的编辑体验一致 |
-| L2 写出方式 | 有界队列异步写 | 请求协程只取请求体（上游经 `GetBody` 复制一份、下游取只读引用），形态解析 / 序列化 / 写日志交给 2 个后台协程（队列 256，满则丢弃计数）；errors 档只为状态码 ≥ 400 的响应挂 tee | 评审指出同步解析 ≤ 4MB 请求体会推迟非流式响应；本地 230KB agent 请求压测 all 档相对 off 档 p50 约 +5ms（主要是同机 CPU 争用） |
+| L2 写出方式 | 有界队列异步写 | 请求协程只取请求体（上游经 `GetBody` 复制一份、下游取只读引用），形态解析 / 序列化 / 写日志交给 2 个后台协程（队列 256，满则丢弃计数；队列中请求体在途总量 ≤ 64MB，超出不带请求体并标 `skipped_over_budget`）；errors 档只为状态码 ≥ 400 的响应挂 tee | 评审指出同步解析 ≤ 4MB 请求体会推迟非流式响应；本地 230KB agent 请求压测 all 档相对 off 档 p50 约 +5ms（主要是同机 CPU 争用） |
 | L2 请求体获取 | 挂点同步读 storage | 收尾时经 `req.GetBody` 重读上游请求体（字节类与可重放请求体都有），下游用 `BodyStorage.Bytes()`；不预先复制 | 只在需要写骨架时才读 |
 | L3 覆盖 | WS / Realtime 帧级抓取 | **本期未实现**：抓包中间件挂在 `/v1` HTTP、`/v1beta`、`/pg`、task-plugin-protocol-router；WS / Realtime / AWS Bedrock 不抓、不报错 | 控制范围，后续按需补帧过滤点挂点 |
 | 抓包任务的保存 | 页面统一保存 | 可视化的新建 / 停止 / 删除立即保存（带原值做冲突检测）；JSON 模式单独「保存抓包任务」；头部元信息与骨架档位走页面保存按钮 | 抓包任务是有时效的动作，立即生效更符合操作直觉 |
 | 令牌选择 | 下拉 | 数字 ID 输入 | 没有按用户列出令牌的管理接口 |
 | 进度计数 | 写出协程逐条 HINCRBY | 内存原子计数，写出协程每 2 秒刷进 Redis（无 Redis 时单实例内存） | 压测发现队列满时进度会跟着丢，改成计数永不丢 |
 | P0 CLS 大行实测 | 生产实测 64KB 单行 | 未在生产实测；实现上每行序列化后 ≤ 15000 字节（8KB 原文分片，转义膨胀时继续对半拆），低于 containerd 16KB 切分阈值 | 生产写操作需单独授权；构造上已规避 |
-| 凭据擦除 | 固定 7 个凭据头只记 present | 头名含 auth / token / key / secret / sign / session / cookie / password / credential / ticket 即只记 present；抓包各段与骨架的 URL、头值、正文头尾中出现的当前渠道密钥（及按分隔符拆出的片段）一律替换为 `***` | 评审指出 header_override 常把进货密钥放在自定义头里 |
+| 凭据擦除 | 固定 7 个凭据头只记 present | 头名含 auth / token / key / secret / sign / session / cookie / password / credential / ticket 即只记 present（含 ratelimit 的限流头豁免）；抓包各段与骨架的 URL、头值、正文头尾中出现的当前渠道密钥（及按分隔符拆出的片段）一律替换为 `***` | 评审指出 header_override 常把进货密钥放在自定义头里 |
 | 并发保存 | 比对内存快照 | `debug_captures` 必须带 expected；比对在 `UpdateRequestPolicyOptionsExpect` 的写入事务里加行锁读库完成（不一致返回 409） | 多实例快照有同步延迟，进程内锁挡不住其他实例 |
 | 创建人 / 创建时间 | 客户端提交 | 服务端打戳：新任务记当前管理员与当前时间，已有任务沿用原值 | 防伪造 |
 | 整渠道估算 | 直接统计 | 查询 3 秒超时，失败返回 -1，界面提示「无法估算」仍可确认 | logs 只有 channel_id 单列索引，热门渠道可能很慢 |

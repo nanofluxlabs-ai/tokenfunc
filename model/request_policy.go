@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/response_header_setting"
 	"github.com/QuantumNous/new-api/setting/trace_setting"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // RequestPolicySnapshot is the validated read model behind the request policy
@@ -271,6 +272,12 @@ func UpdateRequestPolicyOptionsExpect(values, expected map[string]string) error 
 	if err := DB.Transaction(func(tx *gorm.DB) error {
 		for key, want := range expected {
 			current, ok := requestPolicyDefaults[key]
+			// 行不存在时 FOR UPDATE 锁不到任何东西：先插入默认值（已存在则忽略）再加锁读取，首次并发保存也能互斥
+			if ok {
+				if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&Option{Key: key, Value: current}).Error; err != nil {
+					return err
+				}
+			}
 			var option Option
 			err := lockForUpdate(tx).Where(&Option{Key: key}).Take(&option).Error
 			switch {

@@ -172,4 +172,16 @@ func TestTraceSettingValidation(t *testing.T) {
 	assert.Error(t, err)
 	_, err = trace_setting.ParseTraceOverride(`{"skeleton_mode":"sometimes"}`)
 	assert.Error(t, err)
+
+	// 凭据判断：精确名单 + 关键词，限流头（含 token 字样）豁免
+	for name, want := range map[string]bool{
+		"Authorization":                        true,
+		"Ocp-Apim-Subscription-Key":            true,
+		"X-Auth-Token":                         true,
+		"X-Ratelimit-Remaining-Tokens":         false,
+		"Anthropic-Ratelimit-Tokens-Remaining": false,
+		"User-Agent":                           false,
+	} {
+		assert.Equal(t, want, trace_setting.IsCredentialHeader(name), name)
+	}
 }

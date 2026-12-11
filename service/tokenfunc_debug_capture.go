@@ -665,10 +665,18 @@ func scrubCaptureJob(job *captureJobBase) {
 	if len(job.secrets) == 0 {
 		return
 	}
+	if job.body.omitted == 0 && len(job.body.tail) > 0 {
+		// 头尾相连（没有省略）：拼起来替换，避免密钥跨在头尾切点上漏网
+		job.body.head = append(job.body.head, job.body.tail...)
+		job.body.tail = nil
+	}
 	for _, secret := range job.secrets {
 		needle := []byte(secret)
 		job.body.head = bytes.ReplaceAll(job.body.head, needle, []byte("***"))
 		job.body.tail = bytes.ReplaceAll(job.body.tail, needle, []byte("***"))
+		// 有省略时，密钥可能被切在头部末尾 / 尾部开头：遮掉与密钥前缀 / 后缀重合的残片
+		job.body.head = maskSecretPrefixAtEnd(job.body.head, secret)
+		job.body.tail = maskSecretSuffixAtStart(job.body.tail, secret)
 	}
 	for key, value := range job.meta {
 		switch v := value.(type) {
@@ -680,6 +688,29 @@ func scrubCaptureJob(job *captureJobBase) {
 			}
 		}
 	}
+}
+
+// captureFragmentMin 头尾交界处与密钥重合达到这么多字节就遮掉
+const captureFragmentMin = 4
+
+// maskSecretPrefixAtEnd data 以密钥的某个前缀结尾（密钥被截断在头部末尾）时把这段遮掉
+func maskSecretPrefixAtEnd(data []byte, secret string) []byte {
+	for n := min(len(secret)-1, len(data)); n >= captureFragmentMin; n-- {
+		if bytes.HasSuffix(data, []byte(secret[:n])) {
+			return append(data[:len(data)-n:len(data)-n], "***"...)
+		}
+	}
+	return data
+}
+
+// maskSecretSuffixAtStart data 以密钥的某个后缀开头（密钥被截断在尾部开头）时把这段遮掉
+func maskSecretSuffixAtStart(data []byte, secret string) []byte {
+	for n := min(len(secret)-1, len(data)); n >= captureFragmentMin; n-- {
+		if bytes.HasPrefix(data, []byte(secret[len(secret)-n:])) {
+			return append([]byte("***"), data[n:]...)
+		}
+	}
+	return data
 }
 
 func scrubSecrets(value string, secrets []string) string {

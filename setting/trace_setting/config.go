@@ -109,6 +109,11 @@ func IsCredentialHeader(name string) bool {
 	if _, ok := credentialHeaders[lower]; ok {
 		return true
 	}
+	// 限流头（x-ratelimit-remaining-tokens、anthropic-ratelimit-tokens-remaining 等）含 token 字样但不是凭据，
+	// 是排障最常用的值，关键词规则对它们豁免（精确凭据名单仍然生效）
+	if strings.Contains(lower, "ratelimit") || strings.Contains(lower, "rate-limit") {
+		return false
+	}
 	for _, keyword := range credentialHeaderKeywords {
 		if strings.Contains(lower, keyword) {
 			return true

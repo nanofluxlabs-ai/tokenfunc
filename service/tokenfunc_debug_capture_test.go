@@ -310,3 +310,22 @@ func TestDebugCaptureSaveStampsCreatorServerSide(t *testing.T) {
 	assert.Equal(t, [2]any{7, int64(100)}, [2]any{stamped[0].CreatedBy, stamped[0].CreatedAt}, "existing tasks keep their creator")
 	assert.Equal(t, [2]any{5, now.Unix()}, [2]any{stamped[1].CreatedBy, stamped[1].CreatedAt}, "new tasks are stamped by the server")
 }
+
+func TestCaptureScrubMasksSecretSplitAtHeadTailBoundary(t *testing.T) {
+	// 头部以密钥前半段结尾、尾部以后半段开头（中间被省略）：两段残片都要遮掉
+	job := &captureJobBase{
+		secrets: appendChannelSecrets(nil, vendorKey),
+		body:    capturedBody{head: []byte("prefix " + vendorKey[:10]), tail: []byte(vendorKey[12:] + " suffix"), omitted: 100},
+	}
+	scrubCaptureJob(job)
+	assert.Equal(t, "prefix ***", string(job.body.head))
+	assert.Equal(t, "*** suffix", string(job.body.tail))
+
+	// 没有省略时头尾相连：密钥跨在切点上也整段替换
+	contiguous := &captureJobBase{
+		secrets: appendChannelSecrets(nil, vendorKey),
+		body:    capturedBody{head: []byte("a " + vendorKey[:10]), tail: []byte(vendorKey[10:] + " b")},
+	}
+	scrubCaptureJob(contiguous)
+	assert.Equal(t, "a *** b", string(contiguous.body.head)+string(contiguous.body.tail))
+}

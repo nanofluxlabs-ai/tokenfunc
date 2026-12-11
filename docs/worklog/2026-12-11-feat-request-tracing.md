@@ -38,6 +38,11 @@
 - 低：抓包头部个数封顶 40 且超长行去掉 headers；不可重放的上游请求体标注 `body:"unavailable"`；进度刷 Redis 失败时把增量加回、配置里已删除的任务清掉计数器；文档注明 `attempt` 是 HTTP 调用序号。
 - 验证：230KB agent 请求 ab 600 次 / 并发 16，骨架 all 档相对 off 档 p50 39ms → 44-45ms（同机 CPU 争用）；抓包用例新增「自定义头 / 正文里的渠道密钥不出现在任何抓包行」断言；`TestRequestPolicyDatabaseMatrix` 覆盖陈旧 expected 被拒、过期任务不影响重载。
 
+## 复核修复（tokenfunc 会话复核 b23b395d5：可合并，余 1 中 3 低）
+
+- 中：骨架队列加在途字节预算（64MB），超出时不带请求体、骨架标 `skipped_over_budget`；下游存储引用也计入预算（关闭后数组仍被队列引用、不在内存统计里）。
+- 低：限流头（`x-ratelimit-*-tokens` 等）对凭据关键词规则豁免；头尾无省略时拼接后再擦密钥，有省略时遮掉切点两侧的密钥残片；首次保存先 `INSERT … ON CONFLICT DO NOTHING` 默认行再加锁，避免无行时锁不住。
+
 ## 遗留
 
 - L3 未覆盖 Responses WebSocket / Realtime / AWS Bedrock（不抓、不报错）；异步任务路径未专门验证抓包。

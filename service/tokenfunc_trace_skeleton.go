@@ -514,12 +514,18 @@ type skeletonJob struct {
 	upOK     bool
 	downBody []byte
 	downOK   bool
-	latency  int64
+	// overBudget 在途字节超出预算：不带请求体，骨架里标注 skipped
+	overBudget bool
+	bytes      int64
+	latency    int64
 }
 
 const (
 	skeletonWorkers   = 2
 	skeletonQueueSize = 256
+	// skeletonInflightBudget 队列中请求体（上游副本 + 下游引用）的在途总字节上限。
+	// 下游引用让已关闭的内存存储数组继续存活、不在内存统计里，必须单独封顶
+	skeletonInflightBudget = 64 << 20
 )
 
 var (
@@ -529,6 +535,8 @@ var (
 	skeletonDropped atomic.Int64
 	// skeletonPending 已入队尚未写完的骨架数（测试据此等待）
 	skeletonPending atomic.Int64
+	// skeletonInflightBytes 队列中请求体的在途字节
+	skeletonInflightBytes atomic.Int64
 )
 
 // emitSkeleton 在请求协程里只做必须同步的部分：取上游请求体（经 GetBody 重读，请求体存储会在请求结束时关闭）
@@ -548,6 +556,13 @@ func emitSkeleton(rec *skeletonRecord, shape *responseShape) {
 			job.downBody, job.downOK = body, true
 		}
 	}
+	job.bytes = int64(len(job.upBody) + len(job.downBody))
+	if skeletonInflightBytes.Add(job.bytes) > skeletonInflightBudget {
+		// 超出在途预算：放下请求体（只记响应形态与元信息），避免日志写得慢时请求体在队列里堆积
+		skeletonInflightBytes.Add(-job.bytes)
+		job.upBody, job.downBody, job.bytes = nil, nil, 0
+		job.upOK, job.downOK, job.overBudget = false, false, true
+	}
 	skeletonStartOnce.Do(func() {
 		skeletonQueue = make(chan *skeletonJob, skeletonQueueSize)
 		for range skeletonWorkers {
@@ -559,6 +574,7 @@ func emitSkeleton(rec *skeletonRecord, shape *responseShape) {
 	case skeletonQueue <- job:
 	default:
 		skeletonPending.Add(-1)
+		skeletonInflightBytes.Add(-job.bytes)
 		skeletonDropped.Add(1)
 	}
 }
@@ -566,6 +582,8 @@ func emitSkeleton(rec *skeletonRecord, shape *responseShape) {
 func runSkeletonWorker() {
 	for job := range skeletonQueue {
 		writeSkeleton(job)
+		skeletonInflightBytes.Add(-job.bytes)
+		job.upBody, job.downBody = nil, nil
 		skeletonPending.Add(-1)
 	}
 }
@@ -580,6 +598,9 @@ func writeSkeleton(job *skeletonJob) {
 	rec := job.rec
 	skeleton := map[string]any{"resp": job.shape.toMap(rec.status)}
 	up := map[string]any{"protocol": rec.upProtocol, "body": "unavailable"}
+	if job.overBudget {
+		up["body"] = "skipped_over_budget"
+	}
 	if job.upOK {
 		up = RequestShape(job.upBody, rec.upProtocol)
 	}

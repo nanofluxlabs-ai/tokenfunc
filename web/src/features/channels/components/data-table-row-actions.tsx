@@ -33,9 +33,12 @@ import {
   Trash2,
   RefreshCw,
   Loader2,
+  Activity,
+  PlayCircle,
 } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Button } from '@/components/ui/button'
@@ -57,8 +60,11 @@ import {
   ADMIN_PERMISSION_RESOURCES,
   hasPermission,
 } from '@/lib/admin-permissions'
+import { handleServerError } from '@/lib/handle-server-error'
+import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { resumeChannelDispatch } from '../api'
 import {
   useChannelBalanceQueryable,
   useChannelModelFetchable,
@@ -72,6 +78,10 @@ import {
   isChannelEnabled,
   isMultiKeyChannel,
 } from '../lib'
+import {
+  hasResumableHealthBlock,
+  isExternalChannel,
+} from '../lib/channel-health'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
 import { useChannels } from './channels-provider'
@@ -90,6 +100,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [resumeConfirmOpen, setResumeConfirmOpen] = useState(false)
   const [isTesting, setIsTesting] = useState(false)
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
 
@@ -153,6 +164,33 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const handleManageKeys = () => {
     setCurrentRow(channel)
     setOpen('multi-key-manage')
+  }
+
+  // TokenFunc 二开：外部渠道健康事件与手动恢复派发
+  const isExternal = isExternalChannel(channel)
+  const canResume =
+    hasResumableHealthBlock(channel) &&
+    hasPermission(
+      currentUser,
+      ADMIN_PERMISSION_RESOURCES.CHANNEL,
+      ADMIN_PERMISSION_ACTIONS.WRITE
+    )
+
+  const handleHealthEvents = () => {
+    setCurrentRow(channel)
+    setOpen('health-events')
+  }
+
+  const handleResumeDispatch = async () => {
+    try {
+      requireServerSuccess(await resumeChannelDispatch(channel.id))
+      toast.success(t('Dispatch resumed'))
+      await queryClient.invalidateQueries({
+        queryKey: channelsQueryKeys.lists(),
+      })
+    } catch (error) {
+      handleServerError(error)
+    }
   }
 
   const handleToggleStatus = async (
@@ -322,6 +360,24 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             </DropdownMenuItem>
           )}
 
+          {/* TokenFunc 二开：外部渠道健康事件 / 恢复派发 */}
+          {isExternal && (
+            <DropdownMenuItem onClick={handleHealthEvents}>
+              {t('Health events')}
+              <DropdownMenuShortcut>
+                <Activity size={16} />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+          {canResume && (
+            <DropdownMenuItem onClick={() => setResumeConfirmOpen(true)}>
+              {t('Resume dispatch')}
+              <DropdownMenuShortcut>
+                <PlayCircle size={16} />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
+
           {/* Ollama Models (only for Ollama channels) */}
           {channel.type === 4 && (
             <DropdownMenuItem onClick={handleManageOllamaModels}>
@@ -379,6 +435,21 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ConfirmDialog
+        open={resumeConfirmOpen}
+        onOpenChange={setResumeConfirmOpen}
+        title={t('Resume dispatch')}
+        desc={t(
+          'Clear the health pause on "{{name}}" and all of its paused models now? If the upstream is still failing, live traffic will pause it again.',
+          { name: channel.name }
+        )}
+        confirmText={t('Resume dispatch')}
+        handleConfirm={() => {
+          setResumeConfirmOpen(false)
+          void handleResumeDispatch()
+        }}
+      />
 
       <ConfirmDialog
         open={deleteConfirmOpen}

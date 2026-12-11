@@ -34,7 +34,7 @@ export const channelInfoSchema = z.object({
 
 export type ChannelInfo = z.infer<typeof channelInfoSchema>
 
-/** 外部渠道健康态（TokenFunc 二开）：接口 / 推理两个维度，任一 failed 即暂停派发 */
+/** 外部渠道渠道级健康态（TokenFunc 二开）：推理维度 failed 即暂停派发；接口维度只作信息 */
 export const channelHealthStateSchema = z.object({
   channel_id: z.number(),
   api_health: z.enum(['unknown', 'ok', 'failed']).catch('unknown'),
@@ -50,6 +50,33 @@ export const channelHealthStateSchema = z.object({
 })
 
 export type ChannelHealthState = z.infer<typeof channelHealthStateSchema>
+
+/** 外部渠道上单个模型的健康态：failed 时只屏蔽该模型（列表只返回有故障痕迹的模型） */
+export const channelModelHealthStateSchema = z.object({
+  channel_id: z.number(),
+  model: z.string(),
+  health: z.enum(['unknown', 'ok', 'failed']).catch('unknown'),
+  fail_count: z.number().default(0),
+  last_probe_at: z.number().default(0),
+  last_error: z.string().default(''),
+  failed_since: z.number().default(0),
+})
+
+export type ChannelModelHealthState = z.infer<
+  typeof channelModelHealthStateSchema
+>
+
+/** 渠道健康事件流水；model 为空是渠道级事件 */
+export type ChannelHealthEvent = {
+  id: number
+  channel_id: number
+  dimension: string
+  model: string
+  kind: string
+  source: string
+  detail: string
+  created_at: number
+}
 /** One limit of a balance, such as a usage window that resets. */
 const channelBalanceWindowSchema = z.object({
   name: z.union([z.string(), z.record(z.string(), z.string())]),
@@ -124,6 +151,7 @@ export const channelSchema = z.object({
   is_external: z.boolean().nullish(),
   fast_probe_url: z.string().nullish(),
   health_state: channelHealthStateSchema.nullish(),
+  model_health_states: z.array(channelModelHealthStateSchema).nullish(),
 })
 
 export type Channel = z.infer<typeof channelSchema>

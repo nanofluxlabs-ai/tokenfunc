@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ChannelHealthState } from '../../types'
+import type { ChannelHealthState, ChannelModelHealthState } from '../../types'
 import {
+  hasResumableHealthBlock,
   isDispatchPaused,
   isExternalChannel,
-  pausedHealthDimensions,
+  pausedChannelModels,
 } from '../channel-health'
 
 function state(
@@ -26,6 +27,21 @@ function state(
   }
 }
 
+function modelState(
+  model: string,
+  health: ChannelModelHealthState['health']
+): ChannelModelHealthState {
+  return {
+    channel_id: 1,
+    model,
+    health,
+    fail_count: health === 'failed' ? 2 : 1,
+    last_probe_at: 0,
+    last_error: '',
+    failed_since: 0,
+  }
+}
+
 describe('isExternalChannel', () => {
   it('treats only an explicit true flag as external', () => {
     expect(isExternalChannel({ is_external: true })).toBe(true)
@@ -40,18 +56,24 @@ describe('isDispatchPaused', () => {
     expect(
       isDispatchPaused({
         is_external: false,
-        health_state: state({ api_health: 'failed', dispatch_paused: true }),
+        health_state: state({
+          inference_health: 'failed',
+          dispatch_paused: true,
+        }),
       })
     ).toBe(false)
   })
 
-  it('pauses when either dimension failed or the server already derived it', () => {
+  it('does not pause when only the API probe failed', () => {
     expect(
       isDispatchPaused({
         is_external: true,
         health_state: state({ api_health: 'failed' }),
       })
-    ).toBe(true)
+    ).toBe(false)
+  })
+
+  it('pauses when inference failed or the server already derived it', () => {
     expect(
       isDispatchPaused({
         is_external: true,
@@ -79,17 +101,46 @@ describe('isDispatchPaused', () => {
   })
 })
 
-describe('pausedHealthDimensions', () => {
-  it('lists failed dimensions in api-then-inference order', () => {
-    expect(pausedHealthDimensions(null)).toEqual([])
-    expect(pausedHealthDimensions(state())).toEqual([])
+describe('pausedChannelModels', () => {
+  it('lists only failed models of an external channel, sorted by name', () => {
+    const channel = {
+      is_external: true,
+      model_health_states: [
+        modelState('o3', 'failed'),
+        modelState('gpt-4o', 'ok'),
+        modelState('claude', 'failed'),
+      ],
+    }
+    expect(pausedChannelModels(channel).map((s) => s.model)).toEqual([
+      'claude',
+      'o3',
+    ])
+    expect(pausedChannelModels({ ...channel, is_external: false })).toEqual([])
+    expect(pausedChannelModels({ is_external: true })).toEqual([])
+  })
+})
+
+describe('hasResumableHealthBlock', () => {
+  it('is true for a paused channel or any paused model, false otherwise', () => {
     expect(
-      pausedHealthDimensions(
-        state({ api_health: 'failed', inference_health: 'failed' })
-      )
-    ).toEqual(['api', 'inference'])
+      hasResumableHealthBlock({
+        is_external: true,
+        health_state: state({ inference_health: 'failed' }),
+      })
+    ).toBe(true)
     expect(
-      pausedHealthDimensions(state({ inference_health: 'failed' }))
-    ).toEqual(['inference'])
+      hasResumableHealthBlock({
+        is_external: true,
+        health_state: state(),
+        model_health_states: [modelState('o3', 'failed')],
+      })
+    ).toBe(true)
+    expect(
+      hasResumableHealthBlock({
+        is_external: true,
+        health_state: state({ api_health: 'failed' }),
+        model_health_states: [modelState('o3', 'ok')],
+      })
+    ).toBe(false)
   })
 })

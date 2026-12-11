@@ -79,6 +79,8 @@ const MAX_CHANNEL_TEST_CONCURRENCY = 32
 const MIN_FAST_PROBE_SECONDS = 5
 // 外部渠道的推理探测并入定时测试，间隔可配到 0.5 分钟（30 秒）
 const MIN_AUTO_TEST_MINUTES = 0.5
+// 升级窗口下限，与后端 MinExternalChannelEscalateWindowSeconds 一致
+const MIN_ESCALATE_WINDOW_SECONDS = 60
 
 const positiveInt = (t: (key: string) => string) =>
   z.coerce
@@ -127,6 +129,22 @@ const createChannelHealthSchema = (
         external_channel_fast_probe_recover_threshold: positiveInt(t),
         external_channel_inference_fail_threshold: positiveInt(t),
         external_channel_inference_recover_threshold: positiveInt(t),
+        external_channel_model_health_enabled: z.boolean(),
+        external_channel_model_fail_threshold: positiveInt(t),
+        external_channel_model_reprobes_per_round: z.coerce
+          .number()
+          .int(t('Enter a non-negative integer'))
+          .min(0, t('Enter a non-negative integer')),
+        external_channel_escalate_failed_models: positiveInt(t),
+        external_channel_escalate_window_seconds: z.coerce
+          .number()
+          .int(t('Enter a positive integer'))
+          .min(
+            MIN_ESCALATE_WINDOW_SECONDS,
+            t('Interval must be at least {{seconds}} seconds', {
+              seconds: MIN_ESCALATE_WINDOW_SECONDS,
+            })
+          ),
       }),
     })
     .superRefine((values, ctx) => {
@@ -172,9 +190,14 @@ type NormalizedChannelHealthValues = {
   'monitor_setting.external_channel_fast_probe_recover_threshold': number
   'monitor_setting.external_channel_inference_fail_threshold': number
   'monitor_setting.external_channel_inference_recover_threshold': number
+  'monitor_setting.external_channel_model_health_enabled': boolean
+  'monitor_setting.external_channel_model_fail_threshold': number
+  'monitor_setting.external_channel_model_reprobes_per_round': number
+  'monitor_setting.external_channel_escalate_failed_models': number
+  'monitor_setting.external_channel_escalate_window_seconds': number
 }
 
-/** 外部渠道健康态的 6 个 monitor_setting 子键：表单嵌套字段名与 option key 后缀相同 */
+/** 外部渠道健康态的 monitor_setting 子键：表单嵌套字段名与 option key 后缀相同 */
 const externalProbeFields = [
   'external_channel_fast_probe_enabled',
   'external_channel_fast_probe_seconds',
@@ -182,6 +205,11 @@ const externalProbeFields = [
   'external_channel_fast_probe_recover_threshold',
   'external_channel_inference_fail_threshold',
   'external_channel_inference_recover_threshold',
+  'external_channel_model_health_enabled',
+  'external_channel_model_fail_threshold',
+  'external_channel_model_reprobes_per_round',
+  'external_channel_escalate_failed_models',
+  'external_channel_escalate_window_seconds',
 ] as const
 type ExternalProbeField = (typeof externalProbeFields)[number]
 type ExternalProbeValues = {
@@ -596,7 +624,7 @@ export function ChannelHealthSection({
                         <FormLabel>{t('API probes')}</FormLabel>
                         <FormDescription>
                           {t(
-                            'Send a lightweight GET to the probe path. Network errors, 5xx and 403 count as failures, 401 pauses dispatch at once; 404, 429 and other 4xx are ignored'
+                            'Send a lightweight GET to the probe path. Network errors, 5xx and 403 count as failures and 401 fails at once; 404, 429 and other 4xx are ignored. A failed API probe does not pause dispatch by itself: it triggers one inference check with the test model, which pauses the channel only if it also fails.'
                           )}
                         </FormDescription>
                       </SettingsSwitchContent>
@@ -640,7 +668,7 @@ export function ChannelHealthSection({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          {t('API failures before pausing')}
+                          {t('API failures before an inference check')}
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -682,7 +710,7 @@ export function ChannelHealthSection({
                   <p className='text-sm font-medium'>{t('Inference health')}</p>
                   <p className='text-muted-foreground text-sm'>
                     {t(
-                      'Scheduled channel tests send a real request with the channel test model, and live traffic counts too. Transport errors and 5xx count toward the threshold; 401 and balance failures pause dispatch at once; 429, other 4xx and gateway-side errors are ignored. One successful request resumes dispatch.'
+                      'Scheduled channel tests send a real request with the channel test model, and live traffic counts too. Channel-wide evidence (connection failures, 401, balance failures, broken channel settings) counts here; 401 and balance failures pause the channel at once. 429, other 4xx and gateway-side errors are ignored. One successful request resumes dispatch.'
                     )}
                   </p>
                 </div>
@@ -731,6 +759,81 @@ export function ChannelHealthSection({
                       </FormItem>
                     )}
                   />
+                </SettingsControlChildren>
+              </SettingsControlGroup>
+
+              <SettingsControlGroup>
+                <FormField
+                  control={form.control}
+                  name='monitor_setting.external_channel_model_health_enabled'
+                  render={({ field }) => (
+                    <SettingsSwitchItem>
+                      <SettingsSwitchContent>
+                        <FormLabel>{t('Per-model pausing')}</FormLabel>
+                        <FormDescription>
+                          {t(
+                            'Server errors (5xx, timeouts) only pause the failing model on that channel; other models keep dispatching. Paused models are reprobed during scheduled tests and recover after one success. When several models fail within the window, the whole channel pauses. Turn off to count every failure against the whole channel.'
+                          )}
+                        </FormDescription>
+                      </SettingsSwitchContent>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </SettingsSwitchItem>
+                  )}
+                />
+                <SettingsControlChildren
+                  role='group'
+                  aria-label={t('Per-model pausing options')}
+                  className='grid gap-x-5 gap-y-4 lg:grid-cols-2'
+                >
+                  {(
+                    [
+                      [
+                        'monitor_setting.external_channel_model_fail_threshold',
+                        t('Model failures before pausing'),
+                        1,
+                      ],
+                      [
+                        'monitor_setting.external_channel_model_reprobes_per_round',
+                        t('Model reprobes per channel per round'),
+                        0,
+                      ],
+                      [
+                        'monitor_setting.external_channel_escalate_failed_models',
+                        t('Failed models before pausing the channel'),
+                        1,
+                      ],
+                      [
+                        'monitor_setting.external_channel_escalate_window_seconds',
+                        t('Escalation window (seconds)'),
+                        MIN_ESCALATE_WINDOW_SECONDS,
+                      ],
+                    ] as const
+                  ).map(([name, label, min]) => (
+                    <FormField
+                      key={name}
+                      control={form.control}
+                      name={name}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{label}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type='number'
+                              min={min}
+                              step={1}
+                              {...safeNumberFieldProps(field)}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
                 </SettingsControlChildren>
               </SettingsControlGroup>
             </SettingsFormGrid>

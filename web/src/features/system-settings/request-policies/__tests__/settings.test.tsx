@@ -222,6 +222,13 @@ describe('request policy settings', () => {
     ],
     [
       'health',
+      'Model reprobes per channel per round',
+      '0',
+      'monitor_setting.external_channel_model_reprobes_per_round',
+      0,
+    ],
+    [
+      'health',
       'API probe interval (seconds)',
       '45',
       'monitor_setting.external_channel_fast_probe_seconds',

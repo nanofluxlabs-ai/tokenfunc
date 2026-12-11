@@ -2,6 +2,8 @@ package service
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/QuantumNous/new-api/relaykit/types"
@@ -21,6 +23,8 @@ const (
 	ChannelHealthVerdictIgnore    ChannelHealthVerdict = "ignore"    // 不影响调度
 	ChannelHealthVerdictTransient ChannelHealthVerdict = "transient" // 临时故障：累计失败，达阈值暂停
 	ChannelHealthVerdictPermanent ChannelHealthVerdict = "permanent" // 永久故障：立即暂停
+	// ChannelHealthVerdictModelMissing 上游不提供该模型（渠道模型列表配错或上游下线）：只暂停该模型、立即生效、通知改配置
+	ChannelHealthVerdictModelMissing ChannelHealthVerdict = "model_missing"
 )
 
 // ChannelHealthFailureSource 失败来自真实流量还是运营配置的探测请求：探测请求由运营控制，4xx 也说明渠道配置不可用
@@ -47,6 +51,10 @@ func ClassifyChannelHealthFailure(err *types.NewAPIError, source ChannelHealthFa
 	// 网关自身的错误（计 token、序列化、定价、请求转换等）：不是渠道的问题
 	if err.GetErrorType() == types.ErrorTypeNewAPIError {
 		return ChannelHealthVerdictIgnore
+	}
+	// 上游明确说没有这个模型：渠道配置与上游能力不一致，确定性错误，真实流量与探测一样处理
+	if isUpstreamModelMissing(err) {
+		return ChannelHealthVerdictModelMissing
 	}
 	// 唯一的文本匹配：复用上游「自动禁用关键词」设置项（余额耗尽、账号被禁、无权限），由运营维护，漏判只是退回阈值计数
 	if matched, _ := AcSearch(strings.ToLower(err.Error()), operation_setting.AutomaticDisableKeywords, true); matched {
@@ -80,6 +88,9 @@ const (
 // ClassifyChannelHealthScope 判定失败范围：永久故障（401、渠道配置坏、账户关键词）与连不上上游是渠道级，
 // 其余（5xx、408、探测 4xx）只说明该模型在该渠道上不可用，计入模型级；多个模型一起坏时再由升级规则转为渠道级
 func ClassifyChannelHealthScope(err *types.NewAPIError, verdict ChannelHealthVerdict) ChannelHealthScope {
+	if verdict == ChannelHealthVerdictModelMissing {
+		return ChannelHealthScopeModel
+	}
 	if verdict == ChannelHealthVerdictPermanent {
 		return ChannelHealthScopeChannel
 	}
@@ -87,6 +98,29 @@ func ClassifyChannelHealthScope(err *types.NewAPIError, verdict ChannelHealthVer
 		return ChannelHealthScopeChannel
 	}
 	return ChannelHealthScopeModel
+}
+
+// isUpstreamModelMissing 上游返回「模型不存在」：错误码 / type 命中，或 400 / 404 且消息命中关键词。
+// 口径与上游错误策略内置的 model-not-found 规则共用（operation_setting.UpstreamModelNotFound*），只认上游返回的错误
+func isUpstreamModelMissing(err *types.NewAPIError) bool {
+	if err == nil || RelayErrorSource(err) != operation_setting.UpstreamErrorSourceUpstream {
+		return false
+	}
+	for _, code := range upstreamErrorCodeCandidates(err) {
+		if slices.Contains(operation_setting.UpstreamModelNotFoundCodes, code) {
+			return true
+		}
+	}
+	if !slices.Contains(operation_setting.UpstreamModelNotFoundStatusCodes, strconv.Itoa(err.StatusCode)) {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	for _, keyword := range operation_setting.UpstreamModelNotFoundKeywords {
+		if strings.Contains(message, keyword) {
+			return true
+		}
+	}
+	return false
 }
 
 // ClassifyChannelApiProbeStatus 接口探测（GET 接口）的判定：网络错误由调用方直接按临时故障处理

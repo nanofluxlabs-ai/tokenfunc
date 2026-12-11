@@ -10,6 +10,7 @@ const (
 	ChannelHealthEventRelayFailed     = "relay_failed"     // relay 命中计入健康的失败（未达阈值）
 	ChannelHealthEventModelPaused     = "model_paused"     // 模型级连败达阈值，该模型在该渠道上暂停派发
 	ChannelHealthEventModelResumed    = "model_resumed"    // 模型级恢复派发
+	ChannelHealthEventModelMissing    = "model_missing"    // 上游不提供该模型（配置问题），该模型在该渠道上暂停派发
 	ChannelHealthEventEscalated       = "escalated"        // 短时间内多个模型一起坏，升级为整渠道暂停
 	ChannelHealthEventProbeConflict   = "probe_conflict"   // 接口探测失败但推理确认成功：检查探测地址 / 协议
 	ChannelHealthEventApiFailed       = "api_failed"       // 接口探测连败达阈值（不暂停派发，触发推理确认）

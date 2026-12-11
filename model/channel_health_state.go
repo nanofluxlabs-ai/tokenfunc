@@ -18,6 +18,9 @@ const (
 	ChannelHealthFailed  = "failed"
 )
 
+// ChannelHealthFailReasonModelMissing 模型级行的暂停原因：上游不提供该模型（配置问题），不计入升级
+const ChannelHealthFailReasonModelMissing = "model_missing"
+
 // ChannelHealthState 外部渠道的健康态（TokenFunc 二开，PostgreSQL only）。渠道级与模型级共用这一张表、同一套字段：
 //   - model = ”：渠道级行。接口可用性（api）由 GET 探测决定，只作信息与触发推理确认；
 //     推理可用性（inference）由定时测试 / relay 结果决定，failed 时整渠道「暂停派发」。
@@ -41,7 +44,9 @@ type ChannelHealthState struct {
 	LastInferenceError    string `json:"last_inference_error" gorm:"type:varchar(512);not null;default:''"`
 	// FailedSince 推理维度进入 failed 的时间，升级规则按它判断「短时间内多个模型一起坏」
 	FailedSince int64 `json:"failed_since" gorm:"not null;default:0"`
-	UpdatedAt   int64 `json:"updated_at" gorm:"not null;default:0"`
+	// FailReason 模型级行的暂停原因：空 = 故障（5xx 等），model_missing = 上游不提供该模型（配置问题）
+	FailReason string `json:"fail_reason" gorm:"type:varchar(32);not null;default:''"`
+	UpdatedAt  int64  `json:"updated_at" gorm:"not null;default:0"`
 	// DispatchPaused 派生字段，给前端直接用：渠道级行表示整渠道暂停，模型级行表示该模型被屏蔽
 	DispatchPaused bool `json:"dispatch_paused" gorm:"-"`
 }

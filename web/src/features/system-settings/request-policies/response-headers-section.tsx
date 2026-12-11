@@ -22,11 +22,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
-  SettingsControlChildren,
   SettingsControlGroup,
   SettingsForm,
-  SettingsSwitchContent,
-  SettingsSwitchItem,
 } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -209,8 +206,15 @@ export function ResponseHeadersSection({
               control={form.control}
               name='filter_enabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
+                <FormItem className='flex flex-row items-start gap-3'>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      aria-label={t('Filter upstream response headers')}
+                    />
+                  </FormControl>
+                  <div className='min-w-0 space-y-0.5'>
                     <FormLabel>
                       {t('Filter upstream response headers')}
                     </FormLabel>
@@ -219,75 +223,66 @@ export function ResponseHeadersSection({
                         'When off, every upstream response header is forwarded to the client; channel rules that remove or rewrite headers still apply'
                       )}
                     </FormDescription>
-                  </SettingsSwitchContent>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      aria-label={t('Filter upstream response headers')}
-                    />
-                  </FormControl>
-                </SettingsSwitchItem>
+                  </div>
+                </FormItem>
               )}
             />
-            <SettingsControlChildren className='space-y-3'>
-              {!filterEnabled && (
-                <Alert variant='destructive'>
-                  <AlertDescription>
-                    {t(
-                      'Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider'
-                    )}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <FormField
-                control={form.control}
-                name='allowlist'
-                render={({ field }) => (
-                  <FormItem>
-                    <div className='flex flex-wrap items-center justify-between gap-2'>
-                      <FormLabel>
-                        {t('Default upstream response header allowlist')}
-                      </FormLabel>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='sm'
-                        disabled={!filterEnabled}
-                        onClick={() =>
-                          form.setValue(
-                            'allowlist',
-                            DEFAULT_RESPONSE_HEADER_ALLOWLIST,
-                            { shouldDirty: true, shouldValidate: true }
-                          )
-                        }
-                      >
-                        {t('Restore defaults')}
-                      </Button>
-                    </div>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        rows={14}
-                        spellCheck={false}
-                        disabled={!filterEnabled}
-                        className='font-mono text-xs'
-                        placeholder='Content-Type'
-                        aria-label={t(
-                          'Default upstream response header allowlist'
-                        )}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {t(
-                        'One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.'
+            {!filterEnabled && (
+              <Alert variant='destructive'>
+                <AlertDescription>
+                  {t(
+                    'Filtering is off: upstream response headers are forwarded as-is and may expose the upstream provider'
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+            <FormField
+              control={form.control}
+              name='allowlist'
+              render={({ field }) => (
+                <FormItem>
+                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <FormLabel>
+                      {t('Default upstream response header allowlist')}
+                    </FormLabel>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      disabled={!filterEnabled}
+                      onClick={() =>
+                        form.setValue(
+                          'allowlist',
+                          DEFAULT_RESPONSE_HEADER_ALLOWLIST,
+                          { shouldDirty: true, shouldValidate: true }
+                        )
+                      }
+                    >
+                      {t('Restore defaults')}
+                    </Button>
+                  </div>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={14}
+                      spellCheck={false}
+                      disabled={!filterEnabled}
+                      className='font-mono text-xs'
+                      placeholder='Content-Type'
+                      aria-label={t(
+                        'Default upstream response header allowlist'
                       )}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </SettingsControlChildren>
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           </SettingsControlGroup>
           <SettingsControlGroup>
             <div className='space-y-1'>
@@ -302,15 +297,7 @@ export function ResponseHeadersSection({
               control={form.control}
               name='body_filter_enabled'
               render={({ field }) => (
-                <SettingsSwitchItem>
-                  <SettingsSwitchContent>
-                    <FormLabel>{t('Filter response body')}</FormLabel>
-                    <FormDescription>
-                      {t(
-                        'When off, response bodies are written to the client as produced by the gateway, including internal billing fields'
-                      )}
-                    </FormDescription>
-                  </SettingsSwitchContent>
+                <FormItem className='flex flex-row items-start gap-3'>
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -318,111 +305,117 @@ export function ResponseHeadersSection({
                       aria-label={t('Filter response body')}
                     />
                   </FormControl>
-                </SettingsSwitchItem>
-              )}
-            />
-            <SettingsControlChildren className='space-y-3'>
-              {!bodyFilterEnabled && (
-                <Alert variant='destructive'>
-                  <AlertDescription>
-                    {t(
-                      'Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client'
-                    )}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <FormField
-                control={form.control}
-                name='strip_fields'
-                render={({ field }) => (
-                  <FormItem>
-                    <div className='flex flex-wrap items-center justify-between gap-2'>
-                      <FormLabel>{t('Response body strip list')}</FormLabel>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='sm'
-                        disabled={!bodyFilterEnabled}
-                        onClick={() =>
-                          form.setValue(
-                            'strip_fields',
-                            DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
-                            { shouldDirty: true, shouldValidate: true }
-                          )
-                        }
-                      >
-                        {t('Restore defaults')}
-                      </Button>
-                    </div>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        rows={8}
-                        spellCheck={false}
-                        disabled={!bodyFilterEnabled}
-                        className='font-mono text-xs'
-                        placeholder='usage.cost'
-                        aria-label={t('Response body strip list')}
-                      />
-                    </FormControl>
+                  <div className='min-w-0 space-y-0.5'>
+                    <FormLabel>{t('Filter response body')}</FormLabel>
                     <FormDescription>
                       {t(
-                        'One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.'
+                        'When off, response bodies are written to the client as produced by the gateway, including internal billing fields'
                       )}
                     </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='restore_model_name'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Restore requested model name')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        disabled={!bodyFilterEnabled}
-                        aria-label={t('Restore requested model name')}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name='replace_response_id'
-                render={({ field }) => (
-                  <SettingsSwitchItem>
-                    <SettingsSwitchContent>
-                      <FormLabel>{t('Replace response id')}</FormLabel>
-                      <FormDescription>
-                        {t(
-                          'Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.'
-                        )}
-                      </FormDescription>
-                    </SettingsSwitchContent>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        disabled={!bodyFilterEnabled}
-                        aria-label={t('Replace response id')}
-                      />
-                    </FormControl>
-                  </SettingsSwitchItem>
-                )}
-              />
-            </SettingsControlChildren>
+                  </div>
+                </FormItem>
+              )}
+            />
+            {!bodyFilterEnabled && (
+              <Alert variant='destructive'>
+                <AlertDescription>
+                  {t(
+                    'Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client'
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+            <FormField
+              control={form.control}
+              name='strip_fields'
+              render={({ field }) => (
+                <FormItem>
+                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <FormLabel>{t('Response body strip list')}</FormLabel>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      disabled={!bodyFilterEnabled}
+                      onClick={() =>
+                        form.setValue(
+                          'strip_fields',
+                          DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
+                          { shouldDirty: true, shouldValidate: true }
+                        )
+                      }
+                    >
+                      {t('Restore defaults')}
+                    </Button>
+                  </div>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={8}
+                      spellCheck={false}
+                      disabled={!bodyFilterEnabled}
+                      className='font-mono text-xs'
+                      placeholder='usage.cost'
+                      aria-label={t('Response body strip list')}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='restore_model_name'
+              render={({ field }) => (
+                <FormItem className='flex flex-row items-start gap-3'>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={!bodyFilterEnabled}
+                      aria-label={t('Restore requested model name')}
+                    />
+                  </FormControl>
+                  <div className='min-w-0 space-y-0.5'>
+                    <FormLabel>{t('Restore requested model name')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed'
+                      )}
+                    </FormDescription>
+                  </div>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='replace_response_id'
+              render={({ field }) => (
+                <FormItem className='flex flex-row items-start gap-3'>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={!bodyFilterEnabled}
+                      aria-label={t('Replace response id')}
+                    />
+                  </FormControl>
+                  <div className='min-w-0 space-y-0.5'>
+                    <FormLabel>{t('Replace response id')}</FormLabel>
+                    <FormDescription>
+                      {t(
+                        'Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.'
+                      )}
+                    </FormDescription>
+                  </div>
+                </FormItem>
+              )}
+            />
           </SettingsControlGroup>
         </SettingsForm>
       </Form>

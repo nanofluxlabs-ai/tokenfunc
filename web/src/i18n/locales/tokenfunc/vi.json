@@ -1771,6 +1771,8 @@
     "Model reprobes per channel per round": "Số mô hình kiểm tra lại mỗi kênh mỗi vòng",
     "Failed models before pausing the channel": "Số mô hình lỗi trước khi tạm dừng cả kênh",
     "Escalation window (seconds)": "Cửa sổ nâng cấp (giây)",
-    "Only external channels have a health state": "Chỉ kênh bên ngoài mới có trạng thái sức khỏe"
+    "Only external channels have a health state": "Chỉ kênh bên ngoài mới có trạng thái sức khỏe",
+    "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "Nguồn không cung cấp mô hình này. Hãy xóa nó khỏi danh sách mô hình của kênh hoặc kiểm tra nhóm ở nguồn.",
+    "Model not provided upstream": "Nguồn không cung cấp mô hình"
   }
 }

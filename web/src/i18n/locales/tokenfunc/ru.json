@@ -1771,6 +1771,8 @@
     "Model reprobes per channel per round": "Повторных проверок моделей на канал за раунд",
     "Failed models before pausing the channel": "Сбойных моделей до приостановки канала",
     "Escalation window (seconds)": "Окно расширения (секунды)",
-    "Only external channels have a health state": "Состояние здоровья есть только у внешних каналов"
+    "Only external channels have a health state": "Состояние здоровья есть только у внешних каналов",
+    "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "Источник не предоставляет эту модель. Удалите её из списка моделей канала или проверьте группу у источника.",
+    "Model not provided upstream": "Модель не предоставляется источником"
   }
 }

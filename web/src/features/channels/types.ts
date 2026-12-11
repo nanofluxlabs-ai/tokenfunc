@@ -51,6 +51,8 @@ export const channelHealthStateSchema = z.object({
   last_api_error: z.string().default(''),
   last_inference_error: z.string().default(''),
   failed_since: z.number().default(0),
+  /** 模型级行的暂停原因：model_missing = 上游不提供该模型（配置问题），空 = 故障 */
+  fail_reason: z.string().default(''),
   updated_at: z.number().default(0),
   dispatch_paused: z.boolean().default(false),
 })

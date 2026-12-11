@@ -1771,6 +1771,8 @@
     "Model reprobes per channel per round": "チャネルごとの 1 ラウンドの再テスト数",
     "Failed models before pausing the channel": "チャネル全体を停止するまでの失敗モデル数",
     "Escalation window (seconds)": "拡大判定ウィンドウ（秒）",
-    "Only external channels have a health state": "ヘルス状態を持つのは外部チャネルのみです"
+    "Only external channels have a health state": "ヘルス状態を持つのは外部チャネルのみです",
+    "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "上流はこのモデルを提供していません。チャネルのモデル一覧から削除するか、上流のグループを確認してください。",
+    "Model not provided upstream": "上流がモデルを提供していない"
   }
 }

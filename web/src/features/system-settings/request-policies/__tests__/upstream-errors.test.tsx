@@ -40,10 +40,6 @@ const baseOptions: Record<string, string> = {
     'rate_limit',
     'unknown',
   ]),
-  [`${PREFIX}cooldown_enabled`]: 'false',
-  [`${PREFIX}cooldown_threshold`]: '3',
-  [`${PREFIX}cooldown_window_seconds`]: '60',
-  [`${PREFIX}cooldown_minutes`]: '5',
 }
 const builtinRules = [
   {
@@ -117,6 +113,14 @@ it('saving unchanged values does not write options', async () => {
   await userEvent.click(save)
   await waitFor(() => expect(save).toBeEnabled())
   expect(api.patch).not.toHaveBeenCalled()
+})
+
+it('has no channel cooldown settings because dispatch pausing belongs to channel health', async () => {
+  await show()
+  expect(screen.queryByText('Channel cooldown')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('switch', { name: 'Enable channel cooldown' })
+  ).not.toBeInTheDocument()
 })
 
 it('switching the mode writes only the mode key', async () => {

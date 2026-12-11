@@ -2,18 +2,20 @@ package service
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
 // 外部渠道健康态状态机（TokenFunc 二开）。
-// 所有写路径（快探 / 慢探 / relay / 手动测试）都经这里：更新计数与维度健康、写事件、同步暂停派发集合。
+// 所有写路径（快探 / 定时测试 / relay / 手动测试）都经这里：更新计数与维度健康、写事件、同步暂停派发集合。
 // 失败处置统一为「软屏蔽」：不改 channels.status，只在分发时跳过；恢复后自动继续派发。
-// 推理成功（慢探 / relay / 手动测试）证明 base_url 可达且 key 有效，正是接口探测要验证的全部：
+// 推理成功（定时测试 / relay / 手动测试）证明 base_url 可达且 key 有效，正是接口探测要验证的全部：
 // 推理维度判定为 ok 时，api 维度若处于 failed 一并恢复；反向不联动（推理失败不能推出接口不通）。
 
 // ChannelHealthTransition 一次记录引起的状态变化
@@ -55,8 +57,8 @@ func inferenceDimension(state *model.ChannelHealthState, setting *operation_sett
 		successCount:     &state.InferenceSuccessCount,
 		lastProbeAt:      &state.LastInferenceProbeAt,
 		lastError:        &state.LastInferenceError,
-		failThreshold:    setting.ExternalChannelSlowProbeFailThreshold,
-		recoverThreshold: setting.ExternalChannelSlowProbeRecoverThreshold,
+		failThreshold:    setting.ExternalChannelInferenceFailThreshold,
+		recoverThreshold: setting.ExternalChannelInferenceRecoverThreshold,
 	}
 }
 
@@ -177,9 +179,9 @@ func RecordChannelApiProbe(channel *model.Channel, verdict ChannelHealthVerdict,
 	return recordChannelHealth(channel, apiDimension, verdict, false, model.ChannelHealthSourceFastProbe, detail)
 }
 
-// RecordChannelInferenceProbe 记录一次推理探测（慢探）结果
+// RecordChannelInferenceProbe 记录一次推理探测（定时测试）结果
 func RecordChannelInferenceProbe(channel *model.Channel, verdict ChannelHealthVerdict, detail string) (ChannelHealthTransition, error) {
-	return recordChannelHealth(channel, inferenceDimension, verdict, false, model.ChannelHealthSourceSlowProbe, detail)
+	return recordChannelHealth(channel, inferenceDimension, verdict, false, model.ChannelHealthSourceScheduledTest, detail)
 }
 
 // RecordChannelManualTestSuccess 手动测试成功直接把推理维度置 ok；失败不计数（手动测试可能带错模型）
@@ -223,7 +225,7 @@ func RecordExternalChannelRelaySuccess(channel *model.Channel) {
 	}
 }
 
-// RecordExternalChannelRelayFailure relay 失败：按分类器判定写入推理维度（临时故障与慢探同阈值，永久故障立即暂停）
+// RecordExternalChannelRelayFailure relay 失败：按分类器判定写入推理维度（临时故障与定时测试同阈值，永久故障立即暂停）
 func RecordExternalChannelRelayFailure(channel *model.Channel, err *types.NewAPIError) {
 	verdict := ClassifyChannelHealthFailure(err, ChannelHealthFailureFromRelay)
 	if verdict == ChannelHealthVerdictOK || verdict == ChannelHealthVerdictIgnore {
@@ -237,4 +239,48 @@ func RecordExternalChannelRelayFailure(channel *model.Channel, err *types.NewAPI
 	if _, err := recordChannelHealth(channel, inferenceDimension, verdict, false, model.ChannelHealthSourceRelay, detail); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record relay failure: channel_id=%d, error=%v", channel.Id, err))
 	}
+}
+
+// ExternalChannelTestModel 外部渠道定时测试用的模型：配置了测试模型就用它；否则在渠道模型里挑基准价最低的按量计费模型
+// （倍率 × (1 + 补全倍率)，按次计费与未定价的跳过，避免拿图片 / 视频模型探活）；都不满足时取第一个模型。
+// 它只回答「渠道活着吗」，模型级问题由真实流量负责。
+func ExternalChannelTestModel(channel *model.Channel) string {
+	if channel.TestModel != nil && strings.TrimSpace(*channel.TestModel) != "" {
+		return strings.TrimSpace(*channel.TestModel)
+	}
+	models := channel.GetModels()
+	cheapest := ""
+	cheapestCost := 0.0
+	for _, name := range models {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if _, perCall := ratio_setting.GetModelPrice(name, false); perCall {
+			continue
+		}
+		ratio, priced, _ := ratio_setting.GetModelRatio(name)
+		if !priced {
+			continue
+		}
+		cost := ratio * (1 + ratio_setting.GetCompletionRatio(name))
+		if cheapest == "" || cost < cheapestCost {
+			cheapest, cheapestCost = name, cost
+		}
+	}
+	if cheapest != "" {
+		return cheapest
+	}
+	for _, name := range models {
+		if name = strings.TrimSpace(name); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// isExternalChannel 按渠道缓存判断是否外部渠道；缓存取不到时按非外部处理（保持上游行为）
+func isExternalChannel(channelId int) bool {
+	channel, err := model.CacheGetChannel(channelId)
+	return err == nil && channel.GetIsExternal()
 }

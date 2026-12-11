@@ -26,7 +26,6 @@ import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Accordion } from '@/components/ui/accordion'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
@@ -96,14 +95,9 @@ function UpstreamErrorsEditor(props: { config: PolicyConfig }) {
       completeUpstreamErrorActions(values.actions)[category]
     )
   ).find(Boolean)
-  const numberError = [
-    values.cooldownThreshold,
-    values.cooldownWindowSeconds,
-    values.cooldownMinutes,
-  ].some((value) => !Number.isInteger(value) || value < 1)
 
   const save = async () => {
-    if (actionError || numberError) {
+    if (actionError) {
       toast.error(t('Correct the invalid settings before saving.'))
       return
     }
@@ -220,48 +214,6 @@ function UpstreamErrorsEditor(props: { config: PolicyConfig }) {
                 </div>
               )
             })}
-          </div>
-        </SettingsCard>
-
-        <SettingsCard
-          title={t('Channel cooldown')}
-          description={t(
-            'A channel with repeated provider faults stops receiving traffic for a while and returns automatically. If every candidate is cooling down, traffic still goes through.'
-          )}
-          className='shadow-none'
-        >
-          <SettingsSwitchField
-            controlId='upstream-error-cooldown-enabled'
-            checked={values.cooldownEnabled}
-            onCheckedChange={(checked) => set('cooldownEnabled', checked)}
-            label={t('Enable channel cooldown')}
-          />
-          <div className='mt-4 grid gap-4 sm:grid-cols-3'>
-            {(
-              [
-                ['cooldownThreshold', t('Provider faults before cooldown')],
-                ['cooldownWindowSeconds', t('Counting window (seconds)')],
-                ['cooldownMinutes', t('Cooldown duration (minutes)')],
-              ] as const
-            ).map(([key, label]) => (
-              <div key={key} className='grid gap-1.5'>
-                <Label htmlFor={`upstream-error-${key}`}>{label}</Label>
-                <Input
-                  id={`upstream-error-${key}`}
-                  type='number'
-                  min={1}
-                  step={1}
-                  aria-invalid={
-                    !Number.isInteger(values[key]) || values[key] < 1
-                      ? true
-                      : undefined
-                  }
-                  disabled={!values.cooldownEnabled}
-                  value={values[key]}
-                  onChange={(event) => set(key, Number(event.target.value))}
-                />
-              </div>
-            ))}
           </div>
         </SettingsCard>
 

@@ -967,6 +967,10 @@ type channelTestSummary struct {
 }
 
 func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, testUserID int, allowDisable bool, disableThreshold int64) channelTestSummary {
+	// TokenFunc 二开：外部渠道只走健康状态机（软屏蔽 + 自动恢复），不走上游自动禁用
+	if channel.GetIsExternal() {
+		return probeExternalChannelInference(ctx, channel, testUserID)
+	}
 	summary := channelTestSummary{}
 	isChannelEnabled := channel.Status == common.ChannelStatusEnabled
 	tik := time.Now()
@@ -1167,13 +1171,13 @@ func runChannelTestTask(ctx context.Context, mode string, notify bool, report fu
 
 func selectChannelsForAutomaticTest(channels []*model.Channel, mode string) []*model.Channel {
 	selected := make([]*model.Channel, 0, len(channels))
-	// TokenFunc 二开：慢探开启时外部渠道由慢探接管，定时全量测试不再重复打它们
-	skipExternal := operation_setting.GetMonitorSetting().ExternalChannelSlowProbeEnabled
 	for _, channel := range channels {
 		if channel.Status == common.ChannelStatusManuallyDisabled {
 			continue
 		}
-		if skipExternal && channel.GetIsExternal() {
+		// TokenFunc 二开：外部渠道的推理探测就是定时测试，任何测试模式下都入选（模式只约束非外部渠道）
+		if channel.GetIsExternal() {
+			selected = append(selected, channel)
 			continue
 		}
 		if mode == operation_setting.ChannelTestModeAutoBanOnly && !channel.GetAutoBan() {

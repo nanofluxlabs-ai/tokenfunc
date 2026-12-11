@@ -491,7 +491,10 @@ export const FIELD_DESCRIPTIONS = {
   TEST_MODEL: 'Model to use when testing channel connectivity',
   AUTO_BAN: 'Automatically disable channel on repeated failures',
   IS_EXTERNAL:
-    'Third-party relay or other unstable upstream. External channels get their own API and inference probes and pause dispatch while unhealthy.',
+    'Third-party relay or other unstable upstream. External channels are judged by the health state instead of auto-disable: dispatch pauses while unhealthy and resumes automatically.',
+  // TokenFunc 二开：外部渠道的测试模型就是定时测试的探活模型
+  TEST_MODEL_EXTERNAL:
+    'Scheduled channel tests probe this external channel with this model. Leave empty to use the channel model with the lowest base price.',
   FAST_PROBE_URL:
     'GET path appended to the base URL for the API probe. Leave empty to use /v1/models.',
   STATUS_CODE_MAPPING: 'Map response status codes (JSON format)',

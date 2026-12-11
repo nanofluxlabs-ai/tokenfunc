@@ -24,9 +24,8 @@ const (
 	SystemTaskTypeModelUpdate    = "model_update"
 	SystemTaskTypeMidjourneyPoll = "midjourney_poll"
 	SystemTaskTypeAsyncTaskPoll  = "async_task_poll"
-	// TokenFunc 二开：外部渠道接口探测（GET）与推理探测
+	// TokenFunc 二开：外部渠道接口探测（GET）；推理探测已并入 channel_test
 	SystemTaskTypeExternalFastProbe = "external_fast_probe"
-	SystemTaskTypeExternalSlowProbe = "external_slow_probe"
 	SystemTaskTypeChannelBalance    = "channel_balance"
 	SystemTaskTypeCleanup           = "system_task_cleanup"
 

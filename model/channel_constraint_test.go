@@ -256,7 +256,7 @@ func TestGetChannelSkipsDispatchPausedExternalChannel(t *testing.T) {
 	require.NoError(t, paused.Insert())
 	require.NoError(t, healthy.Insert())
 	state := NewChannelHealthState(paused.Id)
-	state.ApiHealth = ChannelHealthFailed
+	state.InferenceHealth = ChannelHealthFailed
 	require.NoError(t, SaveChannelHealthState(state))
 
 	for range 10 {

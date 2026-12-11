@@ -27,16 +27,12 @@ func TestParseUpstreamErrorOptionsDefaultsRoundTrip(t *testing.T) {
 	assert.Empty(t, setting.Rules)
 	assert.Equal(t, DefaultUpstreamErrorActions(), setting.Actions)
 	assert.Equal(t, []UpstreamErrorCategory{UpstreamErrorProviderFault, UpstreamErrorRateLimit, UpstreamErrorUnknown}, setting.StrictOverrideCategories)
-	assert.Equal(t, 3, setting.CooldownThreshold)
-	assert.Equal(t, 60, setting.CooldownWindowSeconds)
-	assert.Equal(t, 5, setting.CooldownMinutes)
 }
 
 func TestParseUpstreamErrorOptionsRejectsInvalidValues(t *testing.T) {
 	cases := map[string]map[string]string{
 		"unknown mode":           {upstreamErrorOptionPrefix + "mode": "shadow"},
-		"bad boolean":            {upstreamErrorOptionPrefix + "cooldown_enabled": "yes"},
-		"threshold below 1":      {upstreamErrorOptionPrefix + "cooldown_threshold": "0"},
+		"bad boolean":            {upstreamErrorOptionPrefix + "builtin_rules_enabled": "yes"},
 		"rules not an array":     {upstreamErrorOptionPrefix + "rules": "{"},
 		"rule unknown category":  {upstreamErrorOptionPrefix + "rules": `[{"name":"x","category":"unknown","status_codes":["500"]}]`},
 		"rule bad status range":  {upstreamErrorOptionPrefix + "rules": `[{"name":"x","category":"client_error","status_codes":["700"]}]`},

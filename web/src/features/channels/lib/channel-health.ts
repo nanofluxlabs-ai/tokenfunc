@@ -7,7 +7,7 @@ export function isExternalChannel(channel: Pick<Channel, 'is_external'>) {
   return channel.is_external === true
 }
 
-/** 任一维度 failed 即暂停派发（与后端 IsDispatchPaused 同口径，后端未返回派生字段时兜底） */
+/** 整渠道暂停派发：只看推理维度（与后端 IsDispatchPaused 同口径）；接口维度只是信息 */
 export function isDispatchPaused(
   channel: Pick<Channel, 'is_external' | 'health_state'>
 ) {
@@ -15,26 +15,24 @@ export function isDispatchPaused(
     return false
   }
   const state = channel.health_state
-  return (
-    state.dispatch_paused === true ||
-    state.api_health === 'failed' ||
-    state.inference_health === 'failed'
-  )
+  return state.dispatch_paused === true || state.inference_health === 'failed'
 }
 
-/** 暂停派发的维度，给状态列 tooltip 用 */
-export function pausedHealthDimensions(
-  state: ChannelHealthState | null | undefined
-): Array<'api' | 'inference'> {
-  if (!state) {
+/** 在该渠道上被屏蔽的模型（模型级 failed），按模型名排序 */
+export function pausedChannelModels(
+  channel: Pick<Channel, 'is_external' | 'model_health_states'>
+): ChannelHealthState[] {
+  if (!isExternalChannel(channel)) {
     return []
   }
-  const dimensions: Array<'api' | 'inference'> = []
-  if (state.api_health === 'failed') {
-    dimensions.push('api')
-  }
-  if (state.inference_health === 'failed') {
-    dimensions.push('inference')
-  }
-  return dimensions
+  return (channel.model_health_states ?? [])
+    .filter((state) => state.inference_health === 'failed')
+    .sort((a, b) => a.model.localeCompare(b.model))
+}
+
+/** 渠道上有可以手动清除的屏蔽（整渠道暂停或任一模型被屏蔽） */
+export function hasResumableHealthBlock(
+  channel: Pick<Channel, 'is_external' | 'health_state' | 'model_health_states'>
+) {
+  return isDispatchPaused(channel) || pausedChannelModels(channel).length > 0
 }

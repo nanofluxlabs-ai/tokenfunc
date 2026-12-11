@@ -55,7 +55,6 @@ export type UpstreamErrorRule = {
   keywords?: string[]
   message_regex?: string[]
   channel_types?: number[]
-  cooldown?: boolean
   // 保留未知扩展字段，保存时原样带回
   [key: string]: unknown
 }

@@ -68,23 +68,31 @@ describe('channel health layout', () => {
     expect(within(options).queryByRole('switch')).not.toBeInTheDocument()
   })
 
-  it('nests interval and thresholds under each external probe switch', () => {
+  it('nests interval and thresholds under the API probe switch and inference thresholds under their own group', () => {
     show()
     for (const [groupName, labels] of [
       [
         'API probe options',
         [
           'API probe interval (seconds)',
-          'API failures before pausing',
+          'API failures before an inference check',
           'API successes before resuming',
         ],
       ],
       [
-        'Inference probe options',
+        'Inference health options',
         [
-          'Inference probe interval (seconds)',
           'Inference failures before pausing',
           'Inference successes before resuming',
+        ],
+      ],
+      [
+        'Per-model pausing options',
+        [
+          'Model failures before pausing',
+          'Model reprobes per channel per round',
+          'Failed models before pausing the channel',
+          'Escalation window (seconds)',
         ],
       ],
     ] as const) {
@@ -105,13 +113,30 @@ describe('channel health layout', () => {
       'Re-enable on success',
       'Disable on failure',
       'API probes',
-      'Inference probes',
+      'Per-model pausing',
     ]) {
       expect(formItemOf(screen.getByRole('switch', { name }))).toHaveAttribute(
         'data-settings-form-span',
         'full'
       )
     }
+  })
+
+  it('has no separate inference probe switch or interval because scheduled channel tests cover external channels', () => {
+    show()
+    expect(
+      screen.queryByRole('switch', { name: 'Inference probes' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('spinbutton', {
+        name: 'Inference probe interval (seconds)',
+      })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Scheduled channel tests are off, so external channels are judged by live traffic only.'
+      )
+    ).toBeVisible()
   })
 
   it('lays out the auto-disable switch, inputs and keyword list in one shared grid', () => {

@@ -38,6 +38,8 @@ import type {
   BatchSetTagParams,
   Channel,
   ChannelBalanceResponse,
+  ChannelHealthEvent,
+  ChannelHealthState,
   ChannelOpsResponse,
   ChannelTestResponse,
   CopyChannelParams,
@@ -348,6 +350,36 @@ export async function testChannel(
   const res = await api.get(
     `/api/channel/test/${id}`,
     channelActionConfig({ params })
+  )
+  return res.data
+}
+
+// TokenFunc 二开：外部渠道健康事件与手动恢复派发
+
+export async function getChannelHealthEvents(id: number): Promise<{
+  success: boolean
+  message?: string
+  data?: {
+    state: ChannelHealthState
+    model_states: ChannelHealthState[] | null
+    events: ChannelHealthEvent[]
+  }
+}> {
+  const res = await api.get(`/api/channel/${id}/health/events`, {
+    params: { limit: 100 },
+  })
+  return res.data
+}
+
+export async function resumeChannelDispatch(id: number): Promise<{
+  success: boolean
+  message?: string
+  data?: { changed: boolean }
+}> {
+  const res = await api.post(
+    `/api/channel/${id}/health/resume`,
+    {},
+    channelActionConfig()
   )
   return res.data
 }

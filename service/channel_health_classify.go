@@ -69,6 +69,26 @@ func ClassifyChannelHealthFailure(err *types.NewAPIError, source ChannelHealthFa
 	return ChannelHealthVerdictTransient
 }
 
+// ChannelHealthScope 一次失败该算在整个渠道上，还是只算在请求的那个模型上
+type ChannelHealthScope string
+
+const (
+	ChannelHealthScopeChannel ChannelHealthScope = "channel" // 渠道级证据：所有模型都会受影响
+	ChannelHealthScopeModel   ChannelHealthScope = "model"   // 模型级证据：只说明这个模型在这个渠道上不可用
+)
+
+// ClassifyChannelHealthScope 判定失败范围：永久故障（401、渠道配置坏、账户关键词）与连不上上游是渠道级，
+// 其余（5xx、408、探测 4xx）只说明该模型在该渠道上不可用，计入模型级；多个模型一起坏时再由升级规则转为渠道级
+func ClassifyChannelHealthScope(err *types.NewAPIError, verdict ChannelHealthVerdict) ChannelHealthScope {
+	if verdict == ChannelHealthVerdictPermanent {
+		return ChannelHealthScopeChannel
+	}
+	if err != nil && err.GetErrorCode() == types.ErrorCodeDoRequestFailed {
+		return ChannelHealthScopeChannel
+	}
+	return ChannelHealthScopeModel
+}
+
 // ClassifyChannelApiProbeStatus 接口探测（GET 接口）的判定：网络错误由调用方直接按临时故障处理
 func ClassifyChannelApiProbeStatus(statusCode int) ChannelHealthVerdict {
 	switch {

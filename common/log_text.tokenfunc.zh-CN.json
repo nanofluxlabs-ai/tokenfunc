@@ -1,7 +1,5 @@
 {
   "%s %s started": "%s %s 已启动",
   "site asset upload failed: %s": "站点素材上传失败：%s",
-  "channel #%d: %d provider faults within %d seconds, cooling down for %d minutes": "渠道 #%d：%d 秒内 %d 次供应商故障，进入 %d 分钟冷却",
-  "all candidate channels are cooling down, dispatching to them anyway: channels=%v": "候选渠道全部在冷却中，照常派发：channels=%v",
   "failed to parse upstream error override: channel_id=%d, error=%v": "渠道级上游错误策略覆盖解析失败：channel_id=%d, error=%v"
 }

@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -32,8 +31,6 @@ type UpstreamErrorVerdict struct {
 	// Rule 命中的规则名，带来源前缀：channel: / global: / builtin: / fallback:
 	Rule   string
 	Action operation_setting.UpstreamErrorAction
-	// Cooldown 该失败是否计入渠道冷却（model not found 这类单模型故障不计）
-	Cooldown bool
 	// StrictOverride strict 会话遇到该类别是否允许破例换渠道
 	StrictOverride bool
 	Source         string
@@ -94,7 +91,6 @@ func AppendUpstreamErrorAdminInfo(c *gin.Context, other *model.LogOther) {
 		"source":   verdict.Source,
 		"status":   verdict.Status,
 		"enforce":  verdict.Enforce,
-		"cooldown": verdict.Cooldown,
 		"action": map[string]any{
 			"retry":           verdict.Action.Retry,
 			"response":        verdict.Action.Response,
@@ -118,7 +114,6 @@ func classifyUpstreamError(setting *operation_setting.UpstreamErrorSetting, over
 	verdict := UpstreamErrorVerdict{
 		Category:  operation_setting.UpstreamErrorUnknown,
 		Rule:      "fallback:unknown",
-		Cooldown:  true,
 		Source:    source,
 		ChannelID: channelID,
 		Status:    status,
@@ -157,7 +152,6 @@ func matchUpstreamErrorRules(rules []operation_setting.UpstreamErrorRule, prefix
 		}
 		verdict.Category = rule.Category
 		verdict.Rule = prefix + rule.Name
-		verdict.Cooldown = rule.CooldownEnabled()
 		return true
 	}
 	return false
@@ -264,12 +258,7 @@ func ApplyUpstreamErrorFallback(c *gin.Context, format types.RelayFormat, err *t
 	}
 	message := common.MessageWithRequestId(i18n.T(c, upstreamErrorFallbackMessageKey(verdict.Category)), requestID)
 	if (status == http.StatusTooManyRequests || status >= 500) && c.Writer != nil && !c.Writer.Written() {
-		retryAfter := upstreamErrorRetryAfterSeconds
-		// 渠道在冷却中时按剩余冷却时间给，客户端不必在冷却期内反复撞
-		if remaining := model.ChannelCooldownRemaining(verdict.ChannelID); remaining > 0 {
-			retryAfter = max(retryAfter, int((remaining+time.Second-1)/time.Second))
-		}
-		c.Header("Retry-After", strconv.Itoa(retryAfter))
+		c.Header("Retry-After", strconv.Itoa(upstreamErrorRetryAfterSeconds))
 	}
 	options := []types.NewAPIErrorOptions{types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog()}
 	openaiType, claudeType, code := upstreamErrorFallbackTypes(verdict.Category)
@@ -304,58 +293,6 @@ func upstreamErrorFallbackTypes(category operation_setting.UpstreamErrorCategory
 	default:
 		return "server_error", "api_error", "upstream_provider_fault"
 	}
-}
-
-// RecordUpstreamErrorCooldown 把一次 provider_fault / unknown 失败计入渠道冷却；达阈值时记健康事件并通知 Root
-func RecordUpstreamErrorCooldown(c *gin.Context, channelID int, err *types.NewAPIError) {
-	verdict, ok := UpstreamErrorVerdictOf(c)
-	if !ok {
-		return
-	}
-	recordUpstreamErrorCooldown(model.CurrentUpstreamErrorPolicy(), verdict, channelID, err)
-}
-
-func recordUpstreamErrorCooldown(setting *operation_setting.UpstreamErrorSetting, verdict UpstreamErrorVerdict, channelID int, err *types.NewAPIError) {
-	if setting == nil || !setting.CooldownEnabled || !verdict.Enforce || !verdict.Cooldown || channelID <= 0 || err == nil {
-		return
-	}
-	if verdict.Category != operation_setting.UpstreamErrorProviderFault && verdict.Category != operation_setting.UpstreamErrorUnknown {
-		return
-	}
-	window := time.Duration(setting.CooldownWindowSeconds) * time.Second
-	cooldown := time.Duration(setting.CooldownMinutes) * time.Minute
-	count, entered, until := model.RecordChannelCooldownFailure(channelID, setting.CooldownThreshold, window, cooldown)
-	if !entered {
-		return
-	}
-	detail := fmt.Sprintf("%d provider faults within %ds, cooling down until %s; last: HTTP %d %s",
-		count, setting.CooldownWindowSeconds, until.Format(time.RFC3339), err.StatusCode, common.LocalLogPreview(err.MaskSensitiveError()))
-	common.SysLog(common.LogText("channel #%d: %d provider faults within %d seconds, cooling down for %d minutes", channelID, count, setting.CooldownWindowSeconds, setting.CooldownMinutes))
-	recordHealthEvent(channelID, model.ChannelHealthDimensionInference, model.ChannelHealthEventCooldownStarted, model.ChannelHealthSourceRelay, detail)
-	name := strconv.Itoa(channelID)
-	if channel, cacheErr := model.CacheGetChannel(channelID); cacheErr == nil && channel != nil {
-		name = channel.Name
-	}
-	NotifyRootUser(fmt.Sprintf("channel_cooldown_%d", channelID),
-		fmt.Sprintf("渠道「%s」（#%d）已进入冷却", name, channelID),
-		fmt.Sprintf("%d 秒内 %d 次供应商故障，冷却 %d 分钟后自动回池。最后一次：HTTP %d %s", setting.CooldownWindowSeconds, count, setting.CooldownMinutes, err.StatusCode, common.LocalLogPreview(err.MaskSensitiveError())))
-}
-
-// RecordUpstreamErrorCooldownSuccess relay 成功后清零该渠道在本实例的失败计数
-func RecordUpstreamErrorCooldownSuccess(channelID int) {
-	model.ClearChannelCooldownFailures(channelID)
-}
-
-// recordUpstreamErrorCooldownBypass 候选全在冷却中被软排除回退时记一条事件（限频在 model 层）
-func recordUpstreamErrorCooldownBypass(channelIDs []int) {
-	for _, channelID := range channelIDs {
-		recordHealthEvent(channelID, model.ChannelHealthDimensionInference, model.ChannelHealthEventCooldownBypassed, model.ChannelHealthSourceRelay,
-			fmt.Sprintf("all candidates cooling down, dispatched anyway: %v", channelIDs))
-	}
-}
-
-func init() {
-	model.ChannelCooldownBypassHook = recordUpstreamErrorCooldownBypass
 }
 
 // upstreamErrorCategoryOf 给 PolicyEvent 用：无分类时返回空串（omitempty）

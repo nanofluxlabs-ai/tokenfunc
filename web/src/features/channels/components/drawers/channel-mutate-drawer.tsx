@@ -2435,7 +2435,9 @@ export function ChannelMutateDrawer({
               />
             </FormControl>
             <FormDescription>
-              {t(FIELD_DESCRIPTIONS.TEST_MODEL)}
+              {form.watch('is_external')
+                ? t(FIELD_DESCRIPTIONS.TEST_MODEL_EXTERNAL)
+                : t(FIELD_DESCRIPTIONS.TEST_MODEL)}
             </FormDescription>
             <FormMessage />
           </FormItem>

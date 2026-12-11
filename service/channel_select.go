@@ -335,8 +335,8 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			affinityUsable := false
 			preferred, err := model.CacheGetChannel(preferredChannelID)
 			affinitySatisfied := false
-			// TokenFunc 二开：健康暂停 / 冷却中的绑定渠道按不可用处理（清绑定后重选，strict 也不返回 503）
-			blocked := model.IsChannelDispatchBlocked(preferredChannelID)
+			// TokenFunc 二开：健康暂停中（整渠道或该模型）的绑定渠道按不可用处理（清绑定后重选，strict 也不返回 503）
+			blocked := model.IsChannelDispatchPaused(preferredChannelID) || model.IsChannelModelDispatchPaused(preferredChannelID, modelName)
 			if err == nil && preferred != nil && preferred.Status == common.ChannelStatusEnabled && !blocked {
 				affinitySatisfied, _ = model.ChannelSatisfiesFilters(preferred, modelName, constraints.Filters)
 			}

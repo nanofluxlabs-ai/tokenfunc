@@ -38,10 +38,6 @@ export type UpstreamErrorFormValues = {
   rules: UpstreamErrorRule[]
   actions: UpstreamErrorActions
   strictOverrideCategories: UpstreamErrorCategory[]
-  cooldownEnabled: boolean
-  cooldownThreshold: number
-  cooldownWindowSeconds: number
-  cooldownMinutes: number
 }
 
 export function upstreamErrorFormValues(
@@ -76,12 +72,6 @@ export function upstreamErrorFormValues(
     strictOverrideCategories: parseArray<UpstreamErrorCategory>(
       options[`${PREFIX}strict_override_categories`]
     ),
-    cooldownEnabled: options[`${PREFIX}cooldown_enabled`] === 'true',
-    cooldownThreshold: Number(options[`${PREFIX}cooldown_threshold`] || 3),
-    cooldownWindowSeconds: Number(
-      options[`${PREFIX}cooldown_window_seconds`] || 60
-    ),
-    cooldownMinutes: Number(options[`${PREFIX}cooldown_minutes`] || 5),
   }
 }
 
@@ -104,10 +94,6 @@ export function upstreamErrorOptions(
     [`${PREFIX}strict_override_categories`]: JSON.stringify(
       values.strictOverrideCategories
     ),
-    [`${PREFIX}cooldown_enabled`]: String(values.cooldownEnabled),
-    [`${PREFIX}cooldown_threshold`]: String(values.cooldownThreshold),
-    [`${PREFIX}cooldown_window_seconds`]: String(values.cooldownWindowSeconds),
-    [`${PREFIX}cooldown_minutes`]: String(values.cooldownMinutes),
   }
 }
 

@@ -35,15 +35,19 @@ export type HealthSettings = {
     | 'scheduled_all'
     | 'auto_ban_only'
     | 'passive_recovery'
-  // TokenFunc 二开：外部渠道接口 / 推理探测
+  // TokenFunc 二开：外部渠道接口探测与推理判定阈值（推理探测并入定时测试）
   'monitor_setting.external_channel_fast_probe_enabled': boolean
   'monitor_setting.external_channel_fast_probe_seconds': number
   'monitor_setting.external_channel_fast_probe_fail_threshold': number
   'monitor_setting.external_channel_fast_probe_recover_threshold': number
-  'monitor_setting.external_channel_slow_probe_enabled': boolean
-  'monitor_setting.external_channel_slow_probe_seconds': number
-  'monitor_setting.external_channel_slow_probe_fail_threshold': number
-  'monitor_setting.external_channel_slow_probe_recover_threshold': number
+  'monitor_setting.external_channel_inference_fail_threshold': number
+  'monitor_setting.external_channel_inference_recover_threshold': number
+  // 模型级屏蔽与升级
+  'monitor_setting.external_channel_model_health_enabled': boolean
+  'monitor_setting.external_channel_model_fail_threshold': number
+  'monitor_setting.external_channel_model_reprobes_per_round': number
+  'monitor_setting.external_channel_escalate_failed_models': number
+  'monitor_setting.external_channel_escalate_window_seconds': number
 }
 // TokenFunc 二开：上游响应头默认放行名单（与后端 setting/response_header_setting.DefaultAllowlist 一致）
 export const DEFAULT_RESPONSE_HEADER_ALLOWLIST = [
@@ -89,10 +93,13 @@ export const defaultRequestPolicySettings: RequestPolicySettings = {
   'monitor_setting.external_channel_fast_probe_seconds': 30,
   'monitor_setting.external_channel_fast_probe_fail_threshold': 3,
   'monitor_setting.external_channel_fast_probe_recover_threshold': 2,
-  'monitor_setting.external_channel_slow_probe_enabled': false,
-  'monitor_setting.external_channel_slow_probe_seconds': 300,
-  'monitor_setting.external_channel_slow_probe_fail_threshold': 2,
-  'monitor_setting.external_channel_slow_probe_recover_threshold': 1,
+  'monitor_setting.external_channel_inference_fail_threshold': 2,
+  'monitor_setting.external_channel_inference_recover_threshold': 1,
+  'monitor_setting.external_channel_model_health_enabled': true,
+  'monitor_setting.external_channel_model_fail_threshold': 2,
+  'monitor_setting.external_channel_model_reprobes_per_round': 10,
+  'monitor_setting.external_channel_escalate_failed_models': 3,
+  'monitor_setting.external_channel_escalate_window_seconds': 600,
   'channel_affinity_setting.enabled': false,
   'channel_affinity_setting.session_mode': '',
   'channel_affinity_setting.switch_on_success': true,

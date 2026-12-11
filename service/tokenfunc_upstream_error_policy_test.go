@@ -22,10 +22,6 @@ func enforcedUpstreamErrorSetting() *operation_setting.UpstreamErrorSetting {
 		BuiltinRulesEnabled:      true,
 		Actions:                  operation_setting.DefaultUpstreamErrorActions(),
 		StrictOverrideCategories: []operation_setting.UpstreamErrorCategory{operation_setting.UpstreamErrorProviderFault, operation_setting.UpstreamErrorRateLimit, operation_setting.UpstreamErrorUnknown},
-		CooldownEnabled:          true,
-		CooldownThreshold:        3,
-		CooldownWindowSeconds:    60,
-		CooldownMinutes:          5,
 	}
 }
 
@@ -43,32 +39,30 @@ func TestClassifyUpstreamErrorBuiltinTable(t *testing.T) {
 		err      *types.NewAPIError
 		category operation_setting.UpstreamErrorCategory
 		rule     string
-		cooldown bool
 	}{
-		{name: "relay 403 insufficient balance", err: openAIUpstreamError(403, "", "", "status_code=403, insufficient balance"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-text", cooldown: true},
-		{name: "openai 429 insufficient_quota is an account fault, not a rate limit", err: openAIUpstreamError(429, "insufficient_quota", "insufficient_quota", "You exceeded your current quota, please check your plan and billing details."), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-code", cooldown: true},
-		{name: "anthropic 400 credit balance too low", err: types.WithClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "Your credit balance is too low to access the Anthropic API."}, 400), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-text", cooldown: true},
-		{name: "plain 429", err: openAIUpstreamError(429, "rate_limit_error", "", "Rate limit reached"), category: operation_setting.UpstreamErrorRateLimit, rule: "builtin:rate-limit-code", cooldown: true},
-		{name: "anthropic 529 overloaded via SSE error", err: types.WithClaudeError(types.ClaudeError{Type: "overloaded_error", Message: "Overloaded"}, 500), category: operation_setting.UpstreamErrorRateLimit, rule: "builtin:rate-limit-code", cooldown: true},
-		{name: "model does not exist skips cooldown", err: openAIUpstreamError(400, "invalid_request_error", "", "The model `claude-opus-9` does not exist"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:model-not-found-text", cooldown: false},
-		{name: "model_not_found code skips cooldown", err: openAIUpstreamError(404, "invalid_request_error", "model_not_found", "The model gpt-9 does not exist or you do not have access to it."), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:model-not-found-code", cooldown: false},
-		{name: "plain parameter error passes through", err: openAIUpstreamError(400, "invalid_request_error", "", "Invalid value for 'temperature'"), category: operation_setting.UpstreamErrorClientError, rule: "builtin:client-4xx-status", cooldown: true},
-		{name: "context length exceeded", err: openAIUpstreamError(400, "invalid_request_error", "context_length_exceeded", "This model's maximum context length is 128000 tokens"), category: operation_setting.UpstreamErrorClientError, rule: "builtin:request-too-large", cooldown: true},
-		{name: "413 request too large", err: openAIUpstreamError(413, "", "", "request entity too large"), category: operation_setting.UpstreamErrorClientError, rule: "builtin:request-too-large-status", cooldown: true},
-		{name: "403 content policy beats 403 auth", err: openAIUpstreamError(403, "", "", "Your request was blocked by our content policy"), category: operation_setting.UpstreamErrorContentPolicy, rule: "builtin:content-policy-text", cooldown: true},
-		{name: "azure content filter code", err: openAIUpstreamError(400, "", "content_filter", "The response was filtered due to the prompt triggering Azure OpenAI's content management policy."), category: operation_setting.UpstreamErrorContentPolicy, rule: "builtin:content-policy-code", cooldown: true},
-		{name: "401 invalid key", err: openAIUpstreamError(401, "invalid_request_error", "invalid_api_key", "Incorrect API key provided"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-code", cooldown: true},
-		{name: "bare 403", err: openAIUpstreamError(403, "", "", "forbidden"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-auth-status", cooldown: true},
-		{name: "502 bad gateway", err: types.NewOpenAIError(errors.New("bad response status code 502"), types.ErrorCodeBadResponseStatusCode, 502), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:server-error-status", cooldown: true},
-		{name: "transport failure", err: types.NewError(errors.New("dial tcp: connection refused"), types.ErrorCodeDoRequestFailed, types.ErrOptionWithStatusCode(500)), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:transport", cooldown: true},
-		{name: "unknown status falls back", err: openAIUpstreamError(418, "", "", "I'm a teapot"), category: operation_setting.UpstreamErrorUnknown, rule: "fallback:unknown", cooldown: true},
+		{name: "relay 403 insufficient balance", err: openAIUpstreamError(403, "", "", "status_code=403, insufficient balance"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-text"},
+		{name: "openai 429 insufficient_quota is an account fault, not a rate limit", err: openAIUpstreamError(429, "insufficient_quota", "insufficient_quota", "You exceeded your current quota, please check your plan and billing details."), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-code"},
+		{name: "anthropic 400 credit balance too low", err: types.WithClaudeError(types.ClaudeError{Type: "invalid_request_error", Message: "Your credit balance is too low to access the Anthropic API."}, 400), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-text"},
+		{name: "plain 429", err: openAIUpstreamError(429, "rate_limit_error", "", "Rate limit reached"), category: operation_setting.UpstreamErrorRateLimit, rule: "builtin:rate-limit-code"},
+		{name: "anthropic 529 overloaded via SSE error", err: types.WithClaudeError(types.ClaudeError{Type: "overloaded_error", Message: "Overloaded"}, 500), category: operation_setting.UpstreamErrorRateLimit, rule: "builtin:rate-limit-code"},
+		{name: "model does not exist is a provider fault", err: openAIUpstreamError(400, "invalid_request_error", "", "The model `claude-opus-9` does not exist"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:model-not-found-text"},
+		{name: "model_not_found code is a provider fault", err: openAIUpstreamError(404, "invalid_request_error", "model_not_found", "The model gpt-9 does not exist or you do not have access to it."), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:model-not-found-code"},
+		{name: "plain parameter error passes through", err: openAIUpstreamError(400, "invalid_request_error", "", "Invalid value for 'temperature'"), category: operation_setting.UpstreamErrorClientError, rule: "builtin:client-4xx-status"},
+		{name: "context length exceeded", err: openAIUpstreamError(400, "invalid_request_error", "context_length_exceeded", "This model's maximum context length is 128000 tokens"), category: operation_setting.UpstreamErrorClientError, rule: "builtin:request-too-large"},
+		{name: "413 request too large", err: openAIUpstreamError(413, "", "", "request entity too large"), category: operation_setting.UpstreamErrorClientError, rule: "builtin:request-too-large-status"},
+		{name: "403 content policy beats 403 auth", err: openAIUpstreamError(403, "", "", "Your request was blocked by our content policy"), category: operation_setting.UpstreamErrorContentPolicy, rule: "builtin:content-policy-text"},
+		{name: "azure content filter code", err: openAIUpstreamError(400, "", "content_filter", "The response was filtered due to the prompt triggering Azure OpenAI's content management policy."), category: operation_setting.UpstreamErrorContentPolicy, rule: "builtin:content-policy-code"},
+		{name: "401 invalid key", err: openAIUpstreamError(401, "invalid_request_error", "invalid_api_key", "Incorrect API key provided"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-account-code"},
+		{name: "bare 403", err: openAIUpstreamError(403, "", "", "forbidden"), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:provider-auth-status"},
+		{name: "502 bad gateway", err: types.NewOpenAIError(errors.New("bad response status code 502"), types.ErrorCodeBadResponseStatusCode, 502), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:server-error-status"},
+		{name: "transport failure", err: types.NewError(errors.New("dial tcp: connection refused"), types.ErrorCodeDoRequestFailed, types.ErrOptionWithStatusCode(500)), category: operation_setting.UpstreamErrorProviderFault, rule: "builtin:transport"},
+		{name: "unknown status falls back", err: openAIUpstreamError(418, "", "", "I'm a teapot"), category: operation_setting.UpstreamErrorUnknown, rule: "fallback:unknown"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			verdict, ok := classifyUpstreamError(enforcedUpstreamErrorSetting(), nil, 22, 14, false, tc.err)
 			require.True(t, ok)
 			assert.Equal(t, tc.category, verdict.Category)
 			assert.Equal(t, tc.rule, verdict.Rule)
-			assert.Equal(t, tc.cooldown, verdict.Cooldown)
 			assert.True(t, verdict.Enforce)
 			assert.Equal(t, operation_setting.DefaultUpstreamErrorActions()[tc.category], verdict.Action)
 		})
@@ -220,45 +214,6 @@ func TestApplyUpstreamErrorFallback(t *testing.T) {
 	})
 }
 
-func TestRecordUpstreamErrorCooldownOnlyCountsEnforcedProviderFaults(t *testing.T) {
-	setupChannelHealthPostgres(t)
-	channel := newHealthTestChannel(t, 22, false)
-	previousEnabled, previousClient := common.RedisEnabled, common.RDB
-	common.RedisEnabled, common.RDB = false, nil
-	model.ResetChannelCooldownForTest()
-	t.Cleanup(func() {
-		common.RedisEnabled, common.RDB = previousEnabled, previousClient
-		model.ResetChannelCooldownForTest()
-	})
-
-	setting := enforcedUpstreamErrorSetting()
-	setting.CooldownThreshold = 2
-	fault := openAIUpstreamError(403, "", "", "insufficient balance")
-	providerFault := UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Cooldown: true, Enforce: true, ChannelID: channel.Id}
-
-	// 不计数的情况：observe、规则关了冷却、client_error、全局冷却开关关
-	recordUpstreamErrorCooldown(setting, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Cooldown: true, Enforce: false}, channel.Id, fault)
-	recordUpstreamErrorCooldown(setting, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorProviderFault, Cooldown: false, Enforce: true}, channel.Id, fault)
-	recordUpstreamErrorCooldown(setting, UpstreamErrorVerdict{Category: operation_setting.UpstreamErrorClientError, Cooldown: true, Enforce: true}, channel.Id, fault)
-	disabled := enforcedUpstreamErrorSetting()
-	disabled.CooldownEnabled = false
-	recordUpstreamErrorCooldown(disabled, providerFault, channel.Id, fault)
-	recordUpstreamErrorCooldown(setting, providerFault, channel.Id, fault)
-	assert.False(t, model.IsChannelCoolingDown(channel.Id), "only one enforced provider fault counted so far")
-
-	recordUpstreamErrorCooldown(setting, providerFault, channel.Id, fault)
-	assert.True(t, model.IsChannelCoolingDown(channel.Id))
-	events, err := model.GetChannelHealthEvents(channel.Id, 10)
-	require.NoError(t, err)
-	require.Len(t, events, 1)
-	assert.Equal(t, model.ChannelHealthEventCooldownStarted, events[0].Kind)
-	assert.Contains(t, events[0].Detail, "2 provider faults")
-
-	model.RefreshChannelCooldownSnapshot()
-	RecordUpstreamErrorCooldownSuccess(channel.Id)
-	assert.True(t, model.IsChannelCoolingDown(channel.Id), "a success clears the streak but does not end an active cooldown")
-}
-
 func TestStrictSessionBreakoutClearsBindingAndRebindsOnSuccess(t *testing.T) {
 	setting := operation_setting.GetChannelAffinitySetting()
 	previousSwitch := setting.SwitchOnSuccess
@@ -293,18 +248,14 @@ func TestStrictSessionBreakoutClearsBindingAndRebindsOnSuccess(t *testing.T) {
 	assert.Equal(t, 9, cached)
 }
 
-func TestStrictAffinitySkipsCoolingDownBindingInsteadOf503(t *testing.T) {
+// 亲和路径不命中健康暂停中的绑定渠道：strict 会话清绑定重选，而不是返回 503
+func TestStrictAffinitySkipsPausedBindingInsteadOf503(t *testing.T) {
 	setupChannelHealthPostgres(t)
-	cooling := newHealthTestChannel(t, 30, false)
+	paused := newHealthTestChannel(t, 30, true)
 	healthy := newHealthTestChannel(t, 31, false)
 	common.MemoryCacheEnabled = true
 	model.InitChannelCache()
-	previousEnabled, previousClient := common.RedisEnabled, common.RDB
-	common.RedisEnabled, common.RDB = false, nil
-	model.ResetChannelCooldownForTest()
 	t.Cleanup(func() {
-		common.RedisEnabled, common.RDB = previousEnabled, previousClient
-		model.ResetChannelCooldownForTest()
 		common.MemoryCacheEnabled = false
 		model.InitChannelCache()
 	})
@@ -313,7 +264,7 @@ func TestStrictAffinitySkipsCoolingDownBindingInsteadOf503(t *testing.T) {
 	previousAffinity := *affinity
 	t.Cleanup(func() { *affinity = previousAffinity })
 	rule := operation_setting.ChannelAffinityRule{
-		Name: "strict-cooldown", ModelRegex: []string{"^gpt-4o-mini$"},
+		Name: "strict-paused", ModelRegex: []string{"^gpt-4o-mini$"},
 		KeySources:  []operation_setting.ChannelAffinityKeySource{{Type: "request_header", Key: "X-Session"}},
 		SessionMode: "strict", IncludeRuleName: true,
 	}
@@ -325,7 +276,7 @@ func TestStrictAffinitySkipsCoolingDownBindingInsteadOf503(t *testing.T) {
 
 	cacheKey := buildChannelAffinityCacheKeySuffix(rule, "gpt-4o-mini", "default", "session-1")
 	cache := getChannelAffinityCache()
-	require.NoError(t, cache.SetWithTTL(cacheKey, cooling.Id, time.Minute))
+	require.NoError(t, cache.SetWithTTL(cacheKey, paused.Id, time.Minute))
 	t.Cleanup(func() { _, err := cache.DeleteMany([]string{cacheKey}); assert.NoError(t, err) })
 
 	newRequest := func() *gin.Context {
@@ -341,17 +292,16 @@ func TestStrictAffinitySkipsCoolingDownBindingInsteadOf503(t *testing.T) {
 	}
 	selected, selectErr := selectFor(newRequest())
 	require.Nil(t, selectErr)
-	assert.Equal(t, cooling.Id, selected.Id, "a healthy binding is honoured")
+	assert.Equal(t, paused.Id, selected.Id, "a healthy binding is honoured")
 
-	for range 3 {
-		model.RecordChannelCooldownFailure(cooling.Id, 3, time.Minute, time.Minute)
-	}
-	require.True(t, model.IsChannelCoolingDown(cooling.Id))
+	_, err = RecordChannelInferenceProbe(paused, "", ChannelHealthVerdictPermanent, ChannelHealthScopeChannel, "HTTP 401")
+	require.NoError(t, err)
+	require.True(t, model.IsChannelDispatchPaused(paused.Id))
 	selected, selectErr = selectFor(newRequest())
-	require.Nil(t, selectErr, "a strict session bound to a cooling channel is re-routed, not rejected with 503")
+	require.Nil(t, selectErr, "a strict session bound to a paused channel is re-routed, not rejected with 503")
 	require.NotNil(t, selected)
 	assert.Equal(t, healthy.Id, selected.Id)
 	_, found, err := cache.Get(cacheKey)
 	require.NoError(t, err)
-	assert.False(t, found, "the binding to the cooling channel is dropped")
+	assert.False(t, found, "the binding to the paused channel is dropped")
 }

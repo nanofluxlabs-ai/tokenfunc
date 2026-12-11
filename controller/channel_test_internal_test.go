@@ -376,6 +376,25 @@ func TestSelectChannelsForAutomaticTestAutoBanOnlyUsesEligibleChannels(t *testin
 	require.Equal(t, 3, selected[1].Id)
 }
 
+// 外部渠道的推理探测就是定时测试：任何模式下都入选，模式只约束非外部渠道；手动禁用的仍跳过
+func TestSelectChannelsForAutomaticTestAlwaysIncludesExternalChannels(t *testing.T) {
+	external := true
+	autoBanDisabled := 0
+	channels := []*model.Channel{
+		{Id: 1, Status: common.ChannelStatusEnabled},
+		{Id: 2, Status: common.ChannelStatusEnabled, IsExternal: &external, AutoBan: &autoBanDisabled},
+		{Id: 3, Status: common.ChannelStatusManuallyDisabled, IsExternal: &external},
+	}
+	for _, mode := range []string{operation_setting.ChannelTestModeScheduledAll, operation_setting.ChannelTestModeAutoBanOnly, operation_setting.ChannelTestModePassiveRecovery} {
+		ids := []int{}
+		for _, channel := range selectChannelsForAutomaticTest(channels, mode) {
+			ids = append(ids, channel.Id)
+		}
+		assert.Contains(t, ids, 2, mode)
+		assert.NotContains(t, ids, 3, mode)
+	}
+}
+
 func TestRunChannelTestWorkersHonorsConfiguredConcurrency(t *testing.T) {
 	originalInterval := common.RequestInterval
 	common.RequestInterval = 0
@@ -554,8 +573,9 @@ func TestProbeChannelEndpointReportsNetworkFailure(t *testing.T) {
 	assert.NotEmpty(t, detail)
 }
 
-// 推理探测开启后上游定时测试跳过外部渠道，被自动禁用的外部渠道要靠推理探测成功恢复（受「自动启用」开关控制）
-func TestExternalInferenceProbeReenablesAutoDisabledChannel(t *testing.T) {
+// 定时测试对外部渠道只走健康状态机：失败（含超响应时间阈值）不硬禁用、只暂停派发；
+// 成功时被自动禁用的外部渠道恢复启用（受「自动启用」开关控制）
+func TestScheduledTestHandlesExternalChannelsBySoftBlock(t *testing.T) {
 	dsn := os.Getenv("TEST_POSTGRES_DSN")
 	if dsn == "" {
 		t.Skip("TEST_POSTGRES_DSN is not configured")
@@ -568,6 +588,7 @@ func TestExternalInferenceProbeReenablesAutoDisabledChannel(t *testing.T) {
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
 	previousRedis, previousMemoryCache, previousEnable := common.RedisEnabled, common.MemoryCacheEnabled, common.AutomaticEnableChannelEnabled
+	previousDisable := common.AutomaticDisableChannelEnabled
 	previousMaster, previousRatios := common.IsMasterNode, ratio_setting.ModelRatio2JSONString()
 	// 列名常量按数据库类型在 InitLogDB 里初始化；关掉 master 标记避免顺带跑审计日志迁移
 	syncColumnNames := func() {
@@ -590,6 +611,7 @@ func TestExternalInferenceProbeReenablesAutoDisabledChannel(t *testing.T) {
 		common.IsMasterNode = previousMaster
 		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousRatios))
 		common.RedisEnabled, common.MemoryCacheEnabled, common.AutomaticEnableChannelEnabled = previousRedis, previousMemoryCache, previousEnable
+		common.AutomaticDisableChannelEnabled = previousDisable
 	})
 	require.NoError(t, db.Migrator().DropTable(tables...))
 	require.NoError(t, db.AutoMigrate(tables...))
@@ -597,16 +619,23 @@ func TestExternalInferenceProbeReenablesAutoDisabledChannel(t *testing.T) {
 
 	root := &model.User{Username: "root", Password: "password123", DisplayName: "root", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AffCode: "root", Group: "default"}
 	require.NoError(t, db.Create(root).Error)
+	var upstreamStatus atomic.Int32
+	upstreamStatus.Store(http.StatusOK)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if status := int(upstreamStatus.Load()); status != http.StatusOK {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"error":{"message":"invalid api key","type":"invalid_request_error"}}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"id":"chatcmpl-1","object":"chat.completion","created":1,"model":"gpt-4o-mini","choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`))
 	}))
 	t.Cleanup(upstream.Close)
 
-	newChannel := func(id int) *model.Channel {
+	newChannel := func(id int, status int) *model.Channel {
 		external := true
 		baseURL := upstream.URL
-		channel := &model.Channel{Id: id, Type: constant.ChannelTypeOpenAI, Key: "sk-probe", BaseURL: &baseURL, Status: common.ChannelStatusAutoDisabled,
+		channel := &model.Channel{Id: id, Type: constant.ChannelTypeOpenAI, Key: "sk-probe", BaseURL: &baseURL, Status: status,
 			Name: fmt.Sprintf("external-%d", id), Models: "gpt-4o-mini", Group: "default", IsExternal: &external}
 		require.NoError(t, channel.Insert())
 		return channel
@@ -617,15 +646,57 @@ func TestExternalInferenceProbeReenablesAutoDisabledChannel(t *testing.T) {
 		return channel.Status
 	}
 
+	// disableThreshold=1ms：非外部渠道会因超响应时间被禁用，外部渠道不受影响
+	runScheduledTest := func(channel *model.Channel) channelTestSummary {
+		return testChannelForHealthCheck(context.Background(), channel, root.Id, true, 1)
+	}
+
 	common.AutomaticEnableChannelEnabled = false
-	disabled := newChannel(1)
-	ok, _ := probeChannelInference(context.Background(), disabled, root.Id)
-	require.True(t, ok)
+	disabled := newChannel(1, common.ChannelStatusAutoDisabled)
+	summary := runScheduledTest(disabled)
+	assert.Equal(t, 1, summary.Succeeded)
 	assert.Equal(t, common.ChannelStatusAutoDisabled, statusOf(disabled.Id), "未开启自动启用时只记健康态，不改 status")
 
 	common.AutomaticEnableChannelEnabled = true
-	recovered := newChannel(2)
-	ok, _ = probeChannelInference(context.Background(), recovered, root.Id)
-	require.True(t, ok)
+	recovered := newChannel(2, common.ChannelStatusAutoDisabled)
+	summary = runScheduledTest(recovered)
+	assert.Equal(t, 1, summary.Enabled)
 	assert.Equal(t, common.ChannelStatusEnabled, statusOf(recovered.Id))
+
+	common.AutomaticDisableChannelEnabled = true
+	upstreamStatus.Store(http.StatusUnauthorized)
+	broken := newChannel(3, common.ChannelStatusEnabled)
+	summary = runScheduledTest(broken)
+	assert.Equal(t, 1, summary.Failed)
+	assert.Zero(t, summary.Disabled)
+	assert.Equal(t, common.ChannelStatusEnabled, statusOf(broken.Id), "外部渠道不走上游硬禁用")
+	state, err := model.GetChannelHealthState(broken.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth, "401 是永久故障，状态机立即暂停派发")
+	assert.True(t, state.DispatchPaused)
+
+	// 定向复探：活性探针之后只复测被屏蔽的模型，最久没测的优先，每轮受上限约束；复测成功即恢复该模型
+	upstreamStatus.Store(http.StatusOK)
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o-mini":0.075,"good":0.1,"bad":0.1,"worse":0.1}`))
+	setting := operation_setting.GetMonitorSetting()
+	previousLimit := setting.ExternalChannelModelReprobesPerRound
+	setting.ExternalChannelModelReprobesPerRound = 1
+	t.Cleanup(func() { setting.ExternalChannelModelReprobesPerRound = previousLimit })
+	external, baseURL, testModel := true, upstream.URL, "good"
+	multi := &model.Channel{Id: 4, Type: constant.ChannelTypeOpenAI, Key: "sk-probe", BaseURL: &baseURL, Status: common.ChannelStatusEnabled,
+		Name: "external-multi", Models: "good,bad,worse", Group: "default", IsExternal: &external, TestModel: &testModel}
+	require.NoError(t, multi.Insert())
+	now := common.GetTimestamp()
+	for modelName, lastProbe := range map[string]int64{"bad": now, "worse": now - 600} {
+		require.NoError(t, model.SaveChannelHealthState(&model.ChannelHealthState{
+			ChannelId: multi.Id, Model: modelName, ApiHealth: model.ChannelHealthUnknown, InferenceHealth: model.ChannelHealthFailed,
+			InferenceFailCount: 2, LastInferenceProbeAt: lastProbe, FailedSince: lastProbe,
+		}))
+	}
+	summary = runScheduledTest(multi)
+	assert.Equal(t, 1, summary.Tested, "summary 只统计活性探针")
+	assert.False(t, model.IsChannelModelDispatchPaused(multi.Id, "worse"), "最久没测的 worse 先被复探并恢复")
+	assert.True(t, model.IsChannelModelDispatchPaused(multi.Id, "bad"), "受每轮上限 1 约束，bad 本轮没测")
+	runScheduledTest(multi)
+	assert.False(t, model.IsChannelModelDispatchPaused(multi.Id, "bad"), "下一轮轮到 bad")
 }

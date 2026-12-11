@@ -93,7 +93,7 @@ import {
   formatChannelBalanceSummary,
   getChannelBalanceUsedPercent,
 } from '../lib/channel-balance'
-import { isDispatchPaused, pausedHealthDimensions } from '../lib/channel-health'
+import { isDispatchPaused, pausedChannelModels } from '../lib/channel-health'
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
 import { ChannelBalanceDetails } from './channel-balance-details'
@@ -1082,7 +1082,6 @@ export function useChannelsColumns(
           // TokenFunc 二开：外部渠道健康探测失败 → 已启用但暂停派发（不改 status）
           if (status === 1 && isDispatchPaused(channel)) {
             const state = channel.health_state
-            const dimensions = pausedHealthDimensions(state)
             return (
               <TooltipProvider delay={100}>
                 <Tooltip>
@@ -1101,22 +1100,12 @@ export function useChannelsColumns(
                           'The channel stays enabled but is skipped by dispatch until its probes recover.'
                         )}
                       </div>
-                      {dimensions.includes('api') && (
-                        <div className='wrap-anywhere'>
-                          {t('API probe failed')}
-                          {state?.last_api_error
-                            ? `: ${state.last_api_error}`
-                            : ''}
-                        </div>
-                      )}
-                      {dimensions.includes('inference') && (
-                        <div className='wrap-anywhere'>
-                          {t('Inference probe failed')}
-                          {state?.last_inference_error
-                            ? `: ${state.last_inference_error}`
-                            : ''}
-                        </div>
-                      )}
+                      <div className='wrap-anywhere'>
+                        {t('Inference probe failed')}
+                        {state?.last_inference_error
+                          ? `: ${state.last_inference_error}`
+                          : ''}
+                      </div>
                     </div>
                   </TooltipContent>
                 </Tooltip>
@@ -1209,15 +1198,24 @@ export function useChannelsColumns(
         cell: ({ row }) => {
           const models = row.getValue('models') as string
           const modelArray = parseModelsList(models)
+          // TokenFunc 二开：在该渠道上被屏蔽的模型用警示色，原因见名称下方的「模型暂停」徽标
+          const paused = new Set(
+            pausedChannelModels(row.original).map((state) => state.model)
+          )
           return (
             <BadgeListCell
               items={modelArray.map((model) => (
                 <StatusBadge
                   key={model}
                   label={model}
-                  variant='neutral'
+                  variant={paused.has(model) ? 'warning' : 'neutral'}
                   size='sm'
                   className='font-mono'
+                  aria-label={
+                    paused.has(model)
+                      ? t('{{model}} is paused on this channel', { model })
+                      : undefined
+                  }
                 />
               ))}
             />

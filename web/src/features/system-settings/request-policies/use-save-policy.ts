@@ -10,7 +10,8 @@ export function useSavePolicy() {
   const client = useQueryClient()
   const { t } = useTranslation()
   return useMutation({
-    mutationFn: savePolicyConfig,
+    // 显式只传 options：TanStack Query 会给 mutationFn 传第二个参数（上下文），不能落到 expected 上
+    mutationFn: (options: Record<string, string>) => savePolicyConfig(options),
     onSuccess: (data, options) => {
       client.setQueryData(['request-policy'], data)
       void client.invalidateQueries({ queryKey: ['system-options'] })

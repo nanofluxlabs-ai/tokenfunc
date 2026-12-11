@@ -1,0 +1,217 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { api } from '@/lib/api'
+
+import { SettingsPageProvider } from '../../components/settings-page-context'
+import { TraceSection } from '../trace/trace-section'
+
+const CAPTURES_KEY = 'trace_setting.debug_captures'
+const LAST_REQUEST_ID = '202612110551076247729778268d9d6vhm8C3dE'
+const nowSeconds = () => Math.floor(Date.now() / 1000)
+
+let client: QueryClient
+let currentOptions: Record<string, string>
+
+function baseOptions(): Record<string, string> {
+  return {
+    'trace_setting.request_header_allowlist': 'User-Agent',
+    'trace_setting.upstream_response_header_allowlist': '',
+    'trace_setting.record_upstream_header_names': 'true',
+    'trace_setting.skeleton_mode': 'errors',
+    [CAPTURES_KEY]: JSON.stringify([
+      {
+        id: 'cap-user',
+        channel_id: 0,
+        user_id: 22,
+        token_id: 0,
+        reason: 'stop truncation',
+        created_by: 1,
+        created_at: nowSeconds() - 60,
+        expires_at: nowSeconds() + 3600,
+      },
+      {
+        id: 'cap-channel',
+        channel_id: 34,
+        user_id: 0,
+        token_id: 0,
+        reason: 'whole channel',
+        created_by: 1,
+        created_at: nowSeconds() - 60,
+        expires_at: nowSeconds() + 3600,
+      },
+    ]),
+  }
+}
+
+beforeEach(() => {
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  currentOptions = baseOptions()
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (url.endsWith('/debug_captures/progress')) {
+      return {
+        data: {
+          success: true,
+          data: {
+            'cap-user': {
+              count: 37,
+              last_request_id: LAST_REQUEST_ID,
+              last_at: nowSeconds(),
+              skipped: 0,
+              dropped: 2,
+            },
+          },
+        },
+      }
+    }
+    if (url === '/api/channel') {
+      return {
+        data: {
+          success: true,
+          data: { items: [{ id: 34, name: 'glm tokenwoo' }], total: 1 },
+        },
+      }
+    }
+    return { data: { success: true, data: { options: currentOptions } } }
+  })
+  vi.spyOn(api, 'patch').mockImplementation(async (_url, request) => {
+    currentOptions = {
+      ...currentOptions,
+      ...(request as { options: Record<string, string> }).options,
+    }
+    return { data: { success: true, data: { options: currentOptions } } }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  client.clear()
+  vi.restoreAllMocks()
+})
+
+function Workspace() {
+  const [container, setContainer] = useState<HTMLDivElement | null>(null)
+  return (
+    <>
+      <div ref={setContainer} />
+      <SettingsPageProvider actionsContainer={container}>
+        <TraceSection />
+      </SettingsPageProvider>
+    </>
+  )
+}
+
+async function show() {
+  render(
+    <QueryClientProvider client={client}>
+      <Workspace />
+    </QueryClientProvider>
+  )
+  return screen.findByRole('table', { name: 'Capture tasks' })
+}
+
+function lastPatch() {
+  const lastCall = vi.mocked(api.patch).mock.calls.at(-1)
+  if (!lastCall) throw new Error('no PATCH request was sent')
+  return lastCall[1] as {
+    options: Record<string, string>
+    expected?: Record<string, string>
+  }
+}
+
+it('stopping a task saves it expired now and sends the original value for conflict detection', async () => {
+  const table = await show()
+  const original = currentOptions[CAPTURES_KEY]
+  const row = within(table).getByText('stop truncation').closest('tr')
+  if (!row) throw new Error('task row not found')
+  await userEvent.click(within(row).getByRole('button', { name: 'Stop' }))
+
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+  const request = lastPatch()
+  expect(request.expected).toEqual({ [CAPTURES_KEY]: original })
+  const saved = JSON.parse(request.options[CAPTURES_KEY]) as Array<{
+    id: string
+    expires_at: number
+  }>
+  const stopped = saved.find((item) => item.id === 'cap-user')
+  expect(stopped?.expires_at).toBeLessThanOrEqual(nowSeconds())
+  expect(saved.find((item) => item.id === 'cap-channel')?.expires_at).toBe(
+    JSON.parse(original)[1].expires_at
+  )
+})
+
+it('shows progress and marks a channel-only task as capturing all users', async () => {
+  const table = await show()
+  const channelRow = within(table).getByText('whole channel').closest('tr')
+  if (!channelRow) throw new Error('channel row not found')
+  expect(
+    await within(channelRow).findByText('#34 glm tokenwoo')
+  ).toBeInTheDocument()
+  expect(within(channelRow).getByText('All users')).toBeInTheDocument()
+
+  const userRow = within(table).getByText('stop truncation').closest('tr')
+  if (!userRow) throw new Error('user row not found')
+  expect(await within(userRow).findByText('37')).toBeInTheDocument()
+  expect(
+    within(userRow).getByText(LAST_REQUEST_ID.slice(-12))
+  ).toBeInTheDocument()
+})
+
+it('invalid JSON blocks switching back to the visual editor and saving', async () => {
+  await show()
+  await userEvent.click(screen.getByRole('tab', { name: 'JSON' }))
+  const editor = screen.getByRole('textbox', { name: 'Capture tasks JSON' })
+  // 编辑器监听 input 事件
+  fireEvent.input(editor, { target: { value: '[{"id":"x"' } })
+  const alert = await screen.findByRole('alert')
+  expect(within(alert).getByText('Invalid JSON')).toBeInTheDocument()
+
+  expect(
+    screen.getByRole('button', { name: 'Save capture tasks' })
+  ).toBeDisabled()
+  await userEvent.click(screen.getByRole('tab', { name: 'Visual' }))
+  expect(
+    screen.queryByRole('table', { name: 'Capture tasks' })
+  ).not.toBeInTheDocument()
+  expect(api.patch).not.toHaveBeenCalled()
+})
+
+it('saving the skeleton mode writes only that option', async () => {
+  await show()
+  await userEvent.click(screen.getByRole('radio', { name: /All attempts/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+  expect(lastPatch()).toEqual({
+    options: { 'trace_setting.skeleton_mode': 'all' },
+  })
+})

@@ -501,6 +501,9 @@ const AUDIT_TEMPLATES: Record<string, string> = {
   'user.oauth_unbind': 'Removed an OAuth binding for the user',
   // System settings
   'option.update': 'Updated system setting {{key}}',
+  // TokenFunc 二开：调用追踪抓包任务
+  'trace.debug_capture.update':
+    'Updated debug capture tasks: created {{created}}, changed {{changed}}, stopped {{stopped}}',
   'option.passkey_domains':
     'Updated Passkey domains: removed {{domains}}; affected {{known}}; unknown {{unknown}}',
   'option.passkey_domains_confirmed':

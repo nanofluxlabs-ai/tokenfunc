@@ -20,6 +20,11 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { handleServerError } from '@/lib/handle-server-error'
+import {
+  DEFAULT_UPSTREAM_REQUEST_ID_HEADERS,
+  invalidHeaderNames as invalidTraceHeaderNames,
+  normalizeHeaderList,
+} from '@/lib/trace-setting'
 
 import {
   SettingsControlGroup,
@@ -35,6 +40,7 @@ import {
   DEFAULT_RESPONSE_HEADER_ALLOWLIST,
   type ResponseBodySettings,
   type ResponseHeaderSettings,
+  type TraceHeaderSettings,
 } from './defaults'
 import { useSavePolicy } from './use-save-policy'
 
@@ -44,6 +50,9 @@ const BODY_ENABLED_KEY = 'response_body_setting.filter_enabled' as const
 const STRIP_FIELDS_KEY = 'response_body_setting.strip_fields' as const
 const RESTORE_MODEL_KEY = 'response_body_setting.restore_model_name' as const
 const REPLACE_ID_KEY = 'response_body_setting.replace_response_id' as const
+// TokenFunc 二开：提取上游请求 ID 的头名（写入日志 upstream_request_id）
+const UPSTREAM_ID_HEADERS_KEY =
+  'trace_setting.upstream_request_id_headers' as const
 // 与后端 ParseStripFields 一致：点分段、不允许空段；# 开头为注释
 const STRIP_FIELD_PATH = /^[^.\s]+(\.[^.\s]+)*$/
 // RFC 7230 token 字符；与后端按换行 / 逗号切分后逐项 trim 的解析一致
@@ -88,10 +97,13 @@ type NormalizedValues = {
   [STRIP_FIELDS_KEY]: string
   [RESTORE_MODEL_KEY]: boolean
   [REPLACE_ID_KEY]: boolean
+  [UPSTREAM_ID_HEADERS_KEY]: string
 }
 
 type ResponseHeadersSectionProps = {
-  defaultValues: ResponseHeaderSettings & ResponseBodySettings
+  defaultValues: ResponseHeaderSettings &
+    ResponseBodySettings &
+    TraceHeaderSettings
 }
 
 export function ResponseHeadersSection({
@@ -128,6 +140,17 @@ export function ResponseHeadersSection({
         }),
         restore_model_name: z.boolean(),
         replace_response_id: z.boolean(),
+        upstream_id_headers: z.string().superRefine((value, ctx) => {
+          const invalid = invalidTraceHeaderNames(value, false)
+          if (invalid.length > 0) {
+            ctx.addIssue({
+              code: 'custom',
+              message: t('Invalid header name: {{names}}', {
+                names: invalid.join(', '),
+              }),
+            })
+          }
+        }),
       }),
     [t]
   )
@@ -144,6 +167,9 @@ export function ResponseHeadersSection({
       ),
       restore_model_name: defaultValues[RESTORE_MODEL_KEY] ?? true,
       replace_response_id: defaultValues[REPLACE_ID_KEY] ?? false,
+      upstream_id_headers: (
+        defaultValues[UPSTREAM_ID_HEADERS_KEY] ?? ''
+      ).replaceAll('\r\n', '\n'),
     }),
     [defaultValues]
   )
@@ -154,6 +180,7 @@ export function ResponseHeadersSection({
     [STRIP_FIELDS_KEY]: normalizeStripFields(values.strip_fields),
     [RESTORE_MODEL_KEY]: values.restore_model_name,
     [REPLACE_ID_KEY]: values.replace_response_id,
+    [UPSTREAM_ID_HEADERS_KEY]: normalizeHeaderList(values.upstream_id_headers),
   })
   const baselineRef = useRef<NormalizedValues>(normalize(formDefaults))
   const form = useForm<FormValues>({
@@ -182,6 +209,7 @@ export function ResponseHeadersSection({
       baselineRef.current = normalized
       form.setValue('allowlist', normalized[ALLOWLIST_KEY])
       form.setValue('strip_fields', normalized[STRIP_FIELDS_KEY])
+      form.setValue('upstream_id_headers', normalized[UPSTREAM_ID_HEADERS_KEY])
     } catch (error) {
       handleServerError(error)
     }
@@ -279,6 +307,47 @@ export function ResponseHeadersSection({
                   <FormDescription>
                     {t(
                       'One header name per line, case-insensitive. Keep Content-Type; X-Reasoning-Included and X-Codex-Turn-State are required by Codex CLI.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='upstream_id_headers'
+              render={({ field }) => (
+                <FormItem>
+                  <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <FormLabel>{t('Upstream request ID headers')}</FormLabel>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='sm'
+                      onClick={() =>
+                        form.setValue(
+                          'upstream_id_headers',
+                          DEFAULT_UPSTREAM_REQUEST_ID_HEADERS,
+                          { shouldDirty: true, shouldValidate: true }
+                        )
+                      }
+                    >
+                      {t('Restore defaults')}
+                    </Button>
+                  </div>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={4}
+                      spellCheck={false}
+                      className='font-mono text-xs'
+                      placeholder='X-Oneapi-Request-Id'
+                      aria-label={t('Upstream request ID headers')}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      "One header name per line, tried in order. The first non-empty value is saved as the log's upstream request ID for tracing with the provider. These headers are never returned to clients unless allowed above. Channels can override the list."
                     )}
                   </FormDescription>
                   <FormMessage />

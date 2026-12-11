@@ -222,15 +222,23 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
           if (!open) setEstimate(null)
         }}
         title={t('Capture all traffic of this channel?')}
-        desc={t(
-          'In the last 24 hours this channel served about {{requests}} requests from {{users}} users. The raw content of every request will be captured until the task expires.',
-          { requests: estimate?.requests ?? 0, users: estimate?.users ?? 0 }
-        )}
+        desc={
+          estimate && estimate.requests >= 0
+            ? t(
+                'In the last 24 hours this channel served about {{requests}} requests from {{users}} users. The raw content of every request will be captured until the task expires.',
+                { requests: estimate.requests, users: estimate.users }
+              )
+            : t(
+                'The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.'
+              )
+        }
         confirmText={t('Capture')}
         destructive
         isLoading={busy}
         handleConfirm={() => {
-          const confirmed = estimate ?? undefined
+          // 估算失败（-1）时不把无效数字写进任务
+          const confirmed =
+            estimate && estimate.requests >= 0 ? estimate : undefined
           setEstimate(null)
           void create(confirmed)
         }}

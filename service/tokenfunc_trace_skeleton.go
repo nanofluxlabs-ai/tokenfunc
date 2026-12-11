@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -148,6 +149,15 @@ func newSkeletonRecord(c *gin.Context, info *relaycommon.RelayInfo, req *http.Re
 	}
 	if value, ok := c.Get(common.KeyBodyStorage); ok {
 		rec.downStorage, _ = value.(common.BodyStorage)
+	}
+	// 渠道 header_override 可能把密钥放进自定义头或 URL：出现渠道密钥原文的一律替换
+	if info != nil {
+		if secrets := appendChannelSecrets(nil, info.ApiKey); len(secrets) > 0 {
+			rec.url = scrubSecrets(rec.url, secrets)
+			for name, value := range rec.headers {
+				rec.headers[name] = scrubSecrets(value, secrets)
+			}
+		}
 	}
 	return rec
 }
@@ -496,32 +506,88 @@ func collectNumericLeaves(value gjson.Result, prefix string, out map[string]any)
 	})
 }
 
-// emitSkeleton 组装 down / up / resp 三段并写系统日志
+// skeletonJob 交给后台协程的骨架素材：请求体已在请求协程里取好，后台只做解析、序列化与写日志
+type skeletonJob struct {
+	rec      *skeletonRecord
+	shape    responseShape
+	upBody   []byte
+	upOK     bool
+	downBody []byte
+	downOK   bool
+	latency  int64
+}
+
+const (
+	skeletonWorkers   = 2
+	skeletonQueueSize = 256
+)
+
+var (
+	skeletonQueue     chan *skeletonJob
+	skeletonStartOnce sync.Once
+	// skeletonDropped 后台队列满时丢弃的骨架数（只做观测）
+	skeletonDropped atomic.Int64
+	// skeletonPending 已入队尚未写完的骨架数（测试据此等待）
+	skeletonPending atomic.Int64
+)
+
+// emitSkeleton 在请求协程里只做必须同步的部分：取上游请求体（经 GetBody 重读，请求体存储会在请求结束时关闭）
+// 与下游请求体的只读引用；解析形态、序列化与写日志交给后台，避免拖慢客户端拿到响应。
 func emitSkeleton(rec *skeletonRecord, shape *responseShape) {
+	job := &skeletonJob{rec: rec, shape: *shape, latency: time.Since(rec.start).Milliseconds()}
+	if rec.upGetBody != nil {
+		if reader, err := rec.upGetBody(); err == nil {
+			job.upBody, _ = io.ReadAll(io.LimitReader(reader, skeletonBodyMax+1))
+			_ = reader.Close()
+			job.upOK = true
+		}
+	}
+	if rec.downStorage != nil && (!rec.downStorage.IsDisk() || rec.downStorage.Size() <= skeletonBodyMax) {
+		// 内存存储返回只读切片且关闭时不清空底层数组，后台读取安全
+		if body, err := rec.downStorage.Bytes(); err == nil {
+			job.downBody, job.downOK = body, true
+		}
+	}
+	skeletonStartOnce.Do(func() {
+		skeletonQueue = make(chan *skeletonJob, skeletonQueueSize)
+		for range skeletonWorkers {
+			go runSkeletonWorker()
+		}
+	})
+	skeletonPending.Add(1)
+	select {
+	case skeletonQueue <- job:
+	default:
+		skeletonPending.Add(-1)
+		skeletonDropped.Add(1)
+	}
+}
+
+func runSkeletonWorker() {
+	for job := range skeletonQueue {
+		writeSkeleton(job)
+		skeletonPending.Add(-1)
+	}
+}
+
+// writeSkeleton 组装 down / up / resp 三段并写系统日志
+func writeSkeleton(job *skeletonJob) {
 	defer func() {
 		if r := recover(); r != nil {
 			common.SysError(fmt.Sprintf("trace skeleton recovered from panic: %v", r))
 		}
 	}()
-	skeleton := map[string]any{"resp": shape.toMap(rec.status)}
-	var up map[string]any
-	if rec.upGetBody != nil {
-		if reader, err := rec.upGetBody(); err == nil {
-			body, _ := io.ReadAll(io.LimitReader(reader, skeletonBodyMax+1))
-			_ = reader.Close()
-			up = RequestShape(body, rec.upProtocol)
-		}
-	}
-	if up == nil {
-		up = map[string]any{"protocol": rec.upProtocol, "body": "unavailable"}
+	rec := job.rec
+	skeleton := map[string]any{"resp": job.shape.toMap(rec.status)}
+	up := map[string]any{"protocol": rec.upProtocol, "body": "unavailable"}
+	if job.upOK {
+		up = RequestShape(job.upBody, rec.upProtocol)
 	}
 	skeleton["up"] = up
-	if rec.downStorage != nil && (!rec.downStorage.IsDisk() || rec.downStorage.Size() <= skeletonBodyMax) {
-		if body, err := rec.downStorage.Bytes(); err == nil {
-			down := RequestShape(body, rec.downProtocol)
-			if !shapesEqualIgnoringProtocol(down, up) {
-				skeleton["down"] = down
-			}
+	if job.downOK {
+		down := RequestShape(job.downBody, rec.downProtocol)
+		if !shapesEqualIgnoringProtocol(down, up) {
+			skeleton["down"] = down
 		}
 	}
 	encoded := fitSkeleton(skeleton)
@@ -536,7 +602,7 @@ func emitSkeleton(rec *skeletonRecord, shape *responseShape) {
 		"up_header_names":     rec.headerNames,
 		"is_stream":           rec.isStream,
 		"status":              rec.status,
-		"latency_ms":          time.Since(rec.start).Milliseconds(),
+		"latency_ms":          job.latency,
 		"skeleton":            encoded,
 	}
 	if len(rec.headers) > 0 {

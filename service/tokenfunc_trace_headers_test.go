@@ -94,7 +94,8 @@ func TestTraceAdminInfoRecordsHeaderMetadata(t *testing.T) {
 	c.Request.Header.Set("Anthropic-Beta", "claude-code-20250219")
 	c.Request.Header.Set("X-Stainless-Os", "MacOS")
 	c.Request.Header.Set("X-Api-Key", "sk-secret")
-	c.Request.Header.Set("X-Custom-Secret", "not-allowlisted")
+	c.Request.Header.Set("X-Custom-Secret", "vendor-secret-value")
+	c.Request.Header.Set("X-Custom-Note", "not-allowlisted")
 
 	// 第一次尝试拿到上游 ID 后，第二次尝试连接失败：不能沿用上一次的值
 	upstream := http.Header{}
@@ -123,6 +124,8 @@ func TestTraceAdminInfoRecordsHeaderMetadata(t *testing.T) {
 		"anthropic-beta": "claude-code-20250219",
 		"x-stainless-os": "MacOS",
 		"x-api-key":      "present",
+		// 头名含 secret / token / key 等关键词即按凭据处理，只记存在；不在白名单的普通头不记
+		"x-custom-secret": "present",
 	}, trace["req_headers"])
 	assert.Equal(t, []string{"content-type", "set-cookie", "x-oneapi-request-id", "x-ratelimit-remaining"}, trace["up_header_names"])
 	assert.Equal(t, map[string]string{"x-ratelimit-remaining": "99", "set-cookie": "present"}, trace["up_headers"])

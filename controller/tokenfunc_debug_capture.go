@@ -16,32 +16,43 @@ import (
 
 const errRequestPolicyConflict = "The configuration was modified by someone else. Please refresh and try again."
 
-// prepareRequestPolicyUpdate 保存请求策略前调用：
-//   - expected 是客户端编辑时看到的原值，与当前值不一致即拒绝（抓包任务整组存一个选项，防止并发覆盖）；
-//   - 抓包任务做依赖当前时间的校验（有效期 ≤ 24h、生效 ≤ 20 个）并剔除已过期任务。
+// prepareRequestPolicyUpdate 保存请求策略前调用，处理抓包任务：
+//   - 必须带 expected 原值（任务整组存一个选项，缺了就可能整批覆盖别人的修改）；比对在写入事务里加行锁完成；
+//   - 依赖当前时间的校验（有效期 ≤ 24h、生效 ≤ 20 个）并剔除已过期任务；
+//   - 创建人与创建时间由服务端打戳：新任务记当前管理员与当前时间，已有任务沿用原值，客户端提交的值一律忽略。
 //
 // 返回保存成功后要写的审计参数（无抓包任务变更时为 nil）。
 func prepareRequestPolicyUpdate(c *gin.Context, options, expected map[string]string) (map[string]any, bool) {
-	current := model.CurrentRequestPolicy().Options
-	for key, value := range expected {
-		if current[key] != value {
-			c.JSON(http.StatusConflict, gin.H{"success": false, "message": errRequestPolicyConflict})
-			return nil, false
-		}
-	}
 	value, ok := options[trace_setting.OptionKeyDebugCaptures]
 	if !ok {
 		return nil, true
 	}
-	normalized, err := trace_setting.PrepareDebugCapturesForSave(value, time.Now())
+	original, hasExpected := expected[trace_setting.OptionKeyDebugCaptures]
+	if !hasExpected {
+		common.ApiErrorT(c, "Saving capture tasks requires the value you started editing from. Please refresh and try again.")
+		return nil, false
+	}
+	now := time.Now()
+	normalized, err := trace_setting.PrepareDebugCapturesForSave(value, now)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return nil, false
 	}
-	options[trace_setting.OptionKeyDebugCaptures] = normalized
-	before, _ := trace_setting.ParseDebugCaptures(current[trace_setting.OptionKeyDebugCaptures])
+	before, _ := trace_setting.ParseDebugCaptures(original)
 	after, _ := trace_setting.ParseDebugCaptures(normalized)
-	return auditDebugCaptureChanges(before, after, time.Now()), true
+	after = trace_setting.StampDebugCaptures(after, before, c.GetInt("id"), now)
+	encoded, err := common.Marshal(after)
+	if err != nil {
+		common.ApiError(c, err)
+		return nil, false
+	}
+	options[trace_setting.OptionKeyDebugCaptures] = string(encoded)
+	return auditDebugCaptureChanges(before, after, now), true
+}
+
+// writeRequestPolicyConflict 保存冲突（库中当前值与 expected 不一致）返回 409
+func writeRequestPolicyConflict(c *gin.Context) {
+	c.JSON(http.StatusConflict, gin.H{"success": false, "message": errRequestPolicyConflict})
 }
 
 // auditDebugCaptureChanges 按任务 id 对比：新建 / 修改 / 停止（含提前停止与到期清理）
@@ -116,8 +127,9 @@ func GetDebugCaptureEstimate(c *gin.Context) {
 	}
 	requests, users, err := model.EstimateChannelTraffic(channelID, time.Now())
 	if err != nil {
-		common.ApiError(c, err)
-		return
+		// 估算超时或失败不阻断创建：返回 -1，界面提示「无法估算」后仍可确认
+		common.SysLog(common.LogText("debug capture estimate failed: channel_id=%d, error=%v", channelID, err))
+		requests, users = -1, -1
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": trace_setting.DebugCaptureEstimate{Requests: requests, Users: users}})
 }

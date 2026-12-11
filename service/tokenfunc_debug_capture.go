@@ -1,11 +1,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -132,9 +134,11 @@ type captureSession struct {
 	requestID  string
 	candidates []trace_setting.DebugCapture
 	hits       map[string]struct{}
-	slot       bool
-	skipped    bool
-	writer     *captureWriter
+	// secrets 本请求命中过的渠道密钥片段，写出前从所有段里替换掉
+	secrets []string
+	slot    bool
+	skipped bool
+	writer  *captureWriter
 }
 
 var captureInflight atomic.Int64
@@ -227,13 +231,17 @@ func captureAttempt(c *gin.Context, info *relaycommon.RelayInfo, req *http.Reque
 		return
 	}
 	attempt := c.GetInt(ginKeyUpstreamAttempt)
-	base := captureJobBase{ids: ids, requestID: session.requestID, attempt: attempt, channelID: info.ChannelId}
+	session.secrets = appendChannelSecrets(session.secrets, info.ApiKey)
+	base := captureJobBase{ids: ids, requestID: session.requestID, attempt: attempt, channelID: info.ChannelId, secrets: session.secrets}
 
 	if req != nil {
 		upReq := base
 		upReq.part = "up_req"
 		upReq.meta = map[string]any{"method": req.Method, "upstream_url": sanitizeTraceURL(req), "headers": maskedHeaders(req.Header)}
-		if req.GetBody != nil {
+		if req.GetBody == nil {
+			// multipart 或不可重放的请求体：拿不到原文，明确标注，避免被误读成空请求体
+			upReq.meta["body"] = "unavailable"
+		} else {
 			if reader, err := req.GetBody(); err == nil {
 				buffer := &headTail{}
 				_, _ = io.Copy(buffer, io.LimitReader(reader, captureReadMax))
@@ -272,7 +280,7 @@ func FinishDebugCapture(c *gin.Context, session *captureSession) {
 		return
 	}
 	ids := session.hitIDs()
-	base := captureJobBase{ids: ids, requestID: session.requestID}
+	base := captureJobBase{ids: ids, requestID: session.requestID, secrets: session.secrets}
 
 	downReq := base
 	downReq.part = "down_req"
@@ -298,14 +306,24 @@ func FinishDebugCapture(c *gin.Context, session *captureSession) {
 	recordCaptureHit(ids, session.requestID)
 }
 
-// maskedHeaders 头部转成小写键的 map，凭据类头只记「存在」
+// captureMaxHeaders 每段最多记录的头个数（按名字排序取前若干），保证首行不超长
+const captureMaxHeaders = 40
+
+// maskedHeaders 头部转成小写键的 map，凭据类头只记「存在」，值截断，个数封顶
 func maskedHeaders(header http.Header) map[string]string {
-	out := make(map[string]string, len(header))
+	names := make([]string, 0, len(header))
 	for name, values := range header {
-		if len(values) == 0 {
-			continue
+		if len(values) > 0 {
+			names = append(names, name)
 		}
-		out[strings.ToLower(name)] = traceHeaderValue(name, strings.Join(values, ", "))
+	}
+	slices.Sort(names)
+	if len(names) > captureMaxHeaders {
+		names = names[:captureMaxHeaders]
+	}
+	out := make(map[string]string, len(names))
+	for _, name := range names {
+		out[strings.ToLower(name)] = traceHeaderValue(name, strings.Join(header[name], ", "))
 	}
 	return out
 }
@@ -400,6 +418,7 @@ func (t *captureTee) Close() error {
 
 type captureJobBase struct {
 	ids       []string
+	secrets   []string
 	requestID string
 	attempt   int
 	channelID int
@@ -512,13 +531,14 @@ func processCaptureJob(job captureJob, windowStart *time.Time, windowBytes *int6
 	writeCaptureJob(job.capture)
 }
 
-// writeCaptureJob 把一段拆成若干 ≤ captureLineMax 的日志行写出
+// writeCaptureJob 把一段拆成若干 ≤ captureLineMax 的日志行写出；写出前替换掉渠道密钥原文
 func writeCaptureJob(job *captureJobBase) {
 	defer func() {
 		if r := recover(); r != nil {
 			common.SysError(fmt.Sprintf("debug capture writer recovered from panic: %v", r))
 		}
 	}()
+	scrubCaptureJob(job)
 	type piece struct {
 		segment string
 		data    []byte
@@ -596,7 +616,14 @@ func fieldSplit(fields map[string]any, side string) string {
 	return side
 }
 
+// emitCaptureLine 写一行；序列化后仍超长（头部过多 / 过长）时去掉 headers 字段再写，保证不被容器日志切行
 func emitCaptureLine(fields map[string]any) {
+	if _, ok := fields["headers"]; ok {
+		if encoded, err := common.Marshal(fields); err == nil && len(encoded) > captureLineMax {
+			delete(fields, "headers")
+			fields["headers_omitted"] = true
+		}
+	}
 	logger.LogEvent(context.Background(), debugCaptureEvent, fields)
 }
 
@@ -606,6 +633,60 @@ func cloneFields(fields map[string]any) map[string]any {
 		out[k] = v
 	}
 	return out
+}
+
+// ---------------- 密钥擦除 ----------------
+
+// captureSecretMinLength 短于该长度的片段不当作密钥擦除，避免误伤正常内容
+const captureSecretMinLength = 8
+
+// appendChannelSecrets 收集渠道密钥及其组成片段（AK|SK、多段 JSON 凭据等以常见分隔符拆开）
+func appendChannelSecrets(secrets []string, key string) []string {
+	key = strings.TrimSpace(key)
+	if len(key) < captureSecretMinLength {
+		return secrets
+	}
+	candidates := []string{key}
+	candidates = append(candidates, strings.FieldsFunc(key, func(r rune) bool {
+		return strings.ContainsRune("|,:;\n\t \"{}", r)
+	})...)
+	for _, candidate := range candidates {
+		if len(candidate) >= captureSecretMinLength && !slices.Contains(secrets, candidate) {
+			secrets = append(secrets, candidate)
+		}
+	}
+	// 先替换长的，避免短片段先替换后长串匹配不上
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
+	return secrets
+}
+
+// scrubCaptureJob 在头值、URL 与正文头尾里把渠道密钥替换成 ***（防止 header_override 等把进货密钥带进日志）
+func scrubCaptureJob(job *captureJobBase) {
+	if len(job.secrets) == 0 {
+		return
+	}
+	for _, secret := range job.secrets {
+		needle := []byte(secret)
+		job.body.head = bytes.ReplaceAll(job.body.head, needle, []byte("***"))
+		job.body.tail = bytes.ReplaceAll(job.body.tail, needle, []byte("***"))
+	}
+	for key, value := range job.meta {
+		switch v := value.(type) {
+		case string:
+			job.meta[key] = scrubSecrets(v, job.secrets)
+		case map[string]string:
+			for name, headerValue := range v {
+				v[name] = scrubSecrets(headerValue, job.secrets)
+			}
+		}
+	}
+}
+
+func scrubSecrets(value string, secrets []string) string {
+	for _, secret := range secrets {
+		value = strings.ReplaceAll(value, secret, "***")
+	}
+	return value
 }
 
 // ---------------- 进度 ----------------
@@ -637,6 +718,10 @@ type captureDelta struct {
 }
 
 func flushCaptureCounters() {
+	configured := make(map[string]struct{})
+	for _, capture := range trace_setting.DebugCaptures() {
+		configured[capture.ID] = struct{}{}
+	}
 	captureCounterMu.Lock()
 	deltas := make(map[string]captureDelta, len(captureCounterBy))
 	for id, counters := range captureCounterBy {
@@ -647,6 +732,10 @@ func flushCaptureCounters() {
 		counters.mu.Unlock()
 		if delta.count != 0 || delta.skipped != 0 || delta.dropped != 0 || delta.lastDirty {
 			deltas[id] = delta
+		}
+		// 任务已从配置中移除：本次刷完后不再保留计数器，避免只增不减
+		if _, ok := configured[id]; !ok {
+			delete(captureCounterBy, id)
 		}
 	}
 	captureCounterMu.Unlock()
@@ -662,8 +751,12 @@ func flushCaptureCounters() {
 				pipe.HSet(ctx, key, "last_request_id", delta.lastRequestID, "last_at", delta.lastAt)
 			}
 			pipe.ExpireAt(ctx, key, captureExpireAt(id))
-			_, _ = pipe.Exec(ctx)
+			_, err := pipe.Exec(ctx)
 			cancel()
+			if err != nil {
+				// 写 Redis 失败：增量加回去，下次刷新重试，进度不丢
+				restoreCaptureDelta(id, delta)
+			}
 			continue
 		}
 		captureLocalMu.Lock()
@@ -679,6 +772,21 @@ func flushCaptureCounters() {
 			progress["last_request_id"], progress["last_at"] = delta.lastRequestID, fmt.Sprint(delta.lastAt)
 		}
 		captureLocalMu.Unlock()
+	}
+}
+
+// restoreCaptureDelta 把刷新失败的增量加回计数器（任务仍在配置中时）
+func restoreCaptureDelta(id string, delta captureDelta) {
+	counters := captureCounterFor(id)
+	counters.count.Add(delta.count)
+	counters.skipped.Add(delta.skipped)
+	counters.dropped.Add(delta.dropped)
+	if delta.lastDirty {
+		counters.mu.Lock()
+		if !counters.lastDirty {
+			counters.lastRequestID, counters.lastAt, counters.lastDirty = delta.lastRequestID, delta.lastAt, true
+		}
+		counters.mu.Unlock()
 	}
 }
 

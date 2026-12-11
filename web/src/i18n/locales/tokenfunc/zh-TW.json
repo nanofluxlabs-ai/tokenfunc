@@ -1844,6 +1844,8 @@
     "Upstream status 400 and above or connection failures": "上游狀態碼 400 及以上，或連線失敗",
     "User #{{id}}": "使用者 #{{id}}",
     "Validity must not exceed 24 hours": "有效期不能超過 24 小時",
-    "{{count}}h": "{{count}} 小時"
+    "{{count}}h": "{{count}} 小時",
+    "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "未能及時估算該渠道的流量。任務到期前，每個請求的原文都會被抓取。",
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "儲存抓包任務需要附帶編輯前的原值，請重新整理後重試。"
   }
 }

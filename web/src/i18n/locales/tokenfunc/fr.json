@@ -1844,6 +1844,8 @@
     "Upstream status 400 and above or connection failures": "Statut amont 400 et plus ou échecs de connexion",
     "User #{{id}}": "Utilisateur n° {{id}}",
     "Validity must not exceed 24 hours": "La validité ne doit pas dépasser 24 heures",
-    "{{count}}h": "{{count}} h"
+    "{{count}}h": "{{count}} h",
+    "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "Le trafic de ce canal n'a pas pu être estimé à temps. Le contenu brut de chaque requête sera capturé jusqu'à l'expiration de la tâche.",
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "L'enregistrement des tâches de capture nécessite la valeur de départ de votre modification. Actualisez et réessayez."
   }
 }

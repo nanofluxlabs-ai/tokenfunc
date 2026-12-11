@@ -1844,6 +1844,8 @@
     "Upstream status 400 and above or connection failures": "上流のステータス 400 以上、または接続失敗",
     "User #{{id}}": "ユーザー #{{id}}",
     "Validity must not exceed 24 hours": "有効期間は 24 時間以内にしてください",
-    "{{count}}h": "{{count}} 時間"
+    "{{count}}h": "{{count}} 時間",
+    "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "このチャネルのトラフィックを時間内に見積もれませんでした。タスクの期限まで、すべてのリクエストの原文がキャプチャされます。",
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "キャプチャタスクの保存には編集開始時の値が必要です。再読み込みしてやり直してください。"
   }
 }

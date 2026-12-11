@@ -948,4 +948,5 @@ export const STATIC_I18N_KEYS = [
   'At most 20 capture tasks can be active at the same time',
   'Invalid trace override: {{error}}',
   'The configuration was modified by someone else. Please refresh and try again.',
+  'Saving capture tasks requires the value you started editing from. Please refresh and try again.',
 ] as const

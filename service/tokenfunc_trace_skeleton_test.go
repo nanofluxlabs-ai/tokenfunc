@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -147,6 +148,12 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+// waitSkeletonIdle 骨架由后台协程写出：等写完再断言
+func waitSkeletonIdle(t *testing.T) {
+	t.Helper()
+	require.Eventually(t, func() bool { return skeletonPending.Load() == 0 }, 3*time.Second, 5*time.Millisecond)
+}
+
 // captureEventLog 把 info 级日志重定向到缓冲区
 func captureEventLog(t *testing.T) *syncBuffer {
 	t.Helper()
@@ -208,6 +215,7 @@ func TestSkeletonEmittedPerModeWithoutRawContent(t *testing.T) {
 			CaptureUpstreamResponseTrace(c, info, req, resp)
 			_, _ = io.ReadAll(resp.Body)
 			require.NoError(t, resp.Body.Close())
+			waitSkeletonIdle(t)
 
 			var line string
 			for l := range strings.SplitSeq(output.String(), "\n") {
@@ -257,5 +265,6 @@ func TestSkeletonTeeConcurrentReadAndClose(t *testing.T) {
 	_ = tee.Close()
 	_ = writer.Close()
 	<-done
+	waitSkeletonIdle(t)
 	assert.Equal(t, 1, strings.Count(output.String(), `"event":"upstream_request"`))
 }

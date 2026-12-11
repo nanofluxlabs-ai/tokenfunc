@@ -31,6 +31,13 @@
   - 压测（ab 2000 请求、并发 32、mock 上游）：无任务 vs 整渠道抓包，吞吐约 -11%、p50 +4ms；2000 请求写出 8000 行抓包、进度计数 +2000。
   - 浏览器走查（playwright headless）：新建整渠道任务弹估算确认、列表显示「全部用户」、非法 JSON 拦截切换、停止后移除。
 
+## 评审修复（tokenfunc 会话，2 高 3 中 4 低）
+
+- 高：凭据擦除改为头名关键词启发式 + 渠道密钥原文替换（URL / 头值 / 正文头尾）；`expected` 比对挪进写入事务加行锁读库，`debug_captures` 强制带 expected。
+- 中：骨架解析与写出挪到后台协程（请求协程只取请求体）；创建人 / 创建时间服务端打戳；整渠道估算 3 秒超时，失败提示「无法估算」。
+- 低：抓包头部个数封顶 40 且超长行去掉 headers；不可重放的上游请求体标注 `body:"unavailable"`；进度刷 Redis 失败时把增量加回、配置里已删除的任务清掉计数器；文档注明 `attempt` 是 HTTP 调用序号。
+- 验证：230KB agent 请求 ab 600 次 / 并发 16，骨架 all 档相对 off 档 p50 39ms → 44-45ms（同机 CPU 争用）；抓包用例新增「自定义头 / 正文里的渠道密钥不出现在任何抓包行」断言；`TestRequestPolicyDatabaseMatrix` 覆盖陈旧 expected 被拒、过期任务不影响重载。
+
 ## 遗留
 
 - L3 未覆盖 Responses WebSocket / Realtime / AWS Bedrock（不抓、不报错）；异步任务路径未专门验证抓包。

@@ -1844,6 +1844,8 @@
     "Upstream status 400 and above or connection failures": "Статус апстрима 400 и выше или сбои соединения",
     "User #{{id}}": "Пользователь №{{id}}",
     "Validity must not exceed 24 hours": "Срок действия не должен превышать 24 часа",
-    "{{count}}h": "{{count}} ч"
+    "{{count}}h": "{{count}} ч",
+    "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "Не удалось вовремя оценить трафик этого канала. Исходное содержимое каждого запроса будет захватываться до истечения задачи.",
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "Для сохранения задач захвата нужно исходное значение, с которого вы начали редактирование. Обновите страницу и повторите попытку."
   }
 }

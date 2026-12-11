@@ -125,6 +125,24 @@ func PrepareDebugCapturesForSave(text string, now time.Time) (string, error) {
 	return string(encoded), nil
 }
 
+// StampDebugCaptures 服务端打戳：新任务的创建人 / 创建时间记为当前管理员与当前时间，已有任务沿用 before 中的原值
+func StampDebugCaptures(after, before []DebugCapture, operatorID int, now time.Time) []DebugCapture {
+	previous := make(map[string]DebugCapture, len(before))
+	for _, capture := range before {
+		previous[capture.ID] = capture
+	}
+	stamped := make([]DebugCapture, len(after))
+	for i, capture := range after {
+		if old, ok := previous[capture.ID]; ok {
+			capture.CreatedBy, capture.CreatedAt = old.CreatedBy, old.CreatedAt
+		} else {
+			capture.CreatedBy, capture.CreatedAt = operatorID, now.Unix()
+		}
+		stamped[i] = capture
+	}
+	return stamped
+}
+
 func isCaptureID(id string) bool {
 	if id == "" || len(id) > maxDebugCaptureID {
 		return false

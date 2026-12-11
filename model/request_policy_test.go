@@ -2,11 +2,14 @@ package model
 
 import (
 	"errors"
+	"fmt"
+	"github.com/QuantumNous/new-api/setting/trace_setting"
 	"maps"
 	"math"
 	"os"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -141,6 +144,20 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 			assert.Same(t, snapshot, CurrentRequestPolicy())
 			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"tokenfunc_upstream_error_setting.mode": "shadow"}))
 			assert.Same(t, snapshot, CurrentRequestPolicy())
+
+			// TokenFunc 二开：抓包任务整组存一个选项，保存时在写入事务里加行锁比对库中当前值
+			capturesKey := trace_setting.OptionKeyDebugCaptures
+			first := fmt.Sprintf(`[{"id":"cap-a","user_id":22,"reason":"r","expires_at":%d}]`, time.Now().Add(time.Hour).Unix())
+			require.NoError(t, UpdateRequestPolicyOptionsExpect(map[string]string{capturesKey: first}, map[string]string{capturesKey: "[]"}),
+				"a missing row compares against the default value")
+			err = UpdateRequestPolicyOptionsExpect(map[string]string{capturesKey: "[]"}, map[string]string{capturesKey: "[]"})
+			assert.ErrorIs(t, err, ErrRequestPolicyConflict, "an editor holding a stale value cannot overwrite the whole task list")
+			assert.Equal(t, first, CurrentRequestPolicy().Options[capturesKey])
+			require.NoError(t, UpdateRequestPolicyOptionsExpect(map[string]string{capturesKey: "[]"}, map[string]string{capturesKey: first}))
+			expired := fmt.Sprintf(`[{"id":"cap-old","user_id":22,"reason":"r","expires_at":%d}]`, time.Now().Add(-48*time.Hour).Unix())
+			require.NoError(t, UpdateRequestPolicyOptions(map[string]string{capturesKey: expired}))
+			LoadOptionsFromDatabase()
+			assert.Equal(t, expired, CurrentRequestPolicy().Options[capturesKey], "an expired task never blocks the snapshot rebuild")
 		})
 	}
 }

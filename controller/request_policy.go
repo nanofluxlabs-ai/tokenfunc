@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/QuantumNous/new-api/model"
@@ -31,7 +32,11 @@ func UpdateRequestPolicy(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := model.UpdateRequestPolicyOptions(request.Options); err != nil {
+	if err := model.UpdateRequestPolicyOptionsExpect(request.Options, request.Expected); err != nil {
+		if errors.Is(err, model.ErrRequestPolicyConflict) {
+			writeRequestPolicyConflict(c)
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return
 	}

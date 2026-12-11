@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -241,9 +242,19 @@ func refreshRequestPolicySnapshot() error {
 	return err
 }
 
+// ErrRequestPolicyConflict 保存时库中当前值与客户端编辑时看到的原值不一致（TokenFunc 二开）
+var ErrRequestPolicyConflict = errors.New("request policy option was modified concurrently")
+
 // UpdateRequestPolicyOptions validates the entire resulting policy before any
 // write. Unknown JSON rule fields stay in the original option string.
 func UpdateRequestPolicyOptions(values map[string]string) error {
+	return UpdateRequestPolicyOptionsExpect(values, nil)
+}
+
+// UpdateRequestPolicyOptionsExpect 同 UpdateRequestPolicyOptions，另在写入事务里对 expected 中的选项
+// 加行锁读取库中当前值并比对（TokenFunc 二开）：不一致返回 ErrRequestPolicyConflict。
+// 比对在库里做而不是比内存快照：多实例之间快照同步有延迟，进程内锁也挡不住其他实例。
+func UpdateRequestPolicyOptionsExpect(values, expected map[string]string) error {
 	requestPolicyOptionMutex.Lock()
 	defer requestPolicyOptionMutex.Unlock()
 	options := maps.Clone(CurrentRequestPolicy().Options)
@@ -258,6 +269,20 @@ func UpdateRequestPolicyOptions(values map[string]string) error {
 		return err
 	}
 	if err := DB.Transaction(func(tx *gorm.DB) error {
+		for key, want := range expected {
+			current, ok := requestPolicyDefaults[key]
+			var option Option
+			err := lockForUpdate(tx).Where(&Option{Key: key}).Take(&option).Error
+			switch {
+			case err == nil:
+				current, ok = option.Value, true
+			case !errors.Is(err, gorm.ErrRecordNotFound):
+				return err
+			}
+			if !ok || current != want {
+				return ErrRequestPolicyConflict
+			}
+		}
 		for key, value := range values {
 			option := Option{Key: key}
 			if err := tx.FirstOrCreate(&option, Option{Key: key}).Error; err != nil {

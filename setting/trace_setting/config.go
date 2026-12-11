@@ -46,8 +46,7 @@ var DefaultUpstreamRequestIDHeaders = []string{"X-Oneapi-Request-Id", "X-Request
 // DefaultRequestHeaderAllowlist 出厂记录值的下游请求头：客户端身份与协议版本，排查兼容问题最常用。
 var DefaultRequestHeaderAllowlist = []string{"User-Agent", "Anthropic-Beta", "Anthropic-Version", "OpenAI-Beta", "X-Stainless-*"}
 
-// credentialHeaders 凭据类头：不论白名单如何配置都只记「存在」，不记值。
-// 令牌身份已由 token_id 标识，原文没有排查价值，落盘只会扩大泄露面。
+// credentialHeaders 已知的凭据类头（精确名）
 var credentialHeaders = map[string]struct{}{
 	"authorization":       {},
 	"proxy-authorization": {},
@@ -57,6 +56,10 @@ var credentialHeaders = map[string]struct{}{
 	"cookie":              {},
 	"set-cookie":          {},
 }
+
+// credentialHeaderKeywords 头名包含这些片段即视为凭据：渠道 header_override 常把供应商密钥放在
+// 自定义头里（Ocp-Apim-Subscription-Key、X-Auth-Token、x-access-token 等），宁可多遮也不能漏
+var credentialHeaderKeywords = []string{"auth", "token", "key", "secret", "sign", "session", "cookie", "password", "credential", "ticket"}
 
 // MaxUpstreamRequestIDLength logs.upstream_request_id 是 varchar(128)，超长会导致整条日志写入失败
 const MaxUpstreamRequestIDLength = 128
@@ -99,10 +102,19 @@ func SettingForTest() *TraceSetting {
 	return &setting
 }
 
-// IsCredentialHeader 判断头名（不区分大小写）是否属于只记「存在」的凭据类头。
+// IsCredentialHeader 判断头名（不区分大小写）是否属于只记「存在」的凭据类头：精确名单 + 关键词启发式。
+// 令牌身份已由 token_id 标识，凭据原文没有排查价值，落盘只会扩大泄露面。
 func IsCredentialHeader(name string) bool {
-	_, ok := credentialHeaders[strings.ToLower(name)]
-	return ok
+	lower := strings.ToLower(name)
+	if _, ok := credentialHeaders[lower]; ok {
+		return true
+	}
+	for _, keyword := range credentialHeaderKeywords {
+		if strings.Contains(lower, keyword) {
+			return true
+		}
+	}
+	return false
 }
 
 // HeaderMatcher 头名匹配器：精确名与 X-Foo-* 形式的前缀，均为小写。

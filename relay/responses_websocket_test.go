@@ -773,3 +773,18 @@ func TestResponsesWSErrorAttribution(t *testing.T) {
 		})
 	}
 }
+
+// TokenFunc 二开：WebSocket 写给客户端的文本帧与 HTTP 响应共用剥离 / 模型名还原规则
+func TestResponsesWSClientFramesUseResponseBodyFilter(t *testing.T) {
+	client, server, cleanup := newTestWebSocketPair(t)
+	defer cleanup()
+	s := &responsesWSSession{client: server}
+	s.bodyFilter.Store(service.NewResponseBodyFilter("gpt-6-sol", "req123"))
+
+	upstream := `{"type":"response.completed","response":{"id":"resp_up","model":"gpt-6-sol-2026-11-17","usage":{"input_tokens":3,"cost":0.0004,"billing_usage":{"source":"oai_responses"}}}}`
+	require.NoError(t, s.writeClient(websocket.TextMessage, []byte(upstream)))
+	require.NoError(t, client.SetReadDeadline(time.Now().Add(time.Second)))
+	_, message, err := client.ReadMessage()
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"type":"response.completed","response":{"id":"resp_up","model":"gpt-6-sol","usage":{"input_tokens":3}}}`, string(message))
+}

@@ -18,15 +18,13 @@ import (
 // JSON 响应整体缓冲后处理；SSE 按行处理 data: 事件；其余类型与压缩过的响应原样透传。
 func ResponseBodyFilter() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		current := response_body_setting.Current()
-		if !current.FilterEnabled {
+		if !response_body_setting.Current().FilterEnabled {
 			c.Next()
 			return
 		}
 		writer := &responseBodyFilterWriter{
 			ResponseWriter: c.Writer,
 			ctx:            c,
-			setting:        current,
 			status:         http.StatusOK,
 		}
 		c.Writer = writer
@@ -44,27 +42,22 @@ const (
 
 type responseBodyFilterWriter struct {
 	gin.ResponseWriter
-	ctx     *gin.Context
-	setting response_body_setting.ResponseBodySetting
-	filter  *service.ResponseBodyFilter
-	mode    int
-	status  int
+	ctx      *gin.Context
+	filter   *service.ResponseBodyFilter
+	resolved bool
+	mode     int
+	status   int
 	// buffered JSON 响应的完整正文
 	buffered bytes.Buffer
 	// pending SSE 未凑满一行的尾部
 	pending []byte
 }
 
-// currentFilter 在第一次写出时构造：此时 distributor 已写入原始模型名与 request id。
+// currentFilter 在第一次写出时构造：此时 distributor 已写入原始模型名与 request id；无规则时为 nil。
 func (w *responseBodyFilterWriter) currentFilter() *service.ResponseBodyFilter {
-	if w.filter == nil {
-		w.filter = &service.ResponseBodyFilter{
-			StripRules:   response_body_setting.StripRules(),
-			OriginModel:  w.ctx.GetString("original_model"),
-			RequestID:    common.GetContextKeyString(w.ctx, common.RequestIdKey),
-			RestoreModel: w.setting.RestoreModelName,
-			ReplaceID:    w.setting.ReplaceResponseID,
-		}
+	if !w.resolved {
+		w.filter = service.NewResponseBodyFilter(w.ctx.GetString("original_model"), common.GetContextKeyString(w.ctx, common.RequestIdKey))
+		w.resolved = true
 	}
 	return w.filter
 }
@@ -76,7 +69,7 @@ func (w *responseBodyFilterWriter) decideMode() {
 	header := w.ResponseWriter.Header()
 	contentType := strings.ToLower(header.Get("Content-Type"))
 	switch {
-	case header.Get("Content-Encoding") != "" || !w.currentFilter().Active():
+	case header.Get("Content-Encoding") != "" || w.currentFilter() == nil:
 		w.mode = responseBodyModePassthrough
 	case strings.Contains(contentType, "text/event-stream"):
 		w.mode = responseBodyModeStream

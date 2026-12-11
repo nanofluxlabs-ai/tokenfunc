@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/QuantumNous/new-api/setting/response_body_setting"
+
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
 )
@@ -19,19 +21,43 @@ type ResponseBodyFilter struct {
 	ReplaceID    bool
 }
 
-// responseModelPaths 各协议响应里承载模型名的位置：OpenAI / Claude 顶层、Claude 流 message_start、Responses 流事件、Gemini。
-var responseModelPaths = []string{"model", "message.model", "response.model", "modelVersion"}
+// responseModelPaths 各协议响应里承载模型名的位置：OpenAI / Claude 顶层、Claude 流 message_start、
+// Responses 流事件、Realtime 会话事件、Gemini。
+var responseModelPaths = []string{"model", "message.model", "response.model", "session.model", "modelVersion"}
 
 // maxResponseBodyFilterDepth 遍历深度上限，防止病态嵌套拖慢写出
 const maxResponseBodyFilterDepth = 32
 
+// NewResponseBodyFilter 按当前请求策略构造过滤器；总闸关闭或没有任何规则时返回 nil。
+// HTTP（JSON / SSE）与 WebSocket 共用这一套规则。
+func NewResponseBodyFilter(originModel, requestID string) *ResponseBodyFilter {
+	current := response_body_setting.Current()
+	if !current.FilterEnabled {
+		return nil
+	}
+	filter := &ResponseBodyFilter{
+		StripRules:   response_body_setting.StripRules(),
+		OriginModel:  originModel,
+		RequestID:    requestID,
+		RestoreModel: current.RestoreModelName,
+		ReplaceID:    current.ReplaceResponseID,
+	}
+	if !filter.Active() {
+		return nil
+	}
+	return filter
+}
+
 // Active 是否有任何需要处理的规则。
-func (f ResponseBodyFilter) Active() bool {
+func (f *ResponseBodyFilter) Active() bool {
 	return len(f.StripRules) > 0 || (f.RestoreModel && f.OriginModel != "") || (f.ReplaceID && f.RequestID != "")
 }
 
-// Apply 对一个 JSON 文档执行剥离 / 改写；不是合法 JSON 或没有命中时原样返回。
-func (f ResponseBodyFilter) Apply(body []byte) []byte {
+// Apply 对一个 JSON 文档执行剥离 / 改写；过滤器为 nil、不是合法 JSON 或没有命中时原样返回。
+func (f *ResponseBodyFilter) Apply(body []byte) []byte {
+	if f == nil {
+		return body
+	}
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') || !gjson.ValidBytes(trimmed) {
 		return body
@@ -78,7 +104,7 @@ func (f ResponseBodyFilter) Apply(body []byte) []byte {
 }
 
 // candidateRules 用每条规则最后一个具体字段名做字节预筛，文档里不出现该字段名的规则直接跳过。
-func (f ResponseBodyFilter) candidateRules(body []byte) [][]string {
+func (f *ResponseBodyFilter) candidateRules(body []byte) [][]string {
 	var rules [][]string
 	for _, rule := range f.StripRules {
 		needle := ""
@@ -97,7 +123,7 @@ func (f ResponseBodyFilter) candidateRules(body []byte) [][]string {
 
 // replaceResponseID 只替换 chat completions 与 Claude messages 的 id；Responses API 的 id 会被
 // previous_response_id 回传给上游，替换会破坏多轮，故不处理。
-func (f ResponseBodyFilter) replaceResponseID(body []byte) ([]byte, bool) {
+func (f *ResponseBodyFilter) replaceResponseID(body []byte) ([]byte, bool) {
 	object := gjson.GetBytes(body, "object").String()
 	eventType := gjson.GetBytes(body, "type").String()
 	var path, id string

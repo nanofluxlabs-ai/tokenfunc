@@ -40,7 +40,10 @@ func OpenaiRealtimeHandler(c *gin.Context, info *relaycommon.RelayInfo) (*types.
 	// The request plugins answer the client and cancel upstream responses
 	// from either reader, so each socket takes one writer at a time.
 	var clientWriteMu, targetWriteMu sync.Mutex
+	// TokenFunc 二开：写给客户端的事件与 HTTP 响应共用一套剥离 / 模型名还原规则
+	bodyFilter := service.NewResponseBodyFilter(info.OriginModelName, info.RequestId)
 	writeClient := func(message []byte) error {
+		message = bodyFilter.Apply(message)
 		clientWriteMu.Lock()
 		defer clientWriteMu.Unlock()
 		return helper.WssString(c, clientConn, string(message))

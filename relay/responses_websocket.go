@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -106,11 +107,13 @@ type responsesWSSession struct {
 
 	clientWriteMu sync.Mutex
 	targetWriteMu sync.Mutex
-	connectionMu  sync.Mutex
-	target        *websocket.Conn
-	unregister    func()
-	stateMu       sync.Mutex
-	current       *responsesWSCallState
+	// bodyFilter TokenFunc 二开：写给客户端的文本帧按请求策略剥离字段 / 还原模型名，每次 create 按其模型重建
+	bodyFilter   atomic.Pointer[service.ResponseBodyFilter]
+	connectionMu sync.Mutex
+	target       *websocket.Conn
+	unregister   func()
+	stateMu      sync.Mutex
+	current      *responsesWSCallState
 
 	// clientWriteBudget is guarded by clientWriteMu.
 	clientWriteBudget helper.StreamWriteBudget
@@ -209,9 +212,10 @@ func (s *responsesWSSession) runRequest(state *responsesWSCallState, message []b
 		s.clientWriteMu.Lock()
 		s.stateMu.Lock()
 		if outgoing != nil {
-			if err := s.client.SetWriteDeadline(s.clientWriteBudget.Deadline(time.Now(), len(outgoing.body))); err != nil {
+			body := s.clientFrame(outgoing.kind, outgoing.body)
+			if err := s.client.SetWriteDeadline(s.clientWriteBudget.Deadline(time.Now(), len(body))); err != nil {
 				state.closeCode = websocket.CloseInternalServerErr
-			} else if err := s.client.WriteMessage(outgoing.kind, outgoing.body); err != nil {
+			} else if err := s.client.WriteMessage(outgoing.kind, body); err != nil {
 				state.closeCode = websocket.CloseInternalServerErr
 			}
 		}
@@ -280,6 +284,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 	}
 	common.SetContextKey(c, appconstant.ContextKeyOriginalModel, modelName)
 	common.SetContextKey(c, appconstant.ContextKeyRequestStartTime, time.Now())
+	s.bodyFilter.Store(service.NewResponseBodyFilter(modelName, s.requestID))
 	// As on HTTP, the request plugins' ingress reads the create before the
 	// model access and channel checks; a changed body is decoded again.
 	changed, ingressSteps, ingressRecord, ingressErr := requestplugin.SocketIngress(c, types.RelayFormatOpenAIResponses)
@@ -868,7 +873,16 @@ func (s *responsesWSSession) writeTarget(kind int, message []byte) error {
 	return target.WriteMessage(kind, message)
 }
 
+// clientFrame 是写给客户端的唯一出口：文本帧按请求策略过滤，二进制帧原样。
+func (s *responsesWSSession) clientFrame(kind int, message []byte) []byte {
+	if kind != websocket.TextMessage {
+		return message
+	}
+	return s.bodyFilter.Load().Apply(message)
+}
+
 func (s *responsesWSSession) writeClient(kind int, message []byte) error {
+	message = s.clientFrame(kind, message)
 	s.clientWriteMu.Lock()
 	defer s.clientWriteMu.Unlock()
 	if err := s.client.SetWriteDeadline(s.clientWriteBudget.Deadline(time.Now(), len(message))); err != nil {

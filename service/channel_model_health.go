@@ -9,7 +9,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 )
 
-// 外部渠道的模型级健康态（TokenFunc 二开）。
+// 外部渠道的模型级健康态（TokenFunc 二开）。与渠道级同在 channel_health_states：model 列为模型名的行即模型级。
 //
 //	推理结果 ──ok──→ 渠道级推理维度置 ok（v1 语义）+ 该模型置 ok
 //	        └─失败─→ 渠道级证据（401 / 连不上 / 渠道配置坏 / 账户关键词）→ 渠道级计数，达阈值整渠道暂停
@@ -58,16 +58,11 @@ func recordChannelModelHealth(channel *model.Channel, modelName string, ok bool,
 		return false, err
 	}
 	now := common.GetTimestamp()
-	dim := healthDimension{
-		name:             model.ChannelHealthDimensionInference,
-		health:           &state.Health,
-		failCount:        &state.FailCount,
-		successCount:     &state.SuccessCount,
-		lastProbeAt:      &state.LastProbeAt,
-		lastError:        &state.LastError,
-		failThreshold:    operation_setting.GetMonitorSetting().ExternalChannelModelFailThreshold,
-		recoverThreshold: 1,
-	}
+	// 模型级行与渠道级共用推理维度字段，只是阈值不同：连败按模型级阈值，成功一次即恢复
+	setting := operation_setting.GetMonitorSetting()
+	dim := inferenceDimension(state, setting)
+	dim.failThreshold = setting.ExternalChannelModelFailThreshold
+	dim.recoverThreshold = 1
 	enteredFailed, leftFailed := applyHealthResult(dim, ok, ok, detail, now)
 	if enteredFailed {
 		state.FailedSince = now
@@ -75,7 +70,7 @@ func recordChannelModelHealth(channel *model.Channel, modelName string, ok bool,
 	if leftFailed {
 		state.FailedSince = 0
 	}
-	if err := model.SaveChannelModelHealthState(state); err != nil {
+	if err := model.SaveChannelHealthState(state); err != nil {
 		return false, err
 	}
 	switch {

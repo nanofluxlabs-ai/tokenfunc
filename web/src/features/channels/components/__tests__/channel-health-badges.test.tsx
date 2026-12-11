@@ -106,13 +106,23 @@ describe('ChannelHealthBadges', () => {
         channel={channel({
           is_external: true,
           model_health_states: [
-            { channel_id: 1, model: 'o3', health: 'failed', fail_count: 2 },
-            { channel_id: 1, model: 'gpt-4o', health: 'failed', fail_count: 2 },
+            {
+              channel_id: 1,
+              model: 'o3',
+              inference_health: 'failed',
+              inference_fail_count: 2,
+            },
+            {
+              channel_id: 1,
+              model: 'gpt-4o',
+              inference_health: 'failed',
+              inference_fail_count: 2,
+            },
             {
               channel_id: 1,
               model: 'gpt-4o-mini',
-              health: 'ok',
-              fail_count: 1,
+              inference_health: 'ok',
+              inference_fail_count: 1,
             },
           ],
         })}
@@ -127,7 +137,12 @@ describe('ChannelHealthBadges', () => {
         channel={channel({
           is_external: true,
           model_health_states: [
-            { channel_id: 1, model: 'o3', health: 'ok', fail_count: 1 },
+            {
+              channel_id: 1,
+              model: 'o3',
+              inference_health: 'ok',
+              inference_fail_count: 1,
+            },
           ],
         })}
       />

@@ -65,7 +65,12 @@ test('an external channel with a paused model offers health events and resume di
   renderActions({
     is_external: true,
     model_health_states: [
-      { channel_id: 3, model: 'o3', health: 'failed', fail_count: 2 },
+      {
+        channel_id: 3,
+        model: 'o3',
+        inference_health: 'failed',
+        inference_fail_count: 2,
+      },
     ],
   })
   await openMenu()

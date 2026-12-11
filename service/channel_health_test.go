@@ -35,7 +35,7 @@ func setupChannelHealthPostgres(t *testing.T) {
 	require.NoError(t, err)
 	tables := []any{
 		&model.User{}, &model.Channel{}, &model.Ability{}, &model.Option{},
-		&model.ChannelHealthState{}, &model.ChannelModelHealthState{}, &model.ChannelHealthEvent{},
+		&model.ChannelHealthState{}, &model.ChannelHealthEvent{},
 	}
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
@@ -566,7 +566,10 @@ func TestChannelModelHealthBlocksOnlyTheFailingModel(t *testing.T) {
 	require.NoError(t, model.AttachChannelHealthStates(channels))
 	require.Len(t, channel.ModelHealthStates, 1)
 	assert.Equal(t, "gpt-4o", channel.ModelHealthStates[0].Model)
-	assert.Equal(t, model.ChannelHealthFailed, channel.ModelHealthStates[0].Health)
+	assert.Equal(t, model.ChannelHealthFailed, channel.ModelHealthStates[0].InferenceHealth)
+	assert.True(t, channel.ModelHealthStates[0].DispatchPaused)
+	require.NotNil(t, channel.HealthState)
+	assert.False(t, channel.HealthState.DispatchPaused, "渠道级行与模型级行同表，渠道级不受模型级影响")
 
 	// 精简渠道（relay 首次尝试只带 Id）上该模型一次成功即清除，表里不再留行
 	RecordExternalChannelRelaySuccess(&model.Channel{Id: channel.Id, Type: channel.Type, Name: channel.Name}, "gpt-4o")
@@ -617,7 +620,7 @@ func TestChannelModelHealthEscalationAndChannelEvidence(t *testing.T) {
 	stale := newMultiModelHealthChannel(t, 3, "t1,t2,t3")
 	failModel(stale, "t1")
 	failModel(stale, "t2")
-	require.NoError(t, model.DB.Model(&model.ChannelModelHealthState{}).Where("channel_id = ?", stale.Id).Update("failed_since", common.GetTimestamp()-3600).Error)
+	require.NoError(t, model.DB.Model(&model.ChannelHealthState{}).Where("channel_id = ? AND model <> ''", stale.Id).Update("failed_since", common.GetTimestamp()-3600).Error)
 	failModel(stale, "t3")
 	assert.False(t, model.IsChannelDispatchPaused(stale.Id), "只有 t3 在窗口内")
 

@@ -584,7 +584,7 @@ func TestScheduledTestHandlesExternalChannelsBySoftBlock(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
-	tables := []any{&model.User{}, &model.Channel{}, &model.Ability{}, &model.Option{}, &model.Log{}, &model.ChannelHealthState{}, &model.ChannelModelHealthState{}, &model.ChannelHealthEvent{}}
+	tables := []any{&model.User{}, &model.Channel{}, &model.Ability{}, &model.Option{}, &model.Log{}, &model.ChannelHealthState{}, &model.ChannelHealthEvent{}}
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
 	previousRedis, previousMemoryCache, previousEnable := common.RedisEnabled, common.MemoryCacheEnabled, common.AutomaticEnableChannelEnabled
@@ -688,8 +688,9 @@ func TestScheduledTestHandlesExternalChannelsBySoftBlock(t *testing.T) {
 	require.NoError(t, multi.Insert())
 	now := common.GetTimestamp()
 	for modelName, lastProbe := range map[string]int64{"bad": now, "worse": now - 600} {
-		require.NoError(t, model.SaveChannelModelHealthState(&model.ChannelModelHealthState{
-			ChannelId: multi.Id, Model: modelName, Health: model.ChannelHealthFailed, FailCount: 2, LastProbeAt: lastProbe, FailedSince: lastProbe,
+		require.NoError(t, model.SaveChannelHealthState(&model.ChannelHealthState{
+			ChannelId: multi.Id, Model: modelName, ApiHealth: model.ChannelHealthUnknown, InferenceHealth: model.ChannelHealthFailed,
+			InferenceFailCount: 2, LastInferenceProbeAt: lastProbe, FailedSince: lastProbe,
 		}))
 	}
 	summary = runScheduledTest(multi)

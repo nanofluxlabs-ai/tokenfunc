@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ChannelHealthState, ChannelModelHealthState } from '../../types'
+import type { ChannelHealthState } from '../../types'
 import {
   hasResumableHealthBlock,
   isDispatchPaused,
@@ -13,6 +13,7 @@ function state(
 ): ChannelHealthState {
   return {
     channel_id: 1,
+    model: '',
     api_health: 'unknown',
     inference_health: 'unknown',
     api_fail_count: 0,
@@ -21,25 +22,24 @@ function state(
     last_inference_probe_at: 0,
     last_api_error: '',
     last_inference_error: '',
+    failed_since: 0,
     updated_at: 0,
     dispatch_paused: false,
     ...overrides,
   }
 }
 
+/** 模型级行：与渠道级同结构，只用推理维度字段 */
 function modelState(
   model: string,
-  health: ChannelModelHealthState['health']
-): ChannelModelHealthState {
-  return {
-    channel_id: 1,
+  health: ChannelHealthState['inference_health']
+): ChannelHealthState {
+  return state({
     model,
-    health,
-    fail_count: health === 'failed' ? 2 : 1,
-    last_probe_at: 0,
-    last_error: '',
-    failed_since: 0,
-  }
+    inference_health: health,
+    inference_fail_count: health === 'failed' ? 2 : 1,
+    dispatch_paused: health === 'failed',
+  })
 }
 
 describe('isExternalChannel', () => {

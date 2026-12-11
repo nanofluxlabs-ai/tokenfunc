@@ -40,7 +40,6 @@ import type {
   ChannelBalanceResponse,
   ChannelHealthEvent,
   ChannelHealthState,
-  ChannelModelHealthState,
   ChannelOpsResponse,
   ChannelTestResponse,
   CopyChannelParams,
@@ -362,7 +361,7 @@ export async function getChannelHealthEvents(id: number): Promise<{
   message?: string
   data?: {
     state: ChannelHealthState
-    model_states: ChannelModelHealthState[] | null
+    model_states: ChannelHealthState[] | null
     events: ChannelHealthEvent[]
   }
 }> {
@@ -372,9 +371,7 @@ export async function getChannelHealthEvents(id: number): Promise<{
   return res.data
 }
 
-export async function resumeChannelDispatch(
-  id: number
-): Promise<{
+export async function resumeChannelDispatch(id: number): Promise<{
   success: boolean
   message?: string
   data?: { changed: boolean }

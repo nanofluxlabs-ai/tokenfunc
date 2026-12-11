@@ -115,9 +115,9 @@ function PausedModelsBadge(props: { channel: Channel }) {
                     {t('Since:')} {formatTimestampToDate(state.failed_since)}
                   </div>
                 )}
-                {state.last_error && (
+                {state.last_inference_error && (
                   <div className='wrap-anywhere'>
-                    {t('Reason:')} {state.last_error}
+                    {t('Reason:')} {state.last_inference_error}
                   </div>
                 )}
               </div>

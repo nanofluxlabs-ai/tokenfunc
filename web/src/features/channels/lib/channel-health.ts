@@ -1,8 +1,4 @@
-import type {
-  Channel,
-  ChannelHealthState,
-  ChannelModelHealthState,
-} from '../types'
+import type { Channel, ChannelHealthState } from '../types'
 
 export type ChannelHealthValue = ChannelHealthState['api_health']
 
@@ -25,12 +21,12 @@ export function isDispatchPaused(
 /** 在该渠道上被屏蔽的模型（模型级 failed），按模型名排序 */
 export function pausedChannelModels(
   channel: Pick<Channel, 'is_external' | 'model_health_states'>
-): ChannelModelHealthState[] {
+): ChannelHealthState[] {
   if (!isExternalChannel(channel)) {
     return []
   }
   return (channel.model_health_states ?? [])
-    .filter((state) => state.health === 'failed')
+    .filter((state) => state.inference_health === 'failed')
     .sort((a, b) => a.model.localeCompare(b.model))
 }
 

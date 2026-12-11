@@ -396,7 +396,6 @@ func migrateDB() error {
 		&ChannelDailyDimUsage{},
 		&ChannelUsageTotal{},
 		&ChannelHealthState{},
-		&ChannelModelHealthState{},
 		&ChannelHealthEvent{},
 		&LogDailyRollup{},
 		&Promoter{},
@@ -421,6 +420,10 @@ func migrateDB() error {
 	}
 	if err := dropLegacyEnterpriseQuoteTable(); err != nil {
 		return err
+	}
+	// TokenFunc 二开：渠道健康态单表承载渠道级与模型级，主键改为 (channel_id, model)
+	if err := migrateChannelHealthStatePrimaryKey(); err != nil {
+		return fmt.Errorf("migrate channel health state primary key: %w", err)
 	}
 	if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
 		return fmt.Errorf("initialize legacy access token deadline: %w", err)

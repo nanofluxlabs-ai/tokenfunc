@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/response_body_setting"
 	"github.com/QuantumNous/new-api/setting/response_header_setting"
 	"gorm.io/gorm"
 )
@@ -64,6 +65,12 @@ func requestPolicyDefaultOptions() map[string]string {
 	// TokenFunc 二开：上游响应头过滤开关与默认放行名单
 	defaults[response_header_setting.OptionKeyFilterEnabled] = strconv.FormatBool(response_header_setting.FilterEnabled())
 	defaults[response_header_setting.OptionKeyDefaultAllowlist] = response_header_setting.DefaultAllowlistText()
+	// TokenFunc 二开：响应体剥离名单、模型名还原与 id 替换
+	bodySetting := response_body_setting.Current()
+	defaults[response_body_setting.OptionKeyFilterEnabled] = strconv.FormatBool(bodySetting.FilterEnabled)
+	defaults[response_body_setting.OptionKeyStripFields] = response_body_setting.DefaultStripFieldsText()
+	defaults[response_body_setting.OptionKeyRestoreModelName] = strconv.FormatBool(bodySetting.RestoreModelName)
+	defaults[response_body_setting.OptionKeyReplaceResponseID] = strconv.FormatBool(bodySetting.ReplaceResponseID)
 	return defaults
 }
 
@@ -77,6 +84,7 @@ func IsRequestPolicyOption(key string) bool {
 	}
 	// TokenFunc 二开：外部渠道探测、响应头过滤设置与上游错误策略也归请求策略管
 	return slices.Contains(response_header_setting.OptionKeys, key) ||
+		slices.Contains(response_body_setting.OptionKeys, key) ||
 		slices.Contains(operation_setting.ExternalProbeOptionKeys, key) ||
 		slices.Contains(operation_setting.UpstreamErrorOptionKeys, key)
 }

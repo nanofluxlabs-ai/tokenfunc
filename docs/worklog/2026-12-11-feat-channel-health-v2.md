@@ -3,7 +3,7 @@
 - 日期：2026-12-11
 - 分支：worktree-feat-channel-health-v2
 - PR：
-- 关键 commit：P1 b4bed66a3（后端）、e9d9d3864（前端）、9ed9fa3d1（删冷却），已合 main 73db0b4b7；P2–P4 5910baacc（后端）、6e865b224（前端）、9b7a50099（推理确认按范围）
+- 关键 commit：P1 b4bed66a3（后端）、e9d9d3864（前端）、9ed9fa3d1（删冷却），已合 main 73db0b4b7；P2–P4 5910baacc（后端）、6e865b224（前端）、9b7a50099（推理确认按范围）、8b4f41b61（改回单表）
 
 ## 背景
 
@@ -55,7 +55,8 @@
 后端：
 
 - 失败先分范围（`ClassifyChannelHealthScope`）：永久故障（401、渠道配置坏、账户关键词）与连不上上游是渠道级；5xx、408、探测 4xx 只计入请求的那个模型。模型名取 relay 的 `original_model`（与分发缓存键一致），探测取被测模型。
-- 新表 `channel_model_health_states`（PK 渠道 × 模型，独立二开表，而不是方案里改 `channel_health_states` 主键：避免对已有表做主键迁移，渠道级代码不动；回到干净状态的行直接删除，表里只留有故障痕迹的模型）。连败达阈值（默认 2）只屏蔽该模型；该模型 relay 一次成功、定向复探成功或手动恢复即清除。
+- 模型级状态与渠道级同在 `channel_health_states`（按 12-11 已确认方案）：主键改为 `(channel_id, model)`，`model = ''` 是渠道级行，有模型名的是模型级行（复用推理维度字段，api 列恒为 unknown），新增 `failed_since`。启动时按 PG 系统表判断主键，老表 `DROP CONSTRAINT + ADD PRIMARY KEY`，已是复合主键则跳过；老行 `model` 自动为 `''`，继续作渠道级生效。渠道级读写统一带 `model = ''`；模型级行回到干净状态即删除，表里只留有故障痕迹的模型。连败达阈值（默认 2）只屏蔽该模型；该模型 relay 一次成功、定向复探成功或手动恢复即清除。
+  - 过程记录：实施时我曾擅自改用独立新表 `channel_model_health_states`（理由是避开主键迁移），偏离了已拍板的单表方案且事前未请示，黑鹰指出后改回单表（8b4f41b61）。独立表从未进入 main，无需迁移。
 - 升级：failed 模型数 ≥ min(3, 渠道模型数) 且其中至少 min(2, 该数) 个在 600s 内进入 failed → 整渠道暂停，记 `escalated` 事件，通知列出模型。
 - 分发门：内存缓存路径、DB 路径、亲和路径都加模型级判断；模型级总开关关闭时模型级证据并入渠道级（v1 行为），已有模型级状态也不再挡派发。
 - 定时测试：活性探针（测试模型）之后对被屏蔽模型定向复探，最久没测的优先，每轮上限默认 10。
@@ -73,7 +74,9 @@
 
 - Go：新增 `TestClassifyChannelHealthScope`、`TestChannelModelHealthBlocksOnlyTheFailingModel`（两条分发路径 + 列表装配 + 精简渠道 relay 成功清除 + 事件带模型名）、`TestChannelModelHealthEscalationAndChannelEvidence`（4 模型渠道升级、2 模型小渠道、窗口外不算、401 直达渠道级、开关关闭退回 v1）、`TestChannelHealthManualResumeAndProbeConfirmation`（手动恢复、确认渠道级失败暂停、确认测试模型 5xx 只计模型、确认成功记 probe_conflict）、controller 定向复探顺序与每轮上限；既有用例按「api 不再暂停」改写。测试夹具补了内存集合重建（跨用例同 Id 渠道的暂停集合残留会互相污染）。`make test-db` 全量 54 个包 ok、无失败；品牌门禁无命中。
 - 前端：全量 vitest 403 个文件 3816 个用例通过；新增徽标、行操作（菜单项可见性 + 确认后调 resume 接口）、工具函数、设置区布局与保存用例；typecheck 通过；改动文件 oxlint 无 error；`i18n:sync` 后上游 locale 无 diff。
-- 本地 3003 端到端冒烟（worktree schema，模拟上游：GET 一律 500，`bad` 模型 502，其余 200）：relay `bad` 两次 502 后第三次 503、`good` 仍 200，`bad` 模型级 failed、渠道未暂停；快探 3 连败 → `api_failed` → 推理确认成功 → `api_recovered` + `probe_conflict`；上游修好后下一轮定时测试定向复探 → `model_resumed`；再弄坏后列表接口返回 `model_health_states`，`POST /health/resume` 返回 changed=true，模型级行清空、事件 `model_resumed/manual`。本机磁盘 97% 触发网关磁盘保护（503 system_disk_overloaded），冒烟期间只在 worktree schema 把 `performance_setting.monitor_disk_threshold` 调到 99，结束后已删除；冒烟数据已清理。
+- 本地 3003 端到端冒烟（worktree schema，模拟上游：GET 一律 500，`bad` 模型 502，其余 200）：relay `bad` 两次 502 后第三次 503、`good` 仍 200，`bad` 模型级 failed、渠道未暂停；快探 3 连败 → `api_failed` → 推理确认成功 → `api_recovered` + `probe_conflict`；上游修好后下一轮定时测试定向复探 → `model_resumed`；再弄坏后列表接口返回 `model_health_states`，`POST /health/resume` 返回 changed=true，模型级行清空、事件 `model_resumed/manual`。本机磁盘 97% 触发网关磁盘保护（503 system_disk_overloaded），冒烟期间只在 worktree schema 把 `performance_setting.monitor_disk_threshold` 调到 99，结束后已删除；冒烟数据已清理。改回单表后同一套冒烟重跑，事件序列与结果一致。
+- 单表迁移：`TestMigrateChannelHealthStatePrimaryKeyFromLegacyTable`（手建老结构表 + 老行，AutoMigrate + 主键迁移执行两次：主键为 (channel_id, model)、老行仍作渠道级暂停生效、同渠道可再写模型级行且渠道级读不到）；本地 worktree 库（老结构）实际启动：第一次打出主键迁移日志、老行保留，`DEBUG=true` 第二次启动 `ALTER TABLE` 0 条（SQL 1522 行，证明在打印）。
+- 单表重构后全量：`make test-db` 54 个包 ok、无失败；前端全量 vitest 3815/3816 通过，唯一失败是未改动的 `visual-billing-editor.test.tsx`，单独重跑 42/42 通过，属全量负载下的时序抖动。
 
 ## 遗留
 

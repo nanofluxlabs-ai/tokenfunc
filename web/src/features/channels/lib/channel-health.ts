@@ -30,6 +30,13 @@ export function pausedChannelModels(
     .sort((a, b) => a.model.localeCompare(b.model))
 }
 
+/** 模型级暂停是否因为上游不提供该模型（配置问题，需改渠道模型列表） */
+export function isUpstreamModelMissing(
+  state: Pick<ChannelHealthState, 'fail_reason'>
+) {
+  return state.fail_reason === 'model_missing'
+}
+
 /** 渠道上有可以手动清除的屏蔽（整渠道暂停或任一模型被屏蔽） */
 export function hasResumableHealthBlock(
   channel: Pick<Channel, 'is_external' | 'health_state' | 'model_health_states'>

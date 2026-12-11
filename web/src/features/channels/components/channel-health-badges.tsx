@@ -11,6 +11,7 @@ import { formatTimestampToDate } from '@/lib/format'
 
 import {
   isExternalChannel,
+  isUpstreamModelMissing,
   pausedChannelModels,
   type ChannelHealthValue,
 } from '../lib/channel-health'
@@ -113,6 +114,13 @@ function PausedModelsBadge(props: { channel: Channel }) {
                 {state.failed_since > 0 && (
                   <div>
                     {t('Since:')} {formatTimestampToDate(state.failed_since)}
+                  </div>
+                )}
+                {isUpstreamModelMissing(state) && (
+                  <div className='text-destructive'>
+                    {t(
+                      'The upstream does not provide this model. Remove it from the channel model list or check the upstream group.'
+                    )}
                   </div>
                 )}
                 {state.last_inference_error && (

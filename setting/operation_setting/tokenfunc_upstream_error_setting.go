@@ -148,6 +148,19 @@ var builtinProviderAccountKeywords = []string{
 	"authentication_error", "permission_error",
 }
 
+// 「上游不提供该模型」的识别口径：上游错误策略的内置规则与渠道健康态（模型级 model_missing）共用这一份
+var (
+	// UpstreamModelNotFoundCodes 上游错误体的 code / type（小写精确匹配）
+	UpstreamModelNotFoundCodes = []string{"model_not_found", "model_not_exist", "not_found_error"}
+	// UpstreamModelNotFoundStatusCodes 文案匹配只在这些状态码下生效
+	UpstreamModelNotFoundStatusCodes = []string{"400", "404"}
+	// UpstreamModelNotFoundKeywords 上游错误消息的小写子串
+	UpstreamModelNotFoundKeywords = []string{
+		"model not found", "does not exist", "no such model", "unsupported model", "model is not available",
+		"不存在", "暂不支持",
+	}
+)
+
 // BuiltinUpstreamErrorRules 内置识别表，按序求值。顺序要点：上游 error code 优先（OpenAI 余额用尽是 429 +
 // insufficient_quota，必须压过 429 裸码）；内容安全在限流前；关键词在裸状态码前（403 + 余额文案、
 // 400 + model does not exist 都归 provider_fault）。每次调用重建，以便拿到最新的 AutomaticDisableKeywords。
@@ -171,9 +184,7 @@ func BuiltinUpstreamErrorRules() []UpstreamErrorRule {
 			"rate_limit_error", "rate_limit_exceeded", "overloaded_error", "overloaded", "requests_limit",
 			"tokens_limit", "concurrency_limit",
 		}},
-		{Name: "builtin:model-not-found-code", Category: UpstreamErrorProviderFault, ErrorCodes: []string{
-			"model_not_found", "model_not_exist", "not_found_error",
-		}},
+		{Name: "builtin:model-not-found-code", Category: UpstreamErrorProviderFault, ErrorCodes: UpstreamModelNotFoundCodes},
 		{Name: "builtin:content-policy-text", Category: UpstreamErrorContentPolicy, StatusCodes: []string{"400", "403", "422"}, Keywords: []string{
 			"content_policy", "content policy", "content filter", "content_filter", "safety system", "flagged",
 			"prompt_blocked", "blocked by", "inappropriate content", "内容安全", "敏感",
@@ -183,10 +194,7 @@ func BuiltinUpstreamErrorRules() []UpstreamErrorRule {
 		{Name: "builtin:rate-limit-text", Category: UpstreamErrorRateLimit, Keywords: []string{
 			"rate limit", "too many requests", "请求过于频繁",
 		}},
-		{Name: "builtin:model-not-found-text", Category: UpstreamErrorProviderFault, StatusCodes: []string{"400", "404"}, Keywords: []string{
-			"model not found", "does not exist", "no such model", "unsupported model", "model is not available",
-			"不存在", "暂不支持",
-		}},
+		{Name: "builtin:model-not-found-text", Category: UpstreamErrorProviderFault, StatusCodes: UpstreamModelNotFoundStatusCodes, Keywords: UpstreamModelNotFoundKeywords},
 		{Name: "builtin:provider-auth-status", Category: UpstreamErrorProviderFault, StatusCodes: []string{"401", "402", "403"}},
 		{Name: "builtin:server-error-status", Category: UpstreamErrorProviderFault, StatusCodes: []string{"500-599"}},
 		{Name: "builtin:request-too-large", Category: UpstreamErrorClientError, StatusCodes: []string{"400", "413"}, Keywords: []string{

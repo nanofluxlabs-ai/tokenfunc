@@ -30,6 +30,8 @@ function channelHealthEventKindLabel(
       return { label: t('Model paused'), tone: 'warning' }
     case 'model_resumed':
       return { label: t('Model resumed'), tone: 'success' }
+    case 'model_missing':
+      return { label: t('Model not provided upstream'), tone: 'danger' }
     case 'escalated':
       return { label: t('Escalated to channel'), tone: 'danger' }
     case 'probe_conflict':

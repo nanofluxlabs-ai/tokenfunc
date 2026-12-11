@@ -93,7 +93,11 @@ import {
   formatChannelBalanceSummary,
   getChannelBalanceUsedPercent,
 } from '../lib/channel-balance'
-import { isDispatchPaused, pausedChannelModels } from '../lib/channel-health'
+import {
+  isDispatchPaused,
+  isUpstreamModelMissing,
+  pausedChannelModels,
+} from '../lib/channel-health'
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
 import { ChannelBalanceDetails } from './channel-balance-details'
@@ -1199,16 +1203,26 @@ export function useChannelsColumns(
           const models = row.getValue('models') as string
           const modelArray = parseModelsList(models)
           // TokenFunc 二开：在该渠道上被屏蔽的模型用警示色，原因见名称下方的「模型暂停」徽标
-          const paused = new Set(
-            pausedChannelModels(row.original).map((state) => state.model)
+          // 上游不提供的模型（配置问题）标红，5xx 等故障暂停标黄
+          const pausedStates = new Map(
+            pausedChannelModels(row.original).map((state) => [
+              state.model,
+              state,
+            ])
           )
+          const paused = new Set(pausedStates.keys())
+          const modelVariant = (model: string) => {
+            const state = pausedStates.get(model)
+            if (!state) return 'neutral'
+            return isUpstreamModelMissing(state) ? 'danger' : 'warning'
+          }
           return (
             <BadgeListCell
               items={modelArray.map((model) => (
                 <StatusBadge
                   key={model}
                   label={model}
-                  variant={paused.has(model) ? 'warning' : 'neutral'}
+                  variant={modelVariant(model)}
                   size='sm'
                   className='font-mono'
                   aria-label={

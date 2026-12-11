@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/response_body_setting"
 	"github.com/QuantumNous/new-api/setting/response_header_setting"
+	"github.com/QuantumNous/new-api/setting/trace_setting"
 	"gorm.io/gorm"
 )
 
@@ -46,6 +47,8 @@ func requestPolicyDefaultOptions() map[string]string {
 		"monitor_setting.":          operation_setting.GetMonitorSetting(),
 		// TokenFunc 二开：上游错误策略
 		"tokenfunc_upstream_error_setting.": operation_setting.GetUpstreamErrorSetting(),
+		// TokenFunc 二开：上下游调用追踪
+		"trace_setting.": new(trace_setting.Current()),
 	} {
 		fields, err := config.ConfigToMap(value)
 		if err != nil {
@@ -86,7 +89,8 @@ func IsRequestPolicyOption(key string) bool {
 	return slices.Contains(response_header_setting.OptionKeys, key) ||
 		slices.Contains(response_body_setting.OptionKeys, key) ||
 		slices.Contains(operation_setting.ExternalProbeOptionKeys, key) ||
-		slices.Contains(operation_setting.UpstreamErrorOptionKeys, key)
+		slices.Contains(operation_setting.UpstreamErrorOptionKeys, key) ||
+		slices.Contains(trace_setting.OptionKeys, key)
 }
 
 func CurrentRequestPolicy() *RequestPolicySnapshot {
@@ -184,6 +188,10 @@ func BuildRequestPolicy(options map[string]string) (*RequestPolicySnapshot, erro
 	}
 	// TokenFunc 二开：上游错误策略整体校验后进快照
 	if snapshot.UpstreamError, err = operation_setting.ParseUpstreamErrorOptions(raw); err != nil {
+		return nil, err
+	}
+	// TokenFunc 二开：上下游调用追踪只做结构校验（与时间相关的规则只在保存接口校验）
+	if err := trace_setting.ValidateOptions(raw); err != nil {
 		return nil, err
 	}
 

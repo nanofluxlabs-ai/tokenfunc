@@ -28,7 +28,7 @@ import (
 //	{"X-Request-Id": "{request_id}"}        改写 / 新增，占位符见 expandResponseHeaderValue
 //
 // 精确头名优先于正则，正则优先于 *。Content-Length 单独管理，
-// X-TokenFunc-Request-Id 只捕获进上下文不透出，两者不受规则影响。
+// 上游回的 X-TokenFunc-Request-Id 不透出，两者不受规则影响。
 const (
 	responseHeaderRuleAllKey        = "*"
 	responseHeaderRuleRegexPrefix   = "re:"
@@ -73,10 +73,9 @@ func CopyUpstreamResponseHeaders(c *gin.Context, src http.Header) {
 		if lower == "content-length" {
 			continue
 		}
+		// 上游回的 X-TokenFunc-Request-Id 不透出（客户端只认网关自己的）；上游请求 ID 的提取统一在
+		// CaptureUpstreamResponseTrace，按 trace_setting 的头名列表进行
 		if strings.EqualFold(name, common.RequestIdKey) {
-			if len(values) > 0 {
-				c.Set(common.UpstreamRequestIdKey, values[0])
-			}
 			continue
 		}
 		action, matched := rules.lookup(name, lower)

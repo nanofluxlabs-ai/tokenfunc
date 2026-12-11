@@ -1,5 +1,6 @@
 {
   "%s %s started": "%s %s 已启动",
   "site asset upload failed: %s": "站点素材上传失败：%s",
-  "failed to parse upstream error override: channel_id=%d, error=%v": "渠道级上游错误策略覆盖解析失败：channel_id=%d, error=%v"
+  "failed to parse upstream error override: channel_id=%d, error=%v": "渠道级上游错误策略覆盖解析失败：channel_id=%d, error=%v",
+  "failed to parse trace override: channel_id=%d, error=%v": "渠道级调用追踪覆盖解析失败：channel_id=%d, error=%v"
 }

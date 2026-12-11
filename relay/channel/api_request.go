@@ -584,6 +584,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
 	setGatewayRequestIDHeaders(c, req.Header)
+	service.BeginUpstreamAttempt(c) // TokenFunc 二开：清掉上一次尝试的上游追踪信息
 	resp, err := relayClient.Do(req)
 	if err != nil {
 		// A url.Error quotes the request URL, whose query may carry a
@@ -609,9 +610,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 			resp.Proto)
 	}
 
-	if upID := resp.Header.Get(common2.RequestIdKey); upID != "" {
-		c.Set(common2.UpstreamRequestIdKey, upID)
-	}
+	service.CaptureUpstreamResponseTrace(c, resp.Header) // TokenFunc 二开：按配置的头名提取上游请求 ID
 
 	// The transport closes req.Body once it has written it. Closing it here
 	// would abort a body still being written after an early response and

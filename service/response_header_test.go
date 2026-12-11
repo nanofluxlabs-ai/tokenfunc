@@ -46,7 +46,8 @@ func TestCopyUpstreamResponseHeadersDefaultsToStandardHeadersOnly(t *testing.T) 
 	assert.Empty(t, got.Values("X-Tokenwoo-Request-Id"))
 	assert.Empty(t, got.Values("X-Envoy-Upstream-Service-Time"))
 	assert.Empty(t, got.Values(common.RequestIdKey), "upstream gateway request id must not leak back")
-	assert.Equal(t, "upstream-gw-9", c.GetString(common.UpstreamRequestIdKey))
+	// 上游请求 ID 的提取统一在 CaptureUpstreamResponseTrace，这里只负责不透出
+	assert.Empty(t, c.GetString(common.UpstreamRequestIdKey))
 }
 
 func TestCopyUpstreamResponseHeadersAppliesChannelRules(t *testing.T) {

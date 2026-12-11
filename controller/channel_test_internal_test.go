@@ -584,7 +584,7 @@ func TestScheduledTestHandlesExternalChannelsBySoftBlock(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
-	tables := []any{&model.User{}, &model.Channel{}, &model.Ability{}, &model.Option{}, &model.Log{}, &model.ChannelHealthState{}, &model.ChannelHealthEvent{}}
+	tables := []any{&model.User{}, &model.Channel{}, &model.Ability{}, &model.Option{}, &model.Log{}, &model.ChannelHealthState{}, &model.ChannelModelHealthState{}, &model.ChannelHealthEvent{}}
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
 	previousRedis, previousMemoryCache, previousEnable := common.RedisEnabled, common.MemoryCacheEnabled, common.AutomaticEnableChannelEnabled
@@ -674,4 +674,28 @@ func TestScheduledTestHandlesExternalChannelsBySoftBlock(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth, "401 是永久故障，状态机立即暂停派发")
 	assert.True(t, state.DispatchPaused)
+
+	// 定向复探：活性探针之后只复测被屏蔽的模型，最久没测的优先，每轮受上限约束；复测成功即恢复该模型
+	upstreamStatus.Store(http.StatusOK)
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"gpt-4o-mini":0.075,"good":0.1,"bad":0.1,"worse":0.1}`))
+	setting := operation_setting.GetMonitorSetting()
+	previousLimit := setting.ExternalChannelModelReprobesPerRound
+	setting.ExternalChannelModelReprobesPerRound = 1
+	t.Cleanup(func() { setting.ExternalChannelModelReprobesPerRound = previousLimit })
+	external, baseURL, testModel := true, upstream.URL, "good"
+	multi := &model.Channel{Id: 4, Type: constant.ChannelTypeOpenAI, Key: "sk-probe", BaseURL: &baseURL, Status: common.ChannelStatusEnabled,
+		Name: "external-multi", Models: "good,bad,worse", Group: "default", IsExternal: &external, TestModel: &testModel}
+	require.NoError(t, multi.Insert())
+	now := common.GetTimestamp()
+	for modelName, lastProbe := range map[string]int64{"bad": now, "worse": now - 600} {
+		require.NoError(t, model.SaveChannelModelHealthState(&model.ChannelModelHealthState{
+			ChannelId: multi.Id, Model: modelName, Health: model.ChannelHealthFailed, FailCount: 2, LastProbeAt: lastProbe, FailedSince: lastProbe,
+		}))
+	}
+	summary = runScheduledTest(multi)
+	assert.Equal(t, 1, summary.Tested, "summary 只统计活性探针")
+	assert.False(t, model.IsChannelModelDispatchPaused(multi.Id, "worse"), "最久没测的 worse 先被复探并恢复")
+	assert.True(t, model.IsChannelModelDispatchPaused(multi.Id, "bad"), "受每轮上限 1 约束，bad 本轮没测")
+	runScheduledTest(multi)
+	assert.False(t, model.IsChannelModelDispatchPaused(multi.Id, "bad"), "下一轮轮到 bad")
 }

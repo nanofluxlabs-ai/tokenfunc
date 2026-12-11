@@ -15,13 +15,15 @@ import (
 // 外部渠道健康态状态机（TokenFunc 二开）。
 // 所有写路径（快探 / 定时测试 / relay / 手动测试）都经这里：更新计数与维度健康、写事件、同步暂停派发集合。
 // 失败处置统一为「软屏蔽」：不改 channels.status，只在分发时跳过；恢复后自动继续派发。
+// 渠道级只由推理维度决定是否暂停；api 维度只作信息与触发推理确认。模型级见 channel_model_health.go。
 // 推理成功（定时测试 / relay / 手动测试）证明 base_url 可达且 key 有效，正是接口探测要验证的全部：
 // 推理维度判定为 ok 时，api 维度若处于 failed 一并恢复；反向不联动（推理失败不能推出接口不通）。
 
 // ChannelHealthTransition 一次记录引起的状态变化
 type ChannelHealthTransition struct {
-	Paused  bool // 本次从可派发变为暂停派发
-	Resumed bool // 本次从暂停派发恢复
+	Paused        bool // 本次从可派发变为暂停派发
+	Resumed       bool // 本次从暂停派发恢复
+	EnteredFailed bool // 本次记录的维度进入 failed（api 维度不暂停派发，靠它触发推理确认）
 }
 
 // healthDimension 把 api / inference 两个维度的字段抽成同一套游标，状态流转逻辑只写一份
@@ -138,33 +140,37 @@ func recordChannelHealth(channel *model.Channel, pick func(*model.ChannelHealthS
 	pausedAfter := state.IsDispatchPaused()
 	transition.Paused = !pausedBefore && pausedAfter
 	transition.Resumed = pausedBefore && !pausedAfter
+	transition.EnteredFailed = enteredFailed
 
+	// api 维度不参与派发判定，进入 / 离开 failed 用单独的事件类型
+	pausedKind, resumedKind := model.ChannelHealthEventDispatchPaused, model.ChannelHealthEventDispatchResumed
+	if dim.name == model.ChannelHealthDimensionApi {
+		pausedKind, resumedKind = model.ChannelHealthEventApiFailed, model.ChannelHealthEventApiRecovered
+	}
 	switch {
 	case enteredFailed:
-		recordHealthEvent(channel.Id, dim.name, model.ChannelHealthEventDispatchPaused, source, detail)
+		recordHealthEvent(channel.Id, "", dim.name, pausedKind, source, detail)
 	case leftFailed:
-		recordHealthEvent(channel.Id, dim.name, model.ChannelHealthEventDispatchResumed, source, "")
+		recordHealthEvent(channel.Id, "", dim.name, resumedKind, source, "")
 	case !ok && source == model.ChannelHealthSourceRelay:
-		recordHealthEvent(channel.Id, dim.name, model.ChannelHealthEventRelayFailed, source, detail)
+		recordHealthEvent(channel.Id, "", dim.name, model.ChannelHealthEventRelayFailed, source, detail)
 	case !ok:
-		recordHealthEvent(channel.Id, dim.name, model.ChannelHealthEventProbeFailed, source, detail)
+		recordHealthEvent(channel.Id, "", dim.name, model.ChannelHealthEventProbeFailed, source, detail)
 	}
-	resumedDimensions := dim.name
 	if apiLeftFailed {
-		recordHealthEvent(channel.Id, model.ChannelHealthDimensionApi, model.ChannelHealthEventDispatchResumed, source, "inference succeeded")
-		resumedDimensions = dim.name + ", " + model.ChannelHealthDimensionApi
+		recordHealthEvent(channel.Id, "", model.ChannelHealthDimensionApi, model.ChannelHealthEventApiRecovered, source, "inference succeeded")
 	}
 	if transition.Paused {
 		notifyChannelHealth(channel, fmt.Sprintf("外部渠道「%s」（#%d）已暂停派发", channel.Name, channel.Id), fmt.Sprintf("维度：%s，来源：%s，原因：%s", dim.name, source, common.LocalLogPreview(detail)))
 	}
 	if transition.Resumed {
-		notifyChannelHealth(channel, fmt.Sprintf("外部渠道「%s」（#%d）已恢复派发", channel.Name, channel.Id), fmt.Sprintf("维度：%s，来源：%s", resumedDimensions, source))
+		notifyChannelHealth(channel, fmt.Sprintf("外部渠道「%s」（#%d）已恢复派发", channel.Name, channel.Id), fmt.Sprintf("维度：%s，来源：%s", dim.name, source))
 	}
 	return transition, nil
 }
 
-func recordHealthEvent(channelId int, dimension, kind, source, detail string) {
-	if err := model.RecordChannelHealthEvent(channelId, dimension, kind, source, detail); err != nil {
+func recordHealthEvent(channelId int, modelName, dimension, kind, source, detail string) {
+	if err := model.RecordChannelHealthEvent(channelId, modelName, dimension, kind, source, detail); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record channel health event: channel_id=%d, kind=%s, error=%v", channelId, kind, err))
 	}
 }
@@ -174,19 +180,19 @@ func notifyChannelHealth(channel *model.Channel, subject, content string) {
 	NotifyRootUser(fmt.Sprintf("channel_health_%d", channel.Id), subject, content)
 }
 
-// RecordChannelApiProbe 记录一次接口探测（快探）结果
+// RecordChannelApiProbe 记录一次接口探测（快探）结果。api 维度不参与派发判定，进入 failed 时由调用方发起推理确认
 func RecordChannelApiProbe(channel *model.Channel, verdict ChannelHealthVerdict, detail string) (ChannelHealthTransition, error) {
 	return recordChannelHealth(channel, apiDimension, verdict, false, model.ChannelHealthSourceFastProbe, detail)
 }
 
-// RecordChannelInferenceProbe 记录一次推理探测（定时测试）结果
-func RecordChannelInferenceProbe(channel *model.Channel, verdict ChannelHealthVerdict, detail string) (ChannelHealthTransition, error) {
-	return recordChannelHealth(channel, inferenceDimension, verdict, false, model.ChannelHealthSourceScheduledTest, detail)
+// RecordChannelInferenceProbe 记录一次定时测试（活性探针或定向复探）的推理结果；modelName 为被测模型
+func RecordChannelInferenceProbe(channel *model.Channel, modelName string, verdict ChannelHealthVerdict, scope ChannelHealthScope, detail string) (ChannelHealthTransition, error) {
+	return recordChannelInferenceOutcome(channel, modelName, verdict, scope, false, model.ChannelHealthSourceScheduledTest, detail)
 }
 
-// RecordChannelManualTestSuccess 手动测试成功直接把推理维度置 ok；失败不计数（手动测试可能带错模型）
-func RecordChannelManualTestSuccess(channel *model.Channel) {
-	if _, err := recordChannelHealth(channel, inferenceDimension, ChannelHealthVerdictOK, true, model.ChannelHealthSourceManualTest, ""); err != nil {
+// RecordChannelManualTestSuccess 手动测试成功：渠道级推理维度与被测模型直接置 ok；失败不计数（手动测试可能带错模型）
+func RecordChannelManualTestSuccess(channel *model.Channel, modelName string) {
+	if _, err := recordChannelInferenceOutcome(channel, modelName, ChannelHealthVerdictOK, ChannelHealthScopeChannel, true, model.ChannelHealthSourceManualTest, ""); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record manual test success: channel_id=%d, error=%v", channel.Id, err))
 	}
 }
@@ -210,23 +216,23 @@ func resolveExternalChannel(channel *model.Channel) *model.Channel {
 	return channel
 }
 
-// RecordExternalChannelRelaySuccess relay 成功：推理维度直接置 ok 并清零计数。
-// 只对推理维度有未清零失败或 failed 的渠道写库，避免热路径每个请求都落一次 DB。
-func RecordExternalChannelRelaySuccess(channel *model.Channel) {
-	if channel == nil || !model.IsChannelInferencePending(channel.Id) {
+// RecordExternalChannelRelaySuccess relay 成功：渠道级推理维度与该模型直接置 ok 并清零计数。
+// 只对有待清除状态的渠道 / 模型写库，避免热路径每个请求都落一次 DB。
+func RecordExternalChannelRelaySuccess(channel *model.Channel, modelName string) {
+	if channel == nil || (!model.IsChannelInferencePending(channel.Id) && !model.IsChannelModelPending(channel.Id, modelName)) {
 		return
 	}
 	channel = resolveExternalChannel(channel)
 	if channel == nil {
 		return
 	}
-	if _, err := recordChannelHealth(channel, inferenceDimension, ChannelHealthVerdictOK, true, model.ChannelHealthSourceRelay, ""); err != nil {
+	if _, err := recordChannelInferenceOutcome(channel, modelName, ChannelHealthVerdictOK, ChannelHealthScopeChannel, true, model.ChannelHealthSourceRelay, ""); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record relay success: channel_id=%d, error=%v", channel.Id, err))
 	}
 }
 
-// RecordExternalChannelRelayFailure relay 失败：按分类器判定写入推理维度（临时故障与定时测试同阈值，永久故障立即暂停）
-func RecordExternalChannelRelayFailure(channel *model.Channel, err *types.NewAPIError) {
+// RecordExternalChannelRelayFailure relay 失败：按分类器判定写入渠道级或该模型（临时故障按阈值，永久故障立即暂停整渠道）
+func RecordExternalChannelRelayFailure(channel *model.Channel, modelName string, err *types.NewAPIError) {
 	verdict := ClassifyChannelHealthFailure(err, ChannelHealthFailureFromRelay)
 	if verdict == ChannelHealthVerdictOK || verdict == ChannelHealthVerdictIgnore {
 		return
@@ -236,8 +242,8 @@ func RecordExternalChannelRelayFailure(channel *model.Channel, err *types.NewAPI
 		return
 	}
 	detail := fmt.Sprintf("HTTP %d: %s", err.StatusCode, err.MaskSensitiveErrorWithStatusCode())
-	if _, err := recordChannelHealth(channel, inferenceDimension, verdict, false, model.ChannelHealthSourceRelay, detail); err != nil {
-		common.SysLog(fmt.Sprintf("failed to record relay failure: channel_id=%d, error=%v", channel.Id, err))
+	if _, recordErr := recordChannelInferenceOutcome(channel, modelName, verdict, ClassifyChannelHealthScope(err, verdict), false, model.ChannelHealthSourceRelay, detail); recordErr != nil {
+		common.SysLog(fmt.Sprintf("failed to record relay failure: channel_id=%d, error=%v", channel.Id, recordErr))
 	}
 }
 

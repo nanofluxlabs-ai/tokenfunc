@@ -231,7 +231,7 @@ func TestGetChannelSkipsDispatchPausedExternalChannel(t *testing.T) {
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
-	tables := []any{&Channel{}, &Ability{}, &ChannelHealthState{}, &ChannelHealthEvent{}}
+	tables := []any{&Channel{}, &Ability{}, &ChannelHealthState{}, &ChannelModelHealthState{}, &ChannelHealthEvent{}}
 	previousDB, previousLogDB := DB, LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
 	previousMemoryCache := common.MemoryCacheEnabled
@@ -256,7 +256,7 @@ func TestGetChannelSkipsDispatchPausedExternalChannel(t *testing.T) {
 	require.NoError(t, paused.Insert())
 	require.NoError(t, healthy.Insert())
 	state := NewChannelHealthState(paused.Id)
-	state.ApiHealth = ChannelHealthFailed
+	state.InferenceHealth = ChannelHealthFailed
 	require.NoError(t, SaveChannelHealthState(state))
 
 	for range 10 {

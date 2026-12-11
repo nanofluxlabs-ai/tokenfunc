@@ -61,6 +61,7 @@ func registerChannelRoutes(apiRouter *gin.RouterGroup) {
 	channelRoute.GET("/usage_stats/dim_backfill", middleware.RootAuth(), controller.GetChannelDimUsageBackfillStatus)
 	// 外部渠道健康事件（TokenFunc 二开）
 	handlePermissionRoute(channelRoute, http.MethodGet, "/:id/health/events", authz.ChannelRead, controller.GetChannelHealthEvents)
+	handlePermissionRoute(channelRoute, http.MethodPost, "/:id/health/resume", authz.ChannelWrite, controller.ResumeChannelDispatch)
 }
 
 var channelPermissionRoutes = []permissionRoute{

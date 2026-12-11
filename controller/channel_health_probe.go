@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -16,8 +17,10 @@ import (
 )
 
 // 外部渠道探测（TokenFunc 二开）：
-//   - 快探 external_fast_probe（独立系统任务）：GET base_url + fast_probe_url，只看接口是否可达（2xx）
-//   - 推理探测：并入上游定时测试 channel_test，外部渠道经 probeExternalChannelInference 交给状态机软屏蔽，不走上游自动禁用
+//   - 快探 external_fast_probe（独立系统任务）：GET base_url + fast_probe_url，只看接口是否可达（2xx）；
+//     不直接暂停派发，连败进入 failed 时触发一次推理确认
+//   - 推理探测：并入上游定时测试 channel_test，外部渠道经 probeExternalChannelInference 做活性探针 + 坏模型定向复探，
+//     交给状态机软屏蔽，不走上游自动禁用
 // 结果交给 service 状态机；多实例去重与进度上报由系统任务框架负责。
 
 const (
@@ -136,6 +139,10 @@ func runExternalFastProbeTask(ctx context.Context, report func(processed, total 
 		if recordErr != nil {
 			common.SysLog(fmt.Sprintf("failed to record api probe: channel_id=%d, error=%v", channel.Id, recordErr))
 		}
+		// 接口探测不直接暂停派发：进入 failed 时发一次推理确认，由确认结果决定
+		if transition.EnteredFailed {
+			go confirmExternalChannelInference(channel)
+		}
 		summary.add(verdict == service.ChannelHealthVerdictOK, transition)
 		if report != nil {
 			report(i+1, total)
@@ -165,50 +172,132 @@ func pruneChannelHealthRows() {
 
 // ---- 推理探测（定时测试里的外部渠道分支） ----
 
-// probeExternalChannelInference 定时测试对外部渠道的处置：用测试模型发一次真实推理，结果只写健康状态机（软屏蔽），
-// 不调 DisableChannel、不看响应时间阈值。被上游自动禁用过的外部渠道推理成功即启用（同受 AutomaticEnableChannelEnabled 控制）。
+// externalInferenceTest 一次外部渠道推理测试的判定结果
+type externalInferenceTest struct {
+	verdict      service.ChannelHealthVerdict
+	scope        service.ChannelHealthScope
+	detail       string
+	usingKey     string
+	milliseconds int64
+}
+
+// runExternalInferenceTest 用指定模型发一次真实推理并分类；ctx 取消时返回 false
+func runExternalInferenceTest(ctx context.Context, channel *model.Channel, testUserID int, modelName string) (externalInferenceTest, bool) {
+	tik := time.Now()
+	result := testChannel(ctx, channel, testUserID, modelName, "", shouldUseStreamForAutomaticChannelTest(channel))
+	test := externalInferenceTest{milliseconds: time.Since(tik).Milliseconds()}
+	if ctx.Err() != nil {
+		return test, false
+	}
+	test.verdict = service.ClassifyChannelHealthFailure(result.newAPIError, service.ChannelHealthFailureFromProbe)
+	test.scope = service.ClassifyChannelHealthScope(result.newAPIError, test.verdict)
+	switch {
+	case result.newAPIError != nil:
+		test.detail = result.newAPIError.MaskSensitiveErrorWithStatusCode()
+	case result.localErr != nil:
+		// 本地错误（不支持测试、未定价等）是网关配置问题，不是渠道不可用
+		test.verdict = service.ChannelHealthVerdictIgnore
+		test.detail = result.localErr.Error()
+	}
+	if test.verdict == service.ChannelHealthVerdictIgnore {
+		common.SysLog(fmt.Sprintf("inference probe ignored: channel_id=%d, model=%s, detail=%s", channel.Id, modelName, common.LocalLogPreview(test.detail)))
+	}
+	if result.context != nil {
+		test.usingKey = common.GetContextKeyString(result.context, constant.ContextKeyChannelKey)
+	}
+	return test, true
+}
+
+// probeExternalChannelInference 定时测试对外部渠道的处置：用测试模型做一次活性探针，再对被屏蔽的模型做定向复探；
+// 结果只写健康状态机（软屏蔽），不调 DisableChannel、不看响应时间阈值。
+// 被上游自动禁用过的外部渠道推理成功即启用（同受 AutomaticEnableChannelEnabled 控制）。
 func probeExternalChannelInference(ctx context.Context, channel *model.Channel, testUserID int) channelTestSummary {
 	summary := channelTestSummary{}
-	tik := time.Now()
-	result := testChannel(ctx, channel, testUserID, service.ExternalChannelTestModel(channel), "", shouldUseStreamForAutomaticChannelTest(channel))
-	milliseconds := time.Since(tik).Milliseconds()
-	if ctx.Err() != nil {
+	testModel := service.ExternalChannelTestModel(channel)
+	test, done := runExternalInferenceTest(ctx, channel, testUserID, testModel)
+	if !done {
 		return summary
 	}
 	summary.Tested++
-	verdict := service.ClassifyChannelHealthFailure(result.newAPIError, service.ChannelHealthFailureFromProbe)
-	detail := ""
-	switch {
-	case result.newAPIError != nil:
-		detail = result.newAPIError.MaskSensitiveErrorWithStatusCode()
-	case result.localErr != nil:
-		// 本地错误（不支持测试、未定价等）是网关配置问题，不是渠道不可用
-		verdict = service.ChannelHealthVerdictIgnore
-		detail = result.localErr.Error()
-	}
-	ok := verdict == service.ChannelHealthVerdictOK
+	ok := test.verdict == service.ChannelHealthVerdictOK
 	if ok {
 		summary.Succeeded++
-		channel.UpdateResponseTime(milliseconds)
+		channel.UpdateResponseTime(test.milliseconds)
 	} else {
 		summary.Failed++
 	}
-	if verdict == service.ChannelHealthVerdictIgnore {
-		common.SysLog(fmt.Sprintf("inference probe ignored: channel_id=%d, detail=%s", channel.Id, common.LocalLogPreview(detail)))
-	}
-	if _, err := service.RecordChannelInferenceProbe(channel, verdict, detail); err != nil {
+	if _, err := service.RecordChannelInferenceProbe(channel, testModel, test.verdict, test.scope, test.detail); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record inference probe: channel_id=%d, error=%v", channel.Id, err))
 	}
 	// 接口探测只证明接口可达，不据此启用；这里是推理成功
 	if ok && service.ShouldEnableChannel(nil, channel.Status) {
-		usingKey := ""
-		if result.context != nil {
-			usingKey = common.GetContextKeyString(result.context, constant.ContextKeyChannelKey)
-		}
-		service.EnableChannel(channel.Id, usingKey, channel.Name)
+		service.EnableChannel(channel.Id, test.usingKey, channel.Name)
 		summary.Enabled++
 	}
+	reprobeFailedChannelModels(ctx, channel, testUserID, testModel)
 	return summary
+}
+
+// reprobeFailedChannelModels 定向复探：对该渠道上被屏蔽的模型逐个测一次，最久没测的优先，每轮有上限；成功即恢复该模型
+func reprobeFailedChannelModels(ctx context.Context, channel *model.Channel, testUserID int, testModel string) {
+	setting := operation_setting.GetMonitorSetting()
+	limit := setting.ExternalChannelModelReprobesPerRound
+	if !setting.ExternalChannelModelHealthEnabled || limit <= 0 {
+		return
+	}
+	failed, err := model.ListFailedChannelModels(channel.Id, limit+1)
+	if err != nil {
+		common.SysLog(fmt.Sprintf("failed to list failed channel models: channel_id=%d, error=%v", channel.Id, err))
+		return
+	}
+	probed := 0
+	for _, state := range failed {
+		if probed >= limit || ctx.Err() != nil {
+			return
+		}
+		// 测试模型刚测过，不重复
+		if state.Model == testModel {
+			continue
+		}
+		probed++
+		test, done := runExternalInferenceTest(ctx, channel, testUserID, state.Model)
+		if !done {
+			return
+		}
+		if _, err := service.RecordChannelInferenceProbe(channel, state.Model, test.verdict, test.scope, test.detail); err != nil {
+			common.SysLog(fmt.Sprintf("failed to record model reprobe: channel_id=%d, model=%s, error=%v", channel.Id, state.Model, err))
+		}
+	}
+}
+
+// ---- 接口探测失败后的推理确认 ----
+
+// externalProbeConfirming 正在确认中的渠道，同一渠道不并发确认
+var externalProbeConfirming sync.Map
+
+// confirmExternalChannelInference 接口探测进入 failed 后用测试模型确认一次推理：
+// 失败说明渠道确实不可用（两个独立证据），整渠道暂停；成功说明接口探测误判，api 维度随推理恢复并记 probe_conflict。
+func confirmExternalChannelInference(channel *model.Channel) {
+	if model.IsChannelDispatchPaused(channel.Id) {
+		return
+	}
+	if _, running := externalProbeConfirming.LoadOrStore(channel.Id, struct{}{}); running {
+		return
+	}
+	defer externalProbeConfirming.Delete(channel.Id)
+	testUserID, err := resolveChannelTestUserID(nil)
+	if err != nil {
+		common.SysLog("probe confirmation skipped: " + err.Error())
+		return
+	}
+	testModel := service.ExternalChannelTestModel(channel)
+	test, done := runExternalInferenceTest(context.Background(), channel, testUserID, testModel)
+	if !done {
+		return
+	}
+	if err := service.RecordChannelProbeConfirmation(channel, testModel, test.verdict, test.detail); err != nil {
+		common.SysLog(fmt.Sprintf("failed to record probe confirmation: channel_id=%d, error=%v", channel.Id, err))
+	}
 }
 
 // ---- 新建渠道后的首次检查 ----
@@ -249,7 +338,7 @@ func runPostCreateChannelChecks(channelIds []int) {
 				return
 			}
 			if result.localErr == nil && result.newAPIError == nil {
-				service.RecordChannelManualTestSuccess(channel)
+				service.RecordChannelManualTestSuccess(channel, service.ExternalChannelTestModel(channel))
 			}
 			verdict, detail := probeChannelEndpoint(ctx, channel)
 			if _, err := service.RecordChannelApiProbe(channel, verdict, detail); err != nil {

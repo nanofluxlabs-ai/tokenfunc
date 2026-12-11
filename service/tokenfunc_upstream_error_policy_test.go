@@ -294,7 +294,7 @@ func TestStrictAffinitySkipsPausedBindingInsteadOf503(t *testing.T) {
 	require.Nil(t, selectErr)
 	assert.Equal(t, paused.Id, selected.Id, "a healthy binding is honoured")
 
-	_, err = RecordChannelInferenceProbe(paused, ChannelHealthVerdictPermanent, "HTTP 401")
+	_, err = RecordChannelInferenceProbe(paused, "", ChannelHealthVerdictPermanent, ChannelHealthScopeChannel, "HTTP 401")
 	require.NoError(t, err)
 	require.True(t, model.IsChannelDispatchPaused(paused.Id))
 	selected, selectErr = selectFor(newRequest())

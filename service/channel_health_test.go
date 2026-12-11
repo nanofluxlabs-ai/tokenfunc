@@ -35,7 +35,7 @@ func setupChannelHealthPostgres(t *testing.T) {
 	require.NoError(t, err)
 	tables := []any{
 		&model.User{}, &model.Channel{}, &model.Ability{}, &model.Option{},
-		&model.ChannelHealthState{}, &model.ChannelHealthEvent{},
+		&model.ChannelHealthState{}, &model.ChannelModelHealthState{}, &model.ChannelHealthEvent{},
 	}
 	previousDB, previousLogDB := model.DB, model.LOG_DB
 	previousMain, previousLog := common.MainDatabaseType(), common.LogDatabaseType()
@@ -52,6 +52,8 @@ func setupChannelHealthPostgres(t *testing.T) {
 	})
 	require.NoError(t, db.Migrator().DropTable(tables...))
 	require.NoError(t, db.AutoMigrate(tables...))
+	// 进程内的暂停 / 待清除集合跨用例共享，空表重建一次，避免上个用例同 Id 渠道的状态残留
+	model.ReloadChannelHealthStates()
 	root := &model.User{Username: "root", Password: "password123", DisplayName: "root", Role: common.RoleRootUser, Status: common.UserStatusEnabled, AffCode: "root"}
 	require.NoError(t, model.DB.Create(root).Error)
 }
@@ -82,50 +84,49 @@ func eventKinds(t *testing.T, channelId int) []string {
 	return kinds
 }
 
-func TestChannelHealthApiProbePausesAfterThresholdAndRecoversAfterSuccesses(t *testing.T) {
+// 接口探测只作信息：连败达阈值进入 failed 但不暂停派发（由调用方触发推理确认），failed 态下连续成功达恢复阈值恢复
+func TestChannelHealthApiProbeEntersFailedWithoutPausingDispatch(t *testing.T) {
 	setupChannelHealthPostgres(t)
 	channel := newHealthTestChannel(t, 1, true)
 
 	for i := range 2 {
 		transition, err := RecordChannelApiProbe(channel, ChannelHealthVerdictTransient, "HTTP 502")
 		require.NoError(t, err, "failure %d", i)
-		assert.False(t, transition.Paused)
+		assert.False(t, transition.EnteredFailed)
 	}
 	state, err := model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthUnknown, state.ApiHealth)
 	assert.Equal(t, 2, state.ApiFailCount)
-	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
 
 	transition, err := RecordChannelApiProbe(channel, ChannelHealthVerdictTransient, "HTTP 502")
 	require.NoError(t, err)
-	assert.True(t, transition.Paused)
+	assert.True(t, transition.EnteredFailed, "第三次失败进入 failed，调用方据此发推理确认")
+	assert.False(t, transition.Paused)
 	state, err = model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthFailed, state.ApiHealth)
-	assert.True(t, state.DispatchPaused)
 	assert.Equal(t, "HTTP 502", state.LastApiError)
-	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
+	assert.False(t, state.DispatchPaused, "api 维度不参与派发判定")
+	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
 
 	// failed 态下连续成功达到恢复阈值（默认 2）才恢复
-	transition, err = RecordChannelApiProbe(channel, ChannelHealthVerdictOK, "HTTP 200")
+	_, err = RecordChannelApiProbe(channel, ChannelHealthVerdictOK, "HTTP 200")
 	require.NoError(t, err)
-	assert.False(t, transition.Resumed)
-	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
-	transition, err = RecordChannelApiProbe(channel, ChannelHealthVerdictOK, "HTTP 200")
+	state, err = model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
-	assert.True(t, transition.Resumed)
+	assert.Equal(t, model.ChannelHealthFailed, state.ApiHealth)
+	_, err = RecordChannelApiProbe(channel, ChannelHealthVerdictOK, "HTTP 200")
+	require.NoError(t, err)
 	state, err = model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
 	assert.Equal(t, 0, state.ApiFailCount)
-	assert.Equal(t, 0, state.ApiSuccessCount)
 	assert.Empty(t, state.LastApiError)
-	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
 
 	assert.Equal(t, []string{
 		model.ChannelHealthEventProbeFailed, model.ChannelHealthEventProbeFailed,
-		model.ChannelHealthEventDispatchPaused, model.ChannelHealthEventDispatchResumed,
+		model.ChannelHealthEventApiFailed, model.ChannelHealthEventApiRecovered,
 	}, eventKinds(t, channel.Id))
 }
 
@@ -134,13 +135,13 @@ func TestChannelHealthRelayFailuresPauseInferenceAndOneSuccessResumes(t *testing
 	channel := newHealthTestChannel(t, 2, true)
 
 	// 限流不计数
-	RecordExternalChannelRelayFailure(channel, upstreamErr(429, "rate limited"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(429, "rate limited"))
 	state, err := model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, 0, state.InferenceFailCount)
 
-	RecordExternalChannelRelayFailure(channel, upstreamErr(502, "bad gateway"))
-	RecordExternalChannelRelayFailure(channel, upstreamErr(503, "unavailable"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(502, "bad gateway"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(503, "unavailable"))
 	state, err = model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth)
@@ -148,7 +149,7 @@ func TestChannelHealthRelayFailuresPauseInferenceAndOneSuccessResumes(t *testing
 	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
 
 	// relay 一次成功直接恢复，不受恢复阈值约束
-	RecordExternalChannelRelaySuccess(channel)
+	RecordExternalChannelRelaySuccess(channel, "")
 	state, err = model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthOK, state.InferenceHealth)
@@ -167,9 +168,9 @@ func TestChannelHealthRelaySuccessClearsFailuresForBareChannel(t *testing.T) {
 	bare := &model.Channel{Id: channel.Id, Type: channel.Type, Name: channel.Name}
 
 	// 与生产一致：失败路径（ProcessChannelError）传缓存里的完整渠道，成功路径传 relay 循环里的精简渠道
-	RecordExternalChannelRelayFailure(channel, upstreamErr(503, "upstream unavailable"))
-	RecordExternalChannelRelaySuccess(bare)
-	RecordExternalChannelRelayFailure(channel, upstreamErr(502, "bad gateway"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(503, "upstream unavailable"))
+	RecordExternalChannelRelaySuccess(bare, "")
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(502, "bad gateway"))
 
 	state, err := model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
@@ -180,7 +181,7 @@ func TestChannelHealthRelaySuccessClearsFailuresForBareChannel(t *testing.T) {
 	// 重启或其他实例写入后：待清除集合从库重建，relay 成功仍能清零
 	require.NoError(t, model.DB.Model(&model.ChannelHealthState{}).Where("channel_id = ?", channel.Id).Update("inference_fail_count", 1).Error)
 	model.ReloadChannelHealthStates()
-	RecordExternalChannelRelaySuccess(bare)
+	RecordExternalChannelRelaySuccess(bare, "")
 	state, err = model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, 0, state.InferenceFailCount)
@@ -236,27 +237,28 @@ func TestChannelHealthPermanentFailurePausesImmediatelyAndIgnoredLeavesStateUnto
 	setupChannelHealthPostgres(t)
 	channel := newHealthTestChannel(t, 7, true)
 
-	RecordExternalChannelRelayFailure(channel, upstreamErr(429, "rate limited"))
-	RecordExternalChannelRelayFailure(channel, upstreamErr(400, "invalid request"))
-	_, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictIgnore, "rate limited")
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(429, "rate limited"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(400, "invalid request"))
+	_, err := RecordChannelInferenceProbe(channel, "", ChannelHealthVerdictIgnore, ChannelHealthScopeChannel, "rate limited")
 	require.NoError(t, err)
 	states, err := model.GetChannelHealthStates([]int{channel.Id})
 	require.NoError(t, err)
 	assert.Empty(t, states, "忽略类结果不落库")
 	assert.Empty(t, eventKinds(t, channel.Id))
 
-	RecordExternalChannelRelayFailure(channel, upstreamErr(401, "Incorrect API key provided"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(401, "Incorrect API key provided"))
 	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
 	state, err := model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth)
 	assert.Equal(t, []string{model.ChannelHealthEventDispatchPaused}, eventKinds(t, channel.Id))
 
-	// 接口探测的永久故障同样立即暂停
+	// 接口探测的永久故障立即进入 failed，但不暂停派发（交给推理确认）
 	other := newHealthTestChannel(t, 8, true)
 	transition, err := RecordChannelApiProbe(other, ChannelHealthVerdictPermanent, "HTTP 401")
 	require.NoError(t, err)
-	assert.True(t, transition.Paused)
+	assert.True(t, transition.EnteredFailed)
+	assert.False(t, transition.Paused)
 }
 
 func TestChannelHealthInferenceProbeRecoverThresholdAndManualTestShortcut(t *testing.T) {
@@ -264,23 +266,23 @@ func TestChannelHealthInferenceProbeRecoverThresholdAndManualTestShortcut(t *tes
 	channel := newHealthTestChannel(t, 3, true)
 
 	for range 2 {
-		_, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictTransient, "timeout")
+		_, err := RecordChannelInferenceProbe(channel, "", ChannelHealthVerdictTransient, ChannelHealthScopeChannel, "timeout")
 		require.NoError(t, err)
 	}
 	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
 
 	// 推理恢复阈值默认 1：一次成功即恢复
-	transition, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictOK, "")
+	transition, err := RecordChannelInferenceProbe(channel, "", ChannelHealthVerdictOK, ChannelHealthScopeChannel, "")
 	require.NoError(t, err)
 	assert.True(t, transition.Resumed)
 
 	for range 2 {
-		_, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictTransient, "timeout")
+		_, err := RecordChannelInferenceProbe(channel, "", ChannelHealthVerdictTransient, ChannelHealthScopeChannel, "timeout")
 		require.NoError(t, err)
 	}
 	assert.True(t, model.IsChannelDispatchPaused(channel.Id))
 	// 手动测试成功也直接恢复
-	RecordChannelManualTestSuccess(channel)
+	RecordChannelManualTestSuccess(channel, "")
 	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
 }
 
@@ -293,7 +295,7 @@ func TestChannelHealthIgnoresNonExternalChannels(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, transition.Paused)
 	}
-	RecordExternalChannelRelayFailure(channel, upstreamErr(500, "boom"))
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(500, "boom"))
 	states, err := model.GetChannelHealthStates([]int{channel.Id})
 	require.NoError(t, err)
 	assert.Empty(t, states)
@@ -306,10 +308,8 @@ func TestChannelHealthDispatchGateSkipsPausedChannelInMemoryCache(t *testing.T) 
 	setupChannelHealthPostgres(t)
 	paused := newHealthTestChannel(t, 5, true)
 	healthy := newHealthTestChannel(t, 6, true)
-	for range 3 {
-		_, err := RecordChannelApiProbe(paused, ChannelHealthVerdictTransient, "HTTP 500")
-		require.NoError(t, err)
-	}
+	_, err := RecordChannelInferenceProbe(paused, "", ChannelHealthVerdictPermanent, ChannelHealthScopeChannel, "HTTP 401")
+	require.NoError(t, err)
 	require.True(t, model.IsChannelDispatchPaused(paused.Id))
 
 	// 内存缓存分发路径：集合随 InitChannelCache 重建
@@ -324,10 +324,8 @@ func TestChannelHealthDispatchGateSkipsPausedChannelInMemoryCache(t *testing.T) 
 	}
 
 	// 两个都暂停时无可用渠道
-	for range 3 {
-		_, err := RecordChannelApiProbe(healthy, ChannelHealthVerdictTransient, "HTTP 500")
-		require.NoError(t, err)
-	}
+	_, err = RecordChannelInferenceProbe(healthy, "", ChannelHealthVerdictPermanent, ChannelHealthScopeChannel, "HTTP 401")
+	require.NoError(t, err)
 	selected, err := model.GetRandomSatisfiedChannel("default", "gpt-4o-mini", 0, nil)
 	require.NoError(t, err)
 	assert.Nil(t, selected)
@@ -344,22 +342,23 @@ func TestChannelHealthDispatchGateSkipsPausedChannelInMemoryCache(t *testing.T) 
 // 推理成功证明接口可达：推理维度最终判定为 ok 时联动恢复 api 维度；反向不联动；unknown 不动
 func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	setupChannelHealthPostgres(t)
-	pauseApi := func(channel *model.Channel) {
+	failApi := func(channel *model.Channel) {
 		for range 3 {
 			_, err := RecordChannelApiProbe(channel, ChannelHealthVerdictTransient, "HTTP 502")
 			require.NoError(t, err)
 		}
-		require.True(t, model.IsChannelDispatchPaused(channel.Id))
+		state, err := model.GetChannelHealthState(channel.Id)
+		require.NoError(t, err)
+		require.Equal(t, model.ChannelHealthFailed, state.ApiHealth)
 	}
 
 	// 定时测试推理一次成功：api failed → ok，计数与错误清零，探测时间不动，记一条 api 维度的恢复事件
 	channel := newHealthTestChannel(t, 1, true)
-	pauseApi(channel)
+	failApi(channel)
 	before, err := model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
-	transition, err := RecordChannelInferenceProbe(channel, ChannelHealthVerdictOK, "")
+	_, err = RecordChannelInferenceProbe(channel, "", ChannelHealthVerdictOK, ChannelHealthScopeChannel, "")
 	require.NoError(t, err)
-	assert.True(t, transition.Resumed)
 	state, err := model.GetChannelHealthState(channel.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
@@ -370,7 +369,7 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
 	assert.Equal(t, []string{
 		model.ChannelHealthEventProbeFailed, model.ChannelHealthEventProbeFailed,
-		model.ChannelHealthEventDispatchPaused, model.ChannelHealthEventDispatchResumed,
+		model.ChannelHealthEventApiFailed, model.ChannelHealthEventApiRecovered,
 	}, eventKinds(t, channel.Id))
 	events, err := model.GetChannelHealthEvents(channel.Id, 1)
 	require.NoError(t, err)
@@ -380,11 +379,11 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 
 	// 两维度都 failed 时 relay（精简渠道）一次成功同时恢复：api failed 的渠道也在待清除集合里
 	both := newHealthTestChannel(t, 2, true)
-	pauseApi(both)
-	RecordExternalChannelRelayFailure(both, upstreamErr(502, "bad gateway"))
-	RecordExternalChannelRelayFailure(both, upstreamErr(503, "unavailable"))
+	failApi(both)
+	RecordExternalChannelRelayFailure(both, "", upstreamErr(502, "bad gateway"))
+	RecordExternalChannelRelayFailure(both, "", upstreamErr(503, "unavailable"))
 	require.True(t, model.IsChannelInferencePending(both.Id))
-	RecordExternalChannelRelaySuccess(&model.Channel{Id: both.Id, Type: both.Type, Name: both.Name})
+	RecordExternalChannelRelaySuccess(&model.Channel{Id: both.Id, Type: both.Type, Name: both.Name}, "")
 	state, err = model.GetChannelHealthState(both.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
@@ -398,19 +397,19 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	setting.ExternalChannelInferenceRecoverThreshold = 2
 	t.Cleanup(func() { setting.ExternalChannelInferenceRecoverThreshold = previous })
 	slow := newHealthTestChannel(t, 3, true)
-	pauseApi(slow)
+	failApi(slow)
 	for range 2 {
-		_, err := RecordChannelInferenceProbe(slow, ChannelHealthVerdictTransient, "timeout")
+		_, err := RecordChannelInferenceProbe(slow, "", ChannelHealthVerdictTransient, ChannelHealthScopeChannel, "timeout")
 		require.NoError(t, err)
 	}
-	transition, err = RecordChannelInferenceProbe(slow, ChannelHealthVerdictOK, "")
+	transition, err := RecordChannelInferenceProbe(slow, "", ChannelHealthVerdictOK, ChannelHealthScopeChannel, "")
 	require.NoError(t, err)
 	assert.False(t, transition.Resumed)
 	state, err = model.GetChannelHealthState(slow.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthFailed, state.ApiHealth)
 	assert.Equal(t, model.ChannelHealthFailed, state.InferenceHealth)
-	transition, err = RecordChannelInferenceProbe(slow, ChannelHealthVerdictOK, "")
+	transition, err = RecordChannelInferenceProbe(slow, "", ChannelHealthVerdictOK, ChannelHealthScopeChannel, "")
 	require.NoError(t, err)
 	assert.True(t, transition.Resumed)
 	state, err = model.GetChannelHealthState(slow.Id)
@@ -424,7 +423,7 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 	_, err = RecordChannelApiProbe(reverse, ChannelHealthVerdictOK, "HTTP 200")
 	require.NoError(t, err)
 	for range 2 {
-		_, err := RecordChannelInferenceProbe(reverse, ChannelHealthVerdictTransient, "timeout")
+		_, err := RecordChannelInferenceProbe(reverse, "", ChannelHealthVerdictTransient, ChannelHealthScopeChannel, "timeout")
 		require.NoError(t, err)
 	}
 	state, err = model.GetChannelHealthState(reverse.Id)
@@ -434,7 +433,7 @@ func TestChannelHealthInferenceSuccessRestoresApiDimension(t *testing.T) {
 
 	// 从未探测过的 api 维度保持 unknown
 	fresh := newHealthTestChannel(t, 5, true)
-	RecordChannelManualTestSuccess(fresh)
+	RecordChannelManualTestSuccess(fresh, "")
 	state, err = model.GetChannelHealthState(fresh.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthUnknown, state.ApiHealth)
@@ -499,4 +498,186 @@ func TestProcessChannelErrorLeavesExternalChannelToHealthStateMachine(t *testing
 	loaded, err := model.GetChannelById(external.Id, true)
 	require.NoError(t, err)
 	assert.Equal(t, common.ChannelStatusEnabled, loaded.Status)
+}
+
+func newMultiModelHealthChannel(t *testing.T, id int, models string) *model.Channel {
+	t.Helper()
+	external := true
+	channel := &model.Channel{
+		Id: id, Type: constant.ChannelTypeOpenAI, Key: "sk-test", Status: common.ChannelStatusEnabled,
+		Name: "multi-" + models, Models: models, Group: "default", IsExternal: &external,
+	}
+	require.NoError(t, channel.Insert())
+	return channel
+}
+
+func TestClassifyChannelHealthScope(t *testing.T) {
+	cases := []struct {
+		name string
+		err  *types.NewAPIError
+		want ChannelHealthScope
+	}{
+		{name: "401 是渠道级", err: upstreamErr(http.StatusUnauthorized, "invalid key"), want: ChannelHealthScopeChannel},
+		{name: "连不上上游是渠道级", err: types.NewError(errors.New("dial tcp: connection refused"), types.ErrorCodeDoRequestFailed), want: ChannelHealthScopeChannel},
+		{name: "5xx 只算该模型", err: upstreamErr(http.StatusBadGateway, "bad gateway"), want: ChannelHealthScopeModel},
+		{name: "408 只算该模型", err: upstreamErr(http.StatusRequestTimeout, "timeout"), want: ChannelHealthScopeModel},
+	}
+	for _, tc := range cases {
+		verdict := ClassifyChannelHealthFailure(tc.err, ChannelHealthFailureFromRelay)
+		assert.Equal(t, tc.want, ClassifyChannelHealthScope(tc.err, verdict), tc.name)
+	}
+}
+
+// 单个模型连续 5xx 只屏蔽该模型：两条分发路径上其余模型照常派发到该渠道；该模型 relay 一次成功即清除
+func TestChannelModelHealthBlocksOnlyTheFailingModel(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	model.InitColumnNames()
+	channel := newMultiModelHealthChannel(t, 1, "gpt-4o-mini,gpt-4o,o3")
+
+	RecordExternalChannelRelayFailure(channel, "gpt-4o", upstreamErr(http.StatusBadGateway, "bad gateway"))
+	assert.False(t, model.IsChannelModelDispatchPaused(channel.Id, "gpt-4o"), "未达模型级阈值（默认 2）")
+	RecordExternalChannelRelayFailure(channel, "gpt-4o", upstreamErr(http.StatusServiceUnavailable, "unavailable"))
+	assert.True(t, model.IsChannelModelDispatchPaused(channel.Id, "gpt-4o"))
+	assert.False(t, model.IsChannelDispatchPaused(channel.Id), "单个模型坏不暂停整渠道")
+	assert.False(t, model.IsChannelModelDispatchPaused(channel.Id, "gpt-4o-mini"))
+
+	// DB 分发路径
+	selected, err := model.GetRandomSatisfiedChannel("default", "gpt-4o", 0, nil)
+	require.NoError(t, err)
+	assert.Nil(t, selected, "该模型在唯一渠道上被屏蔽")
+	selected, err = model.GetRandomSatisfiedChannel("default", "gpt-4o-mini", 0, nil)
+	require.NoError(t, err)
+	require.NotNil(t, selected)
+	assert.Equal(t, channel.Id, selected.Id)
+
+	// 内存缓存分发路径：集合随 InitChannelCache 从库重建
+	common.MemoryCacheEnabled = true
+	model.InitChannelCache()
+	t.Cleanup(func() { common.MemoryCacheEnabled = false; model.InitChannelCache() })
+	selected, err = model.GetRandomSatisfiedChannel("default", "gpt-4o", 0, nil)
+	require.NoError(t, err)
+	assert.Nil(t, selected)
+	selected, err = model.GetRandomSatisfiedChannel("default", "o3", 0, nil)
+	require.NoError(t, err)
+	require.NotNil(t, selected)
+
+	// 列表装配带上模型级状态
+	channels := []*model.Channel{channel}
+	require.NoError(t, model.AttachChannelHealthStates(channels))
+	require.Len(t, channel.ModelHealthStates, 1)
+	assert.Equal(t, "gpt-4o", channel.ModelHealthStates[0].Model)
+	assert.Equal(t, model.ChannelHealthFailed, channel.ModelHealthStates[0].Health)
+
+	// 精简渠道（relay 首次尝试只带 Id）上该模型一次成功即清除，表里不再留行
+	RecordExternalChannelRelaySuccess(&model.Channel{Id: channel.Id, Type: channel.Type, Name: channel.Name}, "gpt-4o")
+	assert.False(t, model.IsChannelModelDispatchPaused(channel.Id, "gpt-4o"))
+	assert.False(t, model.IsChannelModelPending(channel.Id, "gpt-4o"))
+	states, err := model.GetChannelModelHealthStates([]int{channel.Id})
+	require.NoError(t, err)
+	assert.Empty(t, states[channel.Id])
+
+	events, err := model.GetChannelHealthEvents(channel.Id, 10)
+	require.NoError(t, err)
+	kinds := make([]string, 0, len(events))
+	for i := len(events) - 1; i >= 0; i-- {
+		assert.Equal(t, "gpt-4o", events[i].Model)
+		kinds = append(kinds, events[i].Kind)
+	}
+	assert.Equal(t, []string{model.ChannelHealthEventRelayFailed, model.ChannelHealthEventModelPaused, model.ChannelHealthEventModelResumed}, kinds)
+}
+
+// 升级规则：failed 模型数 ≥ min(3, 渠道模型数) 且至少 min(2, 该数) 个在窗口内 → 整渠道暂停；渠道级证据直达暂停；开关关闭退回渠道级
+func TestChannelModelHealthEscalationAndChannelEvidence(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	failModel := func(channel *model.Channel, modelName string) {
+		for range 2 {
+			RecordExternalChannelRelayFailure(channel, modelName, upstreamErr(http.StatusBadGateway, "bad gateway"))
+		}
+	}
+
+	big := newMultiModelHealthChannel(t, 1, "m1,m2,m3,m4")
+	failModel(big, "m1")
+	failModel(big, "m2")
+	assert.False(t, model.IsChannelDispatchPaused(big.Id), "两个模型坏还不到阈值 3")
+	failModel(big, "m3")
+	assert.True(t, model.IsChannelDispatchPaused(big.Id), "三个模型短时间内一起坏，升级为整渠道暂停")
+	state, err := model.GetChannelHealthState(big.Id)
+	require.NoError(t, err)
+	assert.Contains(t, state.LastInferenceError, "m1, m2, m3")
+	assert.Contains(t, eventKinds(t, big.Id), model.ChannelHealthEventEscalated)
+
+	// 两个模型的小渠道：两个都坏即升级
+	small := newMultiModelHealthChannel(t, 2, "s1,s2")
+	failModel(small, "s1")
+	assert.False(t, model.IsChannelDispatchPaused(small.Id))
+	failModel(small, "s2")
+	assert.True(t, model.IsChannelDispatchPaused(small.Id))
+
+	// 窗口外坏掉的模型不算「一起坏」
+	stale := newMultiModelHealthChannel(t, 3, "t1,t2,t3")
+	failModel(stale, "t1")
+	failModel(stale, "t2")
+	require.NoError(t, model.DB.Model(&model.ChannelModelHealthState{}).Where("channel_id = ?", stale.Id).Update("failed_since", common.GetTimestamp()-3600).Error)
+	failModel(stale, "t3")
+	assert.False(t, model.IsChannelDispatchPaused(stale.Id), "只有 t3 在窗口内")
+
+	// 401 带模型名也直接暂停整渠道
+	keyBroken := newMultiModelHealthChannel(t, 4, "k1,k2")
+	RecordExternalChannelRelayFailure(keyBroken, "k1", upstreamErr(http.StatusUnauthorized, "invalid api key"))
+	assert.True(t, model.IsChannelDispatchPaused(keyBroken.Id))
+	assert.False(t, model.IsChannelModelDispatchPaused(keyBroken.Id, "k1"), "渠道级证据不记到模型上")
+
+	// 模型级开关关闭：5xx 按 v1 计入渠道级
+	setting := operation_setting.GetMonitorSetting()
+	previous := setting.ExternalChannelModelHealthEnabled
+	setting.ExternalChannelModelHealthEnabled = false
+	t.Cleanup(func() { setting.ExternalChannelModelHealthEnabled = previous })
+	legacy := newMultiModelHealthChannel(t, 5, "l1,l2")
+	failModel(legacy, "l1")
+	assert.True(t, model.IsChannelDispatchPaused(legacy.Id))
+	assert.False(t, model.IsChannelModelDispatchPaused(legacy.Id, "l1"))
+}
+
+// 手动恢复派发清掉渠道级与全部模型级状态；推理确认失败整渠道暂停，成功则 api 恢复并记 probe_conflict
+func TestChannelHealthManualResumeAndProbeConfirmation(t *testing.T) {
+	setupChannelHealthPostgres(t)
+	channel := newMultiModelHealthChannel(t, 1, "a,b,c,d")
+	for range 2 {
+		RecordExternalChannelRelayFailure(channel, "a", upstreamErr(http.StatusBadGateway, "bad gateway"))
+	}
+	RecordExternalChannelRelayFailure(channel, "", upstreamErr(http.StatusUnauthorized, "invalid api key"))
+	require.True(t, model.IsChannelDispatchPaused(channel.Id))
+	require.True(t, model.IsChannelModelDispatchPaused(channel.Id, "a"))
+
+	changed, err := ResumeChannelDispatch(channel)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.False(t, model.IsChannelDispatchPaused(channel.Id))
+	assert.False(t, model.IsChannelModelDispatchPaused(channel.Id, "a"))
+	events, err := model.GetChannelHealthEvents(channel.Id, 2)
+	require.NoError(t, err)
+	for _, event := range events {
+		assert.Equal(t, model.ChannelHealthSourceManual, event.Source)
+	}
+	changed, err = ResumeChannelDispatch(channel)
+	require.NoError(t, err)
+	assert.False(t, changed, "没有可清除的状态")
+
+	// 接口探测失败 + 推理确认失败：整渠道立即暂停
+	confirmFail := newMultiModelHealthChannel(t, 2, "x")
+	require.NoError(t, RecordChannelProbeConfirmation(confirmFail, "x", ChannelHealthVerdictTransient, "HTTP 502"))
+	assert.True(t, model.IsChannelDispatchPaused(confirmFail.Id))
+
+	// 接口探测失败但推理确认成功：api 随推理恢复，记 probe_conflict 提示检查探测地址
+	conflict := newMultiModelHealthChannel(t, 3, "y")
+	for range 3 {
+		_, err := RecordChannelApiProbe(conflict, ChannelHealthVerdictTransient, "HTTP 404")
+		require.NoError(t, err)
+	}
+	require.NoError(t, RecordChannelProbeConfirmation(conflict, "y", ChannelHealthVerdictOK, ""))
+	state, err := model.GetChannelHealthState(conflict.Id)
+	require.NoError(t, err)
+	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)
+	assert.False(t, state.DispatchPaused)
+	assert.Contains(t, eventKinds(t, conflict.Id), model.ChannelHealthEventProbeConflict)
 }

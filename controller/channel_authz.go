@@ -98,6 +98,7 @@ var channelReadOnlyFields = map[string]struct{}{
 	"balance_updated_time": {},
 	"used_quota":           {},
 	"health_state":         {},
+	"model_health_states":  {},
 	"balance_detail":       {},
 }
 

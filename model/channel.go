@@ -69,6 +69,8 @@ type Channel struct {
 	IsExternal   *bool               `json:"is_external" gorm:"index"`
 	FastProbeURL *string             `json:"fast_probe_url" gorm:"column:fast_probe_url"`
 	HealthState  *ChannelHealthState `json:"health_state,omitempty" gorm:"-"`
+	// ModelHealthStates 有故障痕迹的模型（failed 或失败计数未清零），列表接口装配；模型级状态在 channel_model_health_states
+	ModelHealthStates []*ChannelModelHealthState `json:"model_health_states,omitempty" gorm:"-"`
 
 	// cache info
 	Keys []string `json:"-" gorm:"-"`

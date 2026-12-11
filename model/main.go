@@ -396,6 +396,7 @@ func migrateDB() error {
 		&ChannelDailyDimUsage{},
 		&ChannelUsageTotal{},
 		&ChannelHealthState{},
+		&ChannelModelHealthState{},
 		&ChannelHealthEvent{},
 		&LogDailyRollup{},
 		&Promoter{},

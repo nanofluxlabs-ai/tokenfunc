@@ -15,9 +15,10 @@ const (
 	ChannelHealthFailed  = "failed"
 )
 
-// ChannelHealthState 外部渠道的健康态（TokenFunc 二开，PostgreSQL only）。
-// 接口可用性（api）由 GET 探测决定，推理可用性（inference）由推理探测 / relay 结果决定。
-// 任一维度为 failed 时渠道「暂停派发」：分发时跳过，但不改 channels.status，自动恢复后继续派发。
+// ChannelHealthState 外部渠道的渠道级健康态（TokenFunc 二开，PostgreSQL only）。
+// 接口可用性（api）由 GET 探测决定，只作信息与触发推理确认；推理可用性（inference）由定时测试 / relay 结果决定。
+// 推理维度 failed 时渠道「暂停派发」：分发时跳过，但不改 channels.status，自动恢复后继续派发。
+// 单个模型的故障记在 ChannelModelHealthState，只屏蔽该模型。
 // 计数持久化在这里，重启不丢；放独立表避免给上游 Channel 加高频写列。
 type ChannelHealthState struct {
 	ChannelId             int    `json:"channel_id" gorm:"primaryKey;autoIncrement:false"`
@@ -38,9 +39,9 @@ type ChannelHealthState struct {
 
 func (ChannelHealthState) TableName() string { return "channel_health_states" }
 
-// IsDispatchPaused 任一维度 failed 即暂停派发
+// IsDispatchPaused 推理维度 failed 即暂停派发；api 维度只是信息（接口探测失败会触发一次推理确认，由确认结果决定）
 func (s *ChannelHealthState) IsDispatchPaused() bool {
-	return s.ApiHealth == ChannelHealthFailed || s.InferenceHealth == ChannelHealthFailed
+	return s.InferenceHealth == ChannelHealthFailed
 }
 
 func (s *ChannelHealthState) fillDerived() {
@@ -119,10 +120,15 @@ func AttachChannelHealthStates(channels []*Channel) error {
 	if err != nil {
 		return err
 	}
+	modelStates, err := GetChannelModelHealthStates(ids)
+	if err != nil {
+		return err
+	}
 	for _, channel := range channels {
 		if channel == nil || !channel.GetIsExternal() {
 			continue
 		}
+		channel.ModelHealthStates = modelStates[channel.Id]
 		if state, ok := states[channel.Id]; ok {
 			channel.HealthState = state
 			continue
@@ -137,6 +143,9 @@ func AttachChannelHealthStates(channels []*Channel) error {
 // DeleteOrphanChannelHealthRows 清掉已删除渠道留下的健康态与事件（探测任务每轮顺带执行，不改上游删除路径）
 func DeleteOrphanChannelHealthRows() error {
 	if err := DB.Exec("DELETE FROM channel_health_states WHERE channel_id NOT IN (SELECT id FROM channels)").Error; err != nil {
+		return err
+	}
+	if err := DB.Exec("DELETE FROM channel_model_health_states WHERE channel_id NOT IN (SELECT id FROM channels)").Error; err != nil {
 		return err
 	}
 	return DB.Exec("DELETE FROM channel_health_events WHERE channel_id NOT IN (SELECT id FROM channels)").Error
@@ -187,11 +196,12 @@ func IsChannelDispatchPaused(channelId int) bool {
 	return paused
 }
 
-// ReloadChannelHealthStates 从库重建暂停派发集合与推理待清除集合；随渠道缓存同步周期执行，多实例靠这个收敛
+// ReloadChannelHealthStates 从库重建渠道级与模型级的暂停 / 待清除集合；随渠道缓存同步周期执行，多实例靠这个收敛
 func ReloadChannelHealthStates() {
 	if DB == nil {
 		return
 	}
+	reloadChannelModelHealthStates()
 	var rows []*ChannelHealthState
 	err := DB.Table("channel_health_states").
 		Joins("JOIN channels ON channels.id = channel_health_states.channel_id AND channels.is_external = ?", true).
@@ -215,16 +225,17 @@ func ReloadChannelHealthStates() {
 	channelDispatchPausedMu.Unlock()
 }
 
-// excludeDispatchPausedIDs 内存缓存分发路径的 AND 门：去掉暂停派发的渠道
-func excludeDispatchPausedIDs(ids []int) []int {
+// excludeDispatchPausedIDs 内存缓存分发路径的 AND 门：去掉渠道级暂停的渠道，以及该模型在其上被屏蔽的渠道
+func excludeDispatchPausedIDs(ids []int, modelName string) []int {
 	channelDispatchPausedMu.RLock()
-	defer channelDispatchPausedMu.RUnlock()
-	if len(channelDispatchPaused) == 0 {
+	pausedEmpty := len(channelDispatchPaused) == 0
+	channelDispatchPausedMu.RUnlock()
+	if pausedEmpty && !hasChannelModelPaused() {
 		return ids
 	}
 	kept := make([]int, 0, len(ids))
 	for _, id := range ids {
-		if _, paused := channelDispatchPaused[id]; paused {
+		if IsChannelDispatchPaused(id) || IsChannelModelDispatchPaused(id, modelName) {
 			continue
 		}
 		kept = append(kept, id)
@@ -233,7 +244,8 @@ func excludeDispatchPausedIDs(ids []int) []int {
 }
 
 // excludeDispatchPausedAbilities DB 分发路径的 AND 门：直接查表，不依赖进程内集合
-func excludeDispatchPausedAbilities(abilities []Ability) []Ability {
+func excludeDispatchPausedAbilities(abilities []Ability, modelName string) []Ability {
+	abilities = excludeModelPausedAbilities(abilities, modelName)
 	if len(abilities) == 0 {
 		return abilities
 	}
@@ -245,7 +257,7 @@ func excludeDispatchPausedAbilities(abilities []Ability) []Ability {
 	err := DB.Table("channel_health_states").
 		Joins("JOIN channels ON channels.id = channel_health_states.channel_id AND channels.is_external = ?", true).
 		Where("channel_health_states.channel_id IN ?", ids).
-		Where("channel_health_states.api_health = ? OR channel_health_states.inference_health = ?", ChannelHealthFailed, ChannelHealthFailed).
+		Where("channel_health_states.inference_health = ?", ChannelHealthFailed).
 		Pluck("channel_health_states.channel_id", &paused).Error
 	if err != nil || len(paused) == 0 {
 		return abilities

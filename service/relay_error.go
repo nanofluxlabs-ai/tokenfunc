@@ -95,8 +95,9 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 	// TokenFunc 二开：外部渠道的失败按分类器写入推理维度（内容安全、限流、网关自身错误不计入），不改 status
 	if ClassifyChannelHealthFailure(err, ChannelHealthFailureFromRelay) != ChannelHealthVerdictIgnore {
 		if channel, cacheErr := model.CacheGetChannel(channelError.ChannelId); cacheErr == nil && channel.GetIsExternal() {
+			modelName := c.GetString("original_model")
 			gopool.Go(func() {
-				RecordExternalChannelRelayFailure(channel, err)
+				RecordExternalChannelRelayFailure(channel, modelName, err)
 			})
 		}
 	}

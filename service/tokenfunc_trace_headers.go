@@ -4,10 +4,12 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/setting/trace_setting"
 
 	"github.com/gin-gonic/gin"
@@ -15,7 +17,10 @@ import (
 
 // 调用追踪 L1（TokenFunc 二开）：上游请求 ID 提取与头部元信息，写入日志 other.admin_info.trace（仅管理员可见）。
 
-const ginKeyUpstreamTrace = "tokenfunc_upstream_trace"
+const (
+	ginKeyUpstreamTrace        = "tokenfunc_upstream_trace"
+	ginKeyUpstreamAttemptStart = "tokenfunc_upstream_attempt_start"
+)
 
 const (
 	// traceHeaderValueMax 单个头值记录上限，超出截断
@@ -34,20 +39,30 @@ type upstreamTrace struct {
 	headers     map[string]string
 }
 
-// BeginUpstreamAttempt 每次发往上游前调用：清掉上一次尝试遗留的上游请求 ID 与响应头信息，
-// 避免本次尝试没拿到响应（连接失败）时错误日志沿用上一次的值。
+// BeginUpstreamAttempt 每次发往上游前调用：尝试序号 +1、记录开始时间，并清掉上一次尝试遗留的
+// 上游请求 ID 与响应头信息，避免本次尝试没拿到响应（连接失败）时错误日志沿用上一次的值。
 func BeginUpstreamAttempt(c *gin.Context) {
 	if c == nil {
 		return
 	}
+	c.Set(ginKeyUpstreamAttempt, c.GetInt(ginKeyUpstreamAttempt)+1)
+	c.Set(ginKeyUpstreamAttemptStart, time.Now())
 	c.Set(common.UpstreamRequestIdKey, "")
 	c.Set(ginKeyUpstreamTrace, nil)
 }
 
-// CaptureUpstreamResponseTrace 收到上游响应头时调用：按头名列表提取上游请求 ID（渠道覆盖优先于全局），
-// 并按配置记录上游响应头名与白名单内的头值。
-func CaptureUpstreamResponseTrace(c *gin.Context, header http.Header) {
-	if c == nil || header == nil {
+// CaptureUpstreamResponseTrace 收到上游响应时调用：按头名列表提取上游请求 ID（渠道覆盖优先于全局），
+// 按配置记录上游响应头名与白名单内的头值，并按骨架档位挂上统计响应形态的 tee。
+func CaptureUpstreamResponseTrace(c *gin.Context, info *relaycommon.RelayInfo, req *http.Request, resp *http.Response) {
+	if c == nil || resp == nil {
+		return
+	}
+	captureUpstreamHeaders(c, resp.Header)
+	attachSkeleton(c, info, req, resp)
+}
+
+func captureUpstreamHeaders(c *gin.Context, header http.Header) {
+	if header == nil {
 		return
 	}
 	if id := ExtractUpstreamRequestID(c, header); id != "" {

@@ -99,7 +99,7 @@ func TestTraceAdminInfoRecordsHeaderMetadata(t *testing.T) {
 	// 第一次尝试拿到上游 ID 后，第二次尝试连接失败：不能沿用上一次的值
 	upstream := http.Header{}
 	upstream.Set("X-Oneapi-Request-Id", "vendor-1")
-	CaptureUpstreamResponseTrace(c, upstream)
+	captureUpstreamHeaders(c, upstream)
 	require.Equal(t, "vendor-1", c.GetString(common.UpstreamRequestIdKey))
 	BeginUpstreamAttempt(c)
 	assert.Empty(t, c.GetString(common.UpstreamRequestIdKey))
@@ -109,7 +109,7 @@ func TestTraceAdminInfoRecordsHeaderMetadata(t *testing.T) {
 	upstream.Set("X-Oneapi-Request-Id", "vendor-2")
 	upstream.Set("X-Ratelimit-Remaining", "99")
 	upstream.Set("Set-Cookie", "session=abc")
-	CaptureUpstreamResponseTrace(c, upstream)
+	captureUpstreamHeaders(c, upstream)
 
 	other := model.NewLogOther()
 	AppendTraceAdminInfo(c, other)
@@ -135,6 +135,7 @@ func TestTraceSettingValidation(t *testing.T) {
 		trace_setting.OptionKeyRequestHeaderAllowlist:          "User-Agent, X-Stainless-*",
 		trace_setting.OptionKeyUpstreamResponseHeaderAllowlist: "",
 		trace_setting.OptionKeyRecordUpstreamHeaderNames:       "true",
+		trace_setting.OptionKeySkeletonMode:                    "errors",
 	}
 	require.NoError(t, trace_setting.ValidateOptions(valid))
 
@@ -143,6 +144,7 @@ func TestTraceSettingValidation(t *testing.T) {
 		"invalid header characters":          {trace_setting.OptionKeyRequestHeaderAllowlist: "User Agent"},
 		"bare wildcard":                      {trace_setting.OptionKeyUpstreamResponseHeaderAllowlist: "*"},
 		"invalid boolean":                    {trace_setting.OptionKeyRecordUpstreamHeaderNames: "yes"},
+		"invalid skeleton mode":              {trace_setting.OptionKeySkeletonMode: "sometimes"},
 	}
 	for name, patch := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -164,5 +166,7 @@ func TestTraceSettingValidation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, override)
 	_, err = trace_setting.ParseTraceOverride(`{"upstream_request_id_headers":["bad header"]}`)
+	assert.Error(t, err)
+	_, err = trace_setting.ParseTraceOverride(`{"skeleton_mode":"sometimes"}`)
 	assert.Error(t, err)
 }

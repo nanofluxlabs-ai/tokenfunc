@@ -18,6 +18,14 @@ const (
 	OptionKeyRequestHeaderAllowlist          = "trace_setting.request_header_allowlist"
 	OptionKeyUpstreamResponseHeaderAllowlist = "trace_setting.upstream_response_header_allowlist"
 	OptionKeyRecordUpstreamHeaderNames       = "trace_setting.record_upstream_header_names"
+	OptionKeySkeletonMode                    = "trace_setting.skeleton_mode"
+)
+
+// 骨架档位：关 / 仅报错尝试 / 全部尝试
+const (
+	SkeletonModeOff    = "off"
+	SkeletonModeErrors = "errors"
+	SkeletonModeAll    = "all"
 )
 
 // OptionKeys 请求策略接口放行的本模块选项
@@ -26,6 +34,7 @@ var OptionKeys = []string{
 	OptionKeyRequestHeaderAllowlist,
 	OptionKeyUpstreamResponseHeaderAllowlist,
 	OptionKeyRecordUpstreamHeaderNames,
+	OptionKeySkeletonMode,
 }
 
 // DefaultUpstreamRequestIDHeaders 出厂的上游请求 ID 头名，按顺序取第一个非空值。
@@ -60,6 +69,8 @@ type TraceSetting struct {
 	UpstreamResponseHeaderAllowlist string `json:"upstream_response_header_allowlist"`
 	// RecordUpstreamHeaderNames 记录上游响应头的名字（不含值），用来发现上游的请求 ID 头名
 	RecordUpstreamHeaderNames bool `json:"record_upstream_header_names"`
+	// SkeletonMode L2 骨架档位：off / errors / all。骨架只记请求与响应的形态（参数、结构、长度），不含任何原文
+	SkeletonMode string `json:"skeleton_mode"`
 }
 
 var setting = TraceSetting{
@@ -67,6 +78,7 @@ var setting = TraceSetting{
 	RequestHeaderAllowlist:          strings.Join(DefaultRequestHeaderAllowlist, "\n"),
 	UpstreamResponseHeaderAllowlist: "",
 	RecordUpstreamHeaderNames:       true,
+	SkeletonMode:                    SkeletonModeErrors,
 }
 
 func init() {
@@ -234,13 +246,27 @@ func ValidateOptions(raw map[string]string) error {
 	default:
 		return fmt.Errorf("invalid boolean: %s", OptionKeyRecordUpstreamHeaderNames)
 	}
+	if !IsSkeletonMode(raw[OptionKeySkeletonMode]) {
+		return fmt.Errorf("invalid skeleton mode: %q", raw[OptionKeySkeletonMode])
+	}
 	return nil
+}
+
+// IsSkeletonMode 判断是否为合法的骨架档位
+func IsSkeletonMode(mode string) bool {
+	switch mode {
+	case SkeletonModeOff, SkeletonModeErrors, SkeletonModeAll:
+		return true
+	}
+	return false
 }
 
 // TraceOverride 渠道列 trace_override 的 JSON 结构：出现的字段覆盖全局，缺省继承
 type TraceOverride struct {
 	// UpstreamRequestIDHeaders 非空时整体替换全局的上游请求 ID 头名列表
 	UpstreamRequestIDHeaders []string `json:"upstream_request_id_headers,omitempty"`
+	// SkeletonMode 非空时覆盖全局骨架档位
+	SkeletonMode string `json:"skeleton_mode,omitempty"`
 }
 
 // ParseTraceOverride 解析并校验渠道级覆盖 JSON；空串、null、{} 返回 nil。
@@ -259,6 +285,9 @@ func ParseTraceOverride(raw string) (*TraceOverride, error) {
 			return nil, fmt.Errorf("invalid header name: %q", override.UpstreamRequestIDHeaders[i])
 		}
 		override.UpstreamRequestIDHeaders[i] = name
+	}
+	if override.SkeletonMode != "" && !IsSkeletonMode(override.SkeletonMode) {
+		return nil, fmt.Errorf("invalid skeleton mode: %q", override.SkeletonMode)
 	}
 	return &override, nil
 }

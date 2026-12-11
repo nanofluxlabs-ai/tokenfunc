@@ -1,7 +1,7 @@
 # 厂商官方定价来源与换算规则
 
-口径（2026-12-08 黑鹰定）：**一律取厂商国际站美元价**，国产厂商也一样。限时折扣按原价。
-国际站确实没有该模型时，才回退到中国站人民币价 ÷ 生产 `USDExchangeRate`，并在报告里标出「回退」。
+口径按渠道成本货币分两套（2026-12-10 黑鹰定，详见 SKILL.md「固定口径」）：美元成本渠道取下表「国际站」；
+国产官方渠道与同行人民币渠道取下文「国内站」人民币价 ÷ 生产挂牌汇率 R（`/api/status` 的 `usd_exchange_rate`），表达式写字面除法。限时折扣按原价。
 
 URL 会变。抓取失败或页面改版时，先在厂商文档站里搜 pricing，不要凭记忆填价格。
 
@@ -17,6 +17,19 @@ URL 会变。抓取失败或页面改版时，先在厂商文档站里搜 pricin
 | MiniMax | `MiniMax-` `abab` | https://platform.minimax.io/docs/guides/pricing | 国际站 minimax.io。页面上有缓存写入价时配 `cc` |
 | xAI | `grok-` | https://docs.x.ai/docs/models | |
 | 字节 BytePlus | `doubao-` `seed-` | https://docs.byteplus.com/en/docs/ModelArk/1544106 | 国际站 BytePlus ModelArk |
+
+### 国内站（人民币成本渠道用）
+
+2026-12-11 已确认以下地址可访问（HTTP 200）；页面是否前端渲染、价格表在哪个锚点，首次使用时按「抓取难点」的方法确认后补到下文。
+
+| 厂商 | 模型前缀 | 官方定价页（国内站，元/百万 token） | 注意 |
+|---|---|---|---|
+| 阿里百炼 | `qwen` `qwq` | https://help.aliyun.com/zh/model-studio/model-pricing | 取「中国内地（北京）」行。阶梯按输入长度划分 |
+| DeepSeek | `deepseek-` | https://api-docs.deepseek.com/zh-cn/quick_start/pricing | 时段价同国际站写法（`deepSeekPeak`） |
+| 智谱 | `glm-` | https://bigmodel.cn/pricing | |
+| 月之暗面 | `kimi-` `moonshot-` | https://platform.moonshot.cn/docs/pricing/chat | 大概率与国际站一样是前端渲染，按 Kimi 的方法提取 |
+| MiniMax | `MiniMax-` `abab` | https://platform.minimaxi.com/docs/guides/pricing | |
+| 字节火山方舟 | `doubao-` `seed-` | https://www.volcengine.com/docs/82379/1544106 | |
 
 ## 抓取难点
 

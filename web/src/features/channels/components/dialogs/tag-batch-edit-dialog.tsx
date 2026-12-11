@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2, AlertCircle } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -30,15 +30,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  useChannelGroupOptions,
+  userGroupOptionLabel,
+} from '@/hooks/use-group-options'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import {
-  getTagModels,
-  editTagChannels,
-  getAllModels,
-  getGroups,
-} from '../../api'
+import { getTagModels, editTagChannels, getAllModels } from '../../api'
 import { channelsQueryKeys } from '../../lib'
 import type { TagOperationParams } from '../../types'
 import { useChannels } from '../channels-provider'
@@ -65,21 +64,23 @@ export function TagBatchEditDialog({
   const [modelMapping, setModelMapping] = useState('')
   const [groups, setGroups] = useState<string[]>([])
 
-  // Fetch available groups
-  const { data: groupsData, isLoading: isLoadingGroups } = useQuery({
-    queryKey: ['groups'],
-    queryFn: async () => requireServerSuccess(await getGroups()),
-  })
-
-  // Transform groups to multi-select options
+  // TokenFunc 二开：分组选项显示名称、按后台排序，与渠道分组列同源；auto 不是真实的池，排除。
+  // 已选但注册表里没有的旧分组仍保留为选项，避免保存时被悄悄丢掉
+  const { options: channelGroups, isLoading: isLoadingGroups } =
+    useChannelGroupOptions()
   const groupOptions = useMemo(() => {
-    if (!groupsData?.data) return []
-    const allGroups = new Set([...groupsData.data, ...groups])
-    return [...allGroups].map((group) => ({
-      value: group,
-      label: group,
-    }))
-  }, [groupsData, groups])
+    const options = channelGroups
+      .filter((group) => !group.auto)
+      .map((group) => ({
+        value: group.value,
+        label: userGroupOptionLabel(group),
+      }))
+    const known = new Set(options.map((option) => option.value))
+    for (const group of groups) {
+      if (!known.has(group)) options.push({ value: group, label: group })
+    }
+    return options
+  }, [channelGroups, groups])
 
   useEffect(() => {
     if (open && currentTag) {

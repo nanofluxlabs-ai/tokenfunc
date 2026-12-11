@@ -32,15 +32,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
+import {
+  useChannelGroupOptions,
+  userGroupOptionLabel,
+} from '@/hooks/use-group-options'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import {
-  editTagChannels,
-  getTagModels,
-  getAllModels,
-  getGroups,
-} from '../../api'
+import { editTagChannels, getTagModels, getAllModels } from '../../api'
 import { channelsQueryKeys } from '../../lib'
 import type { TagOperationParams } from '../../types'
 import { useChannels } from '../channels-provider'
@@ -80,16 +79,12 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
     enabled: open,
   })
 
-  // Fetch groups
-  const { data: groupsData } = useQuery({
-    queryKey: ['groups'],
-    queryFn: async () => requireServerSuccess(await getGroups()),
-    enabled: open,
-  })
+  // TokenFunc 二开：分组显示名称、按后台排序，与渠道分组列同源；auto 不是真实的池，排除
+  const { options: channelGroups } = useChannelGroupOptions({ enabled: open })
 
   const availableModels =
     allModelsData?.data?.map((m) => m.id).filter(Boolean) || []
-  const availableGroups = groupsData?.data || []
+  const availableGroups = channelGroups.filter((group) => !group.auto)
 
   // Initialize form when tag changes
   useEffect(() => {
@@ -405,12 +400,15 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
             <div className='flex min-h-[60px] flex-wrap gap-2 rounded-md border p-3'>
               {availableGroups.map((group) => (
                 <GroupBadge
-                  key={group}
-                  group={group}
+                  key={group.value}
+                  group={group.value}
+                  label={userGroupOptionLabel(group)}
                   className={`cursor-pointer rounded-sm transition-opacity hover:opacity-70 ${
-                    selectedGroups.includes(group) ? 'bg-muted/70 px-1' : ''
+                    selectedGroups.includes(group.value)
+                      ? 'bg-muted/70 px-1'
+                      : ''
                   }`}
-                  onClick={() => handleToggleGroup(group)}
+                  onClick={() => handleToggleGroup(group.value)}
                 />
               ))}
             </div>

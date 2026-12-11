@@ -44,6 +44,7 @@ import { Route as SecurityRoute } from '@/routes/_authenticated/system-settings/
 
 import { RequestPolicies } from '..'
 import {
+  DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
   defaultRequestPolicySettings,
   type RequestPolicySettings,
 } from '../defaults'
@@ -345,6 +346,30 @@ describe('request policy settings', () => {
         options: { 'response_header_setting.filter_enabled': 'false' },
       })
     )
+  })
+
+  // tokenfunc 二开：响应体剥离名单与响应头在同一分区、同一次保存
+  it('editing the response body strip list saves only the changed key', async () => {
+    await renderPolicies('/system-settings/request-policies/response-headers')
+    const stripList = await screen.findByRole('textbox', {
+      name: 'Response body strip list',
+    })
+    await userEvent.type(stripList, '{End}\n  usage.vendor_cost  \n')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() =>
+      expect(api.patch).toHaveBeenCalledWith('/api/option/request_policy', {
+        options: {
+          'response_body_setting.strip_fields': `${DEFAULT_RESPONSE_BODY_STRIP_FIELDS}\nusage.vendor_cost`,
+        },
+      })
+    )
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Filter response body' })
+    )
+    expect(stripList).toBeDisabled()
+    expect(
+      screen.getByRole('switch', { name: 'Restore requested model name' })
+    ).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('the affinity cache section opens with the keyboard and keeps the existing values', async () => {

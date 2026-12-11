@@ -1496,7 +1496,7 @@
     "Per request · what we keep": "Par requête · ce que nous conservons",
     "Not stored · discarded after use": "Non stocké · supprimé après usage",
     "Billing metadata only": "Métadonnées de facturation uniquement",
-    "Response body": "Corps de la réponse",
+    "Response body": "Corps de réponse",
     "Status code": "Code de statut",
     "Stored request / response content": "Contenu de requête / réponse stocké",
     "Team budget": "Budget d'équipe",
@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "Fenêtre d'extension (secondes)",
     "Only external channels have a health state": "Seuls les canaux externes ont un état de santé",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "L'amont ne fournit pas ce modèle. Retirez-le de la liste des modèles du canal ou vérifiez le groupe amont.",
-    "Model not provided upstream": "Modèle non fourni par l'amont"
+    "Model not provided upstream": "Modèle non fourni par l'amont",
+    "Response headers and body": "En-têtes et corps de réponse",
+    "Invalid field path: {{paths}}": "Chemin de champ invalide : {{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "Les champs correspondant à la liste de suppression sont retirés des réponses relayées (JSON et chaque événement de flux) avant d'atteindre le client. La facturation utilise l'usage amont avant suppression. Les autres champs sont transmis tels quels pour préserver les fonctions des fournisseurs, comme le contenu de raisonnement.",
+    "Filter response body": "Filtrer le corps de réponse",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "Désactivé, le corps de réponse est envoyé au client tel que produit par la passerelle, champs de facturation internes compris",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "Le filtrage du corps est désactivé : champs de facturation internes, coût amont et noms de modèles amont peuvent atteindre le client",
+    "Response body strip list": "Liste de suppression du corps de réponse",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "Un chemin JSON par ligne, tel que vu par le client, segments séparés par des points. * correspond à un segment (éléments de tableau compris), ** à n'importe quelle profondeur, par exemple **.usage.cost ou choices.*.message.vendor_field. Les lignes commençant par # sont des commentaires.",
+    "Restore requested model name": "Restaurer le nom de modèle demandé",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Réécrit le champ model des réponses avec le modèle demandé par le client, pour ne pas exposer les noms de modèles amont mappés",
+    "Replace response id": "Remplacer l'id de réponse",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Remplace l'id des réponses Chat Completions et Claude Messages par une valeur dérivée de l'id de requête de la passerelle. Les id de l'API Responses sont conservés car les clients les renvoient comme previous_response_id."
   }
 }

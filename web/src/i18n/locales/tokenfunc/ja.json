@@ -1496,7 +1496,7 @@
     "Per request · what we keep": "1 リクエスト · 保存するもの",
     "Not stored · discarded after use": "保存しない · 使用後に破棄",
     "Billing metadata only": "課金メタデータのみ",
-    "Response body": "レスポンス本文",
+    "Response body": "レスポンスボディ",
     "Status code": "ステータスコード",
     "Stored request / response content": "保存済みのリクエスト / レスポンス内容",
     "Team budget": "チーム予算",
@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "拡大判定ウィンドウ（秒）",
     "Only external channels have a health state": "ヘルス状態を持つのは外部チャネルのみです",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "上流はこのモデルを提供していません。チャネルのモデル一覧から削除するか、上流のグループを確認してください。",
-    "Model not provided upstream": "上流がモデルを提供していない"
+    "Model not provided upstream": "上流がモデルを提供していない",
+    "Response headers and body": "レスポンスヘッダーとボディ",
+    "Invalid field path: {{paths}}": "無効なフィールドパス：{{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "削除リストに一致するフィールドは、中継レスポンス（JSON とストリームの各イベント）がクライアントに届く前に削除されます。課金は削除前の上流使用量を使います。その他のフィールドはそのまま転送され、推論内容などのベンダー機能は維持されます。",
+    "Filter response body": "レスポンスボディをフィルタ",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "オフの場合、レスポンスボディはゲートウェイが生成したまま、内部課金フィールドも含めてクライアントに返されます",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "レスポンスボディのフィルタはオフです：内部課金フィールド、上流コスト、上流モデル名がクライアントに届く可能性があります",
+    "Response body strip list": "レスポンスボディ削除リスト",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "1 行に 1 つ、クライアントから見た JSON パスをドット区切りで書きます。* は 1 セグメント（配列要素を含む）、** は任意の深さに一致します。例：**.usage.cost、choices.*.message.vendor_field。# で始まる行はコメントです。",
+    "Restore requested model name": "リクエストしたモデル名に戻す",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "レスポンスの model をクライアントが指定したモデル名に書き戻し、マッピング後の上流モデル名が漏れないようにします",
+    "Replace response id": "レスポンス id を置き換える",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Chat Completions と Claude Messages のレスポンス id をゲートウェイのリクエスト id から生成した値に置き換えます。Responses API の id はクライアントが previous_response_id として送り返すため変更しません。"
   }
 }

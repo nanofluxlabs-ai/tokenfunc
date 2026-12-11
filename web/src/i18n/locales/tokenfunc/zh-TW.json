@@ -1496,7 +1496,7 @@
     "Per request · what we keep": "單次請求 · 我們存了什麼",
     "Not stored · discarded after use": "不儲存 · 用完即棄",
     "Billing metadata only": "僅存計費中繼資料",
-    "Response body": "回應體",
+    "Response body": "回應主體",
     "Status code": "狀態碼",
     "Stored request / response content": "已儲存的請求 / 回應內容",
     "Team budget": "團隊預算",
@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "升級窗口（秒）",
     "Only external channels have a health state": "只有外部渠道才有健康狀態",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "上游不提供該模型。請從渠道模型列表移除，或檢查上游分組。",
-    "Model not provided upstream": "上游不提供模型"
+    "Model not provided upstream": "上游不提供模型",
+    "Response headers and body": "回應標頭與回應主體",
+    "Invalid field path: {{paths}}": "欄位路徑無效：{{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "命中剝離名單的欄位會在轉發回應（JSON 與串流的每個事件）寫回用戶端前刪除；計費使用剝離前的上游用量。其餘欄位原樣透傳，確保思考內容等廠商功能可用。",
+    "Filter response body": "過濾回應主體",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "關閉後回應主體依閘道產生的內容原樣寫回用戶端，包括內部計費欄位",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "回應主體過濾已關閉：內部計費欄位、上游成本與上游模型名稱可能傳給用戶端",
+    "Response body strip list": "回應主體剝離名單",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "一行一條 JSON 路徑，依用戶端看到的結構書寫，段間以點分隔。* 匹配一段（含陣列元素），** 匹配任意層級，例如 **.usage.cost、choices.*.message.vendor_field。# 開頭為註解。",
+    "Restore requested model name": "還原請求的模型名稱",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "將回應中的 model 改回用戶端請求的模型名稱，避免模型映射後的上游模型名稱外洩",
+    "Replace response id": "替換回應 id",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "將 Chat Completions 與 Claude Messages 回應的 id 換成依閘道 request id 產生的值。Responses API 的 id 保持不變，因為用戶端會作為 previous_response_id 回傳。"
   }
 }

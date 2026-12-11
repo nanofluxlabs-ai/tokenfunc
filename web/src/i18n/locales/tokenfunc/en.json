@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "Escalation window (seconds)",
     "Only external channels have a health state": "Only external channels have a health state",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.",
-    "Model not provided upstream": "Model not provided upstream"
+    "Model not provided upstream": "Model not provided upstream",
+    "Response headers and body": "Response headers and body",
+    "Invalid field path: {{paths}}": "Invalid field path: {{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.",
+    "Filter response body": "Filter response body",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "When off, response bodies are written to the client as produced by the gateway, including internal billing fields",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client",
+    "Response body strip list": "Response body strip list",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.",
+    "Restore requested model name": "Restore requested model name",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed",
+    "Replace response id": "Replace response id",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id."
   }
 }

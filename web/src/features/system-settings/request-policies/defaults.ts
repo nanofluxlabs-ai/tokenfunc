@@ -71,9 +71,25 @@ export type ResponseHeaderSettings = {
   'response_header_setting.filter_enabled': boolean
   'response_header_setting.default_allowlist': string
 }
+// TokenFunc 二开：响应体剥离名单（与后端 setting/response_body_setting.DefaultStripFields 一致）
+export const DEFAULT_RESPONSE_BODY_STRIP_FIELDS = [
+  '**.billing_usage',
+  '**.usage_semantic',
+  '**.usage_source',
+  '**.usage.cost',
+  'routing',
+  '**.usage.latency_checkpoint',
+].join('\n')
+export type ResponseBodySettings = {
+  'response_body_setting.filter_enabled': boolean
+  'response_body_setting.strip_fields': string
+  'response_body_setting.restore_model_name': boolean
+  'response_body_setting.replace_response_id': boolean
+}
 export type RequestPolicySettings = RetrySettings &
   HealthSettings &
   ResponseHeaderSettings &
+  ResponseBodySettings &
   Pick<ChannelAffinitySettings, keyof ChannelAffinitySettings>
 
 export const defaultRequestPolicySettings: RequestPolicySettings = {
@@ -110,4 +126,8 @@ export const defaultRequestPolicySettings: RequestPolicySettings = {
   'response_header_setting.filter_enabled': true,
   'response_header_setting.default_allowlist':
     DEFAULT_RESPONSE_HEADER_ALLOWLIST,
+  'response_body_setting.filter_enabled': true,
+  'response_body_setting.strip_fields': DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
+  'response_body_setting.restore_model_name': true,
+  'response_body_setting.replace_response_id': false,
 }

@@ -1,4 +1,4 @@
-// tokenfunc 二开：上游响应头过滤开关 + 默认放行名单（请求处理 → 响应头）
+// tokenfunc 二开：上游响应头过滤 + 响应体字段剥离（请求处理 → 响应头与响应体）
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useMemo, useRef } from 'react'
 import { useForm } from 'react-hook-form'
@@ -30,13 +30,21 @@ import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useResetForm } from '../hooks/use-reset-form'
 import {
+  DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
   DEFAULT_RESPONSE_HEADER_ALLOWLIST,
+  type ResponseBodySettings,
   type ResponseHeaderSettings,
 } from './defaults'
 import { useSavePolicy } from './use-save-policy'
 
 const ENABLED_KEY = 'response_header_setting.filter_enabled' as const
 const ALLOWLIST_KEY = 'response_header_setting.default_allowlist' as const
+const BODY_ENABLED_KEY = 'response_body_setting.filter_enabled' as const
+const STRIP_FIELDS_KEY = 'response_body_setting.strip_fields' as const
+const RESTORE_MODEL_KEY = 'response_body_setting.restore_model_name' as const
+const REPLACE_ID_KEY = 'response_body_setting.replace_response_id' as const
+// 与后端 ParseStripFields 一致：点分段、不允许空段；# 开头为注释
+const STRIP_FIELD_PATH = /^[^.\s]+(\.[^.\s]+)*$/
 // RFC 7230 token 字符；与后端按换行 / 逗号切分后逐项 trim 的解析一致
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
 
@@ -55,13 +63,34 @@ function invalidHeaderNames(text: string): string[] {
     .filter((name) => name && !HEADER_NAME.test(name))
 }
 
+/** 规范化剥离名单：去每行首尾空白与空行 */
+function normalizeStripFields(text: string): string {
+  return text
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join('\n')
+}
+
+function invalidStripFields(text: string): string[] {
+  return normalizeStripFields(text)
+    .split('\n')
+    .filter(
+      (line) => line && !line.startsWith('#') && !STRIP_FIELD_PATH.test(line)
+    )
+}
+
 type NormalizedValues = {
   [ENABLED_KEY]: boolean
   [ALLOWLIST_KEY]: string
+  [BODY_ENABLED_KEY]: boolean
+  [STRIP_FIELDS_KEY]: string
+  [RESTORE_MODEL_KEY]: boolean
+  [REPLACE_ID_KEY]: boolean
 }
 
 type ResponseHeadersSectionProps = {
-  defaultValues: ResponseHeaderSettings
+  defaultValues: ResponseHeaderSettings & ResponseBodySettings
 }
 
 export function ResponseHeadersSection({
@@ -84,6 +113,20 @@ export function ResponseHeadersSection({
             })
           }
         }),
+        body_filter_enabled: z.boolean(),
+        strip_fields: z.string().superRefine((value, ctx) => {
+          const invalid = invalidStripFields(value)
+          if (invalid.length > 0) {
+            ctx.addIssue({
+              code: 'custom',
+              message: t('Invalid field path: {{paths}}', {
+                paths: invalid.join(', '),
+              }),
+            })
+          }
+        }),
+        restore_model_name: z.boolean(),
+        replace_response_id: z.boolean(),
       }),
     [t]
   )
@@ -93,12 +136,23 @@ export function ResponseHeadersSection({
     () => ({
       filter_enabled: defaultValues[ENABLED_KEY] ?? true,
       allowlist: (defaultValues[ALLOWLIST_KEY] ?? '').replaceAll('\r\n', '\n'),
+      body_filter_enabled: defaultValues[BODY_ENABLED_KEY] ?? true,
+      strip_fields: (defaultValues[STRIP_FIELDS_KEY] ?? '').replaceAll(
+        '\r\n',
+        '\n'
+      ),
+      restore_model_name: defaultValues[RESTORE_MODEL_KEY] ?? true,
+      replace_response_id: defaultValues[REPLACE_ID_KEY] ?? false,
     }),
     [defaultValues]
   )
   const normalize = (values: FormValues): NormalizedValues => ({
     [ENABLED_KEY]: values.filter_enabled,
     [ALLOWLIST_KEY]: normalizeHeaderAllowlist(values.allowlist),
+    [BODY_ENABLED_KEY]: values.body_filter_enabled,
+    [STRIP_FIELDS_KEY]: normalizeStripFields(values.strip_fields),
+    [RESTORE_MODEL_KEY]: values.restore_model_name,
+    [REPLACE_ID_KEY]: values.replace_response_id,
   })
   const baselineRef = useRef<NormalizedValues>(normalize(formDefaults))
   const form = useForm<FormValues>({
@@ -111,6 +165,7 @@ export function ResponseHeadersSection({
   }, [formDefaults])
 
   const filterEnabled = form.watch('filter_enabled')
+  const bodyFilterEnabled = form.watch('body_filter_enabled')
 
   const onSubmit = async (values: FormValues) => {
     const normalized = normalize(values)
@@ -125,13 +180,15 @@ export function ResponseHeadersSection({
       await savePolicy.mutateAsync(Object.fromEntries(updates))
       baselineRef.current = normalized
       form.setValue('allowlist', normalized[ALLOWLIST_KEY])
+      form.setValue('strip_fields', normalized[STRIP_FIELDS_KEY])
     } catch (error) {
       handleServerError(error)
     }
   }
 
   return (
-    <SettingsSection title={t('Response headers')}>
+    <SettingsSection title={t('Response headers and body')}>
+      <h4 className='text-sm font-semibold'>{t('Response headers')}</h4>
       <div className='text-muted-foreground space-y-1 text-sm'>
         <p>
           {t(
@@ -220,6 +277,135 @@ export function ResponseHeadersSection({
                 </FormDescription>
                 <FormMessage />
               </FormItem>
+            )}
+          />
+          <h4 className='pt-4 text-sm font-semibold'>{t('Response body')}</h4>
+          <p className='text-muted-foreground text-sm'>
+            {t(
+              'Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.'
+            )}
+          </p>
+          <FormField
+            control={form.control}
+            name='body_filter_enabled'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Filter response body')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'When off, response bodies are written to the client as produced by the gateway, including internal billing fields'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    aria-label={t('Filter response body')}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          {!bodyFilterEnabled && (
+            <Alert variant='destructive'>
+              <AlertDescription>
+                {t(
+                  'Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client'
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          <FormField
+            control={form.control}
+            name='strip_fields'
+            render={({ field }) => (
+              <FormItem>
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <FormLabel>{t('Response body strip list')}</FormLabel>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    disabled={!bodyFilterEnabled}
+                    onClick={() =>
+                      form.setValue(
+                        'strip_fields',
+                        DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
+                        { shouldDirty: true, shouldValidate: true }
+                      )
+                    }
+                  >
+                    {t('Restore defaults')}
+                  </Button>
+                </div>
+                <FormControl>
+                  <Textarea
+                    {...field}
+                    rows={8}
+                    spellCheck={false}
+                    disabled={!bodyFilterEnabled}
+                    className='font-mono text-xs'
+                    placeholder='usage.cost'
+                    aria-label={t('Response body strip list')}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name='restore_model_name'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Restore requested model name')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    disabled={!bodyFilterEnabled}
+                    aria-label={t('Restore requested model name')}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name='replace_response_id'
+            render={({ field }) => (
+              <SettingsSwitchItem>
+                <SettingsSwitchContent>
+                  <FormLabel>{t('Replace response id')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      'Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.'
+                    )}
+                  </FormDescription>
+                </SettingsSwitchContent>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    disabled={!bodyFilterEnabled}
+                    aria-label={t('Replace response id')}
+                  />
+                </FormControl>
+              </SettingsSwitchItem>
             )}
           />
         </SettingsForm>

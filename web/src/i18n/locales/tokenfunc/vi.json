@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "Cửa sổ nâng cấp (giây)",
     "Only external channels have a health state": "Chỉ kênh bên ngoài mới có trạng thái sức khỏe",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "Nguồn không cung cấp mô hình này. Hãy xóa nó khỏi danh sách mô hình của kênh hoặc kiểm tra nhóm ở nguồn.",
-    "Model not provided upstream": "Nguồn không cung cấp mô hình"
+    "Model not provided upstream": "Nguồn không cung cấp mô hình",
+    "Response headers and body": "Header và nội dung phản hồi",
+    "Invalid field path: {{paths}}": "Đường dẫn trường không hợp lệ: {{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "Các trường khớp danh sách loại bỏ sẽ bị xóa khỏi phản hồi chuyển tiếp (JSON và từng sự kiện stream) trước khi đến client. Tính phí dùng usage upstream trước khi loại bỏ. Các trường khác được giữ nguyên để tính năng của nhà cung cấp như nội dung suy luận vẫn hoạt động.",
+    "Filter response body": "Lọc nội dung phản hồi",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "Khi tắt, nội dung phản hồi được gửi cho client đúng như gateway tạo ra, kể cả các trường tính phí nội bộ",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "Đã tắt lọc nội dung phản hồi: trường tính phí nội bộ, chi phí upstream và tên model upstream có thể đến client",
+    "Response body strip list": "Danh sách loại bỏ trong nội dung phản hồi",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "Mỗi dòng một đường dẫn JSON theo cấu trúc client nhìn thấy, các đoạn cách nhau bằng dấu chấm. * khớp một đoạn (kể cả phần tử mảng), ** khớp mọi độ sâu, ví dụ **.usage.cost hoặc choices.*.message.vendor_field. Dòng bắt đầu bằng # là chú thích.",
+    "Restore requested model name": "Khôi phục tên model đã yêu cầu",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Ghi lại trường model trong phản hồi thành model client đã yêu cầu, tránh lộ tên model upstream sau khi ánh xạ",
+    "Replace response id": "Thay thế id phản hồi",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Thay id của phản hồi Chat Completions và Claude Messages bằng giá trị tạo từ request id của gateway. id của Responses API được giữ nguyên vì client gửi lại dưới dạng previous_response_id."
   }
 }

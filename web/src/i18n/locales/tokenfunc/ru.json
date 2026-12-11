@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "Окно расширения (секунды)",
     "Only external channels have a health state": "Состояние здоровья есть только у внешних каналов",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "Источник не предоставляет эту модель. Удалите её из списка моделей канала или проверьте группу у источника.",
-    "Model not provided upstream": "Модель не предоставляется источником"
+    "Model not provided upstream": "Модель не предоставляется источником",
+    "Response headers and body": "Заголовки и тело ответа",
+    "Invalid field path: {{paths}}": "Недопустимый путь поля: {{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "Поля из списка удаления убираются из ответов ретрансляции (JSON и каждое событие потока) до отправки клиенту. Тарификация использует данные апстрима до удаления. Остальные поля передаются как есть, чтобы функции провайдеров, например рассуждения, продолжали работать.",
+    "Filter response body": "Фильтровать тело ответа",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "Если выключено, тело ответа отправляется клиенту в том виде, в каком его сформировал шлюз, включая внутренние поля тарификации",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "Фильтрация тела ответа выключена: внутренние поля тарификации, стоимость и имена моделей апстрима могут попасть к клиенту",
+    "Response body strip list": "Список удаляемых полей тела ответа",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "Один JSON-путь на строку, как его видит клиент, сегменты через точку. * соответствует одному сегменту (включая элементы массива), ** — любой глубине, например **.usage.cost или choices.*.message.vendor_field. Строки, начинающиеся с #, — комментарии.",
+    "Restore requested model name": "Восстанавливать запрошенное имя модели",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "Заменяет поле model в ответах на модель, запрошенную клиентом, чтобы не раскрывать сопоставленные имена моделей апстрима",
+    "Replace response id": "Заменять id ответа",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "Заменяет id ответов Chat Completions и Claude Messages значением на основе id запроса шлюза. id Responses API сохраняются, так как клиенты отправляют их обратно как previous_response_id."
   }
 }

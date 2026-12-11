@@ -43,9 +43,9 @@ const POLICY_SECTIONS = [
     ),
   },
   {
-    // tokenfunc 二开：上游响应头默认放行名单
+    // tokenfunc 二开：上游响应头放行名单 + 响应体字段剥离
     id: 'response-headers',
-    titleKey: 'Response headers',
+    titleKey: 'Response headers and body',
     build: (settings: RequestPolicySettings) => (
       <ResponseHeadersSection defaultValues={settings} />
     ),

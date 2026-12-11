@@ -1773,6 +1773,18 @@
     "Escalation window (seconds)": "升级窗口（秒）",
     "Only external channels have a health state": "只有外部渠道才有健康状态",
     "The upstream does not provide this model. Remove it from the channel model list or check the upstream group.": "上游不提供该模型。请从渠道模型列表移除，或检查上游分组。",
-    "Model not provided upstream": "上游不提供模型"
+    "Model not provided upstream": "上游不提供模型",
+    "Response headers and body": "响应头与响应体",
+    "Invalid field path: {{paths}}": "字段路径无效：{{paths}}",
+    "Fields matching the strip list are removed from relay responses (JSON and each streaming event) before reaching the client. Billing uses the upstream usage before stripping. Other fields pass through so vendor features such as reasoning content keep working.": "命中剥离名单的字段会在转发响应（JSON 与流式的每个事件）写回客户端前删除；计费使用剥离前的上游用量。其余字段原样透传，保证思考内容等厂商功能可用。",
+    "Filter response body": "过滤响应体",
+    "When off, response bodies are written to the client as produced by the gateway, including internal billing fields": "关闭后响应体按网关生成的内容原样写回客户端，包括内部计费字段",
+    "Response body filtering is off: internal billing fields, upstream cost and upstream model names may reach the client": "响应体过滤已关闭：内部计费字段、上游成本与上游模型名可能透给客户端",
+    "Response body strip list": "响应体剥离名单",
+    "One JSON path per line as seen by the client, segments separated by dots. * matches one segment (including array items), ** matches any depth, for example **.usage.cost or choices.*.message.vendor_field. Lines starting with # are comments.": "一行一条 JSON 路径，按客户端看到的结构书写，段间用点分隔。* 匹配一段（含数组元素），** 匹配任意层级，例如 **.usage.cost、choices.*.message.vendor_field。# 开头为注释。",
+    "Restore requested model name": "还原请求的模型名",
+    "Rewrite the model field in responses back to the model the client requested, so mapped upstream model names are not exposed": "把响应里的 model 改回客户端请求的模型名，避免模型映射后的上游模型名外泄",
+    "Replace response id": "替换响应 id",
+    "Replace the id of Chat Completions and Claude Messages responses with one derived from the gateway request id. Responses API ids are kept because clients send them back as previous_response_id.": "把 Chat Completions 与 Claude Messages 响应的 id 换成基于网关 request id 生成的值。Responses API 的 id 保持不变，因为客户端会作为 previous_response_id 回传。"
   }
 }

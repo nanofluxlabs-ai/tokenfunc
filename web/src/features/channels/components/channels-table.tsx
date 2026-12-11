@@ -46,13 +46,17 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks'
+import {
+  useChannelGroupOptions,
+  userGroupOptionLabel,
+} from '@/hooks/use-group-options'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { hasPermission } from '@/lib/admin-permissions'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { getChannels, searchChannels, getGroups } from '../api'
+import { getChannels, searchChannels } from '../api'
 import {
   DEFAULT_PAGE_SIZE,
   CHANNEL_STATUS,
@@ -217,19 +221,17 @@ export function ChannelsTable() {
     }
   }
 
-  // Fetch groups for filter
-  const { data: groupsData } = useQuery({
-    queryKey: ['groups'],
-    queryFn: async () => requireServerSuccess(await getGroups()),
-  })
-
+  // TokenFunc 二开：分组筛选按后台排序显示分组名称，与渠道分组列、日志筛选同源；auto 不是真实的池，不参与筛选
+  const { options: channelGroups } = useChannelGroupOptions()
   const groupOptions = useMemo(
     () =>
-      (groupsData?.data || []).map((g) => ({
-        label: g,
-        value: g,
-      })),
-    [groupsData]
+      channelGroups
+        .filter((group) => !group.auto)
+        .map((group) => ({
+          label: userGroupOptionLabel(group),
+          value: group.value,
+        })),
+    [channelGroups]
   )
 
   // Fetch channels data

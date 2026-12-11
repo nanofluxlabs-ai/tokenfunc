@@ -79,8 +79,8 @@ export const DEFAULT_RESPONSE_BODY_STRIP_FIELDS = [
   '**.usage_semantic',
   '**.usage_source',
   '**.usage.cost',
-  'routing',
-  '**.usage.latency_checkpoint',
+  '**.routing',
+  '**.latency_checkpoint',
 ].join('\n')
 export type ResponseBodySettings = {
   'response_body_setting.filter_enabled': boolean

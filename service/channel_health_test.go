@@ -663,10 +663,18 @@ func TestChannelHealthManualResumeAndProbeConfirmation(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, changed, "没有可清除的状态")
 
-	// 接口探测失败 + 推理确认失败：整渠道立即暂停
-	confirmFail := newMultiModelHealthChannel(t, 2, "x")
-	require.NoError(t, RecordChannelProbeConfirmation(confirmFail, "x", ChannelHealthVerdictTransient, "HTTP 502"))
+	// 接口探测失败 + 推理确认渠道级失败（连不上）：两个独立证据，整渠道立即暂停
+	confirmFail := newMultiModelHealthChannel(t, 2, "x,z")
+	require.NoError(t, RecordChannelProbeConfirmation(confirmFail, "x", ChannelHealthVerdictTransient, ChannelHealthScopeChannel, "dial tcp: connection refused"))
 	assert.True(t, model.IsChannelDispatchPaused(confirmFail.Id))
+
+	// 推理确认只是测试模型 5xx：只计入该模型，不拖停整渠道
+	badTestModel := newMultiModelHealthChannel(t, 4, "x,z")
+	for range 2 {
+		require.NoError(t, RecordChannelProbeConfirmation(badTestModel, "x", ChannelHealthVerdictTransient, ChannelHealthScopeModel, "HTTP 502"))
+	}
+	assert.False(t, model.IsChannelDispatchPaused(badTestModel.Id))
+	assert.True(t, model.IsChannelModelDispatchPaused(badTestModel.Id, "x"))
 
 	// 接口探测失败但推理确认成功：api 随推理恢复，记 probe_conflict 提示检查探测地址
 	conflict := newMultiModelHealthChannel(t, 3, "y")
@@ -674,7 +682,7 @@ func TestChannelHealthManualResumeAndProbeConfirmation(t *testing.T) {
 		_, err := RecordChannelApiProbe(conflict, ChannelHealthVerdictTransient, "HTTP 404")
 		require.NoError(t, err)
 	}
-	require.NoError(t, RecordChannelProbeConfirmation(conflict, "y", ChannelHealthVerdictOK, ""))
+	require.NoError(t, RecordChannelProbeConfirmation(conflict, "y", ChannelHealthVerdictOK, ChannelHealthScopeChannel, ""))
 	state, err := model.GetChannelHealthState(conflict.Id)
 	require.NoError(t, err)
 	assert.Equal(t, model.ChannelHealthOK, state.ApiHealth)

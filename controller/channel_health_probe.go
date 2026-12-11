@@ -276,7 +276,8 @@ func reprobeFailedChannelModels(ctx context.Context, channel *model.Channel, tes
 var externalProbeConfirming sync.Map
 
 // confirmExternalChannelInference 接口探测进入 failed 后用测试模型确认一次推理：
-// 失败说明渠道确实不可用（两个独立证据），整渠道暂停；成功说明接口探测误判，api 维度随推理恢复并记 probe_conflict。
+// 渠道级失败说明渠道确实不可用（两个独立证据），整渠道暂停；测试模型 5xx 只计入该模型；
+// 成功说明接口探测误判，api 维度随推理恢复并记 probe_conflict。
 func confirmExternalChannelInference(channel *model.Channel) {
 	if model.IsChannelDispatchPaused(channel.Id) {
 		return
@@ -295,7 +296,7 @@ func confirmExternalChannelInference(channel *model.Channel) {
 	if !done {
 		return
 	}
-	if err := service.RecordChannelProbeConfirmation(channel, testModel, test.verdict, test.detail); err != nil {
+	if err := service.RecordChannelProbeConfirmation(channel, testModel, test.verdict, test.scope, test.detail); err != nil {
 		common.SysLog(fmt.Sprintf("failed to record probe confirmation: channel_id=%d, error=%v", channel.Id, err))
 	}
 }

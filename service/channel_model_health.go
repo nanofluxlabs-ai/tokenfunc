@@ -121,21 +121,26 @@ func escalateChannelIfManyModelsFailed(channel *model.Channel, source string) (C
 }
 
 // RecordChannelProbeConfirmation 接口探测连败后推理确认的结果：
-// 失败 → 接口与推理两个独立证据都说不通，整渠道立即暂停；成功 → 接口探测误判，api 维度随推理恢复并记 probe_conflict
-func RecordChannelProbeConfirmation(channel *model.Channel, modelName string, verdict ChannelHealthVerdict, detail string) error {
-	switch verdict {
-	case ChannelHealthVerdictIgnore:
+//   - 成功 → 接口探测误判，api 维度随推理恢复并记 probe_conflict
+//   - 渠道级失败（连不上 / 401 / 渠道配置坏）→ 接口与推理两个独立证据，整渠道立即暂停
+//   - 模型级失败（测试模型 5xx 等）→ 只说明测试模型坏，按普通推理结果计入该模型，避免一个坏测试模型拖停整渠道
+func RecordChannelProbeConfirmation(channel *model.Channel, modelName string, verdict ChannelHealthVerdict, scope ChannelHealthScope, detail string) error {
+	switch {
+	case verdict == ChannelHealthVerdictIgnore:
 		return nil
-	case ChannelHealthVerdictOK:
+	case verdict == ChannelHealthVerdictOK:
 		if _, err := recordChannelInferenceOutcome(channel, modelName, verdict, ChannelHealthScopeChannel, true, model.ChannelHealthSourceProbeConfirm, ""); err != nil {
 			return err
 		}
 		recordHealthEvent(channel.Id, "", model.ChannelHealthDimensionApi, model.ChannelHealthEventProbeConflict, model.ChannelHealthSourceProbeConfirm,
 			"api probe failed but inference succeeded; check the probe path")
 		return nil
-	default:
+	case scope == ChannelHealthScopeChannel:
 		_, err := recordChannelHealth(channel, inferenceDimension, ChannelHealthVerdictPermanent, false, model.ChannelHealthSourceProbeConfirm,
 			"api probe failed and inference confirmation failed: "+detail)
+		return err
+	default:
+		_, err := recordChannelInferenceOutcome(channel, modelName, verdict, scope, false, model.ChannelHealthSourceProbeConfirm, detail)
 		return err
 	}
 }

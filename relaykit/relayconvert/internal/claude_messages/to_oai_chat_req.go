@@ -95,9 +95,9 @@ func ClaudeMessagesRequestToOpenAIChat(ctx context.Context, claudeRequest dto.Cl
 		info.SetReasoningEffort(string(effectiveEffort))
 	}
 
-	if len(claudeRequest.StopSequences) == 1 {
-		openAIRequest.Stop = claudeRequest.StopSequences[0]
-	} else if len(claudeRequest.StopSequences) > 1 {
+	// TokenFunc: 始终以数组形式下发 stop。OpenAI 规范允许字符串或数组，但部分兼容上游
+	// 只接受数组（单元素降成字符串会被拒绝：stop must be an array of strings）。
+	if len(claudeRequest.StopSequences) > 0 {
 		openAIRequest.Stop = claudeRequest.StopSequences
 	}
 

@@ -3,7 +3,7 @@
 - 日期：2026-12-11
 - 分支：worktree-feat-channel-health-v2
 - PR：
-- 关键 commit：b4bed66a3（后端）、e9d9d3864（前端）、删冷却见同分支后续 commit
+- 关键 commit：b4bed66a3（后端）、e9d9d3864（前端）、9ed9fa3d1（删冷却）
 
 ## 背景
 

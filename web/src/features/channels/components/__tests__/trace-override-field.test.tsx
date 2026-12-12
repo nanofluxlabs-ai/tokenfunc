@@ -24,7 +24,7 @@ import { ChannelTraceOverrideField } from '../channel-trace-override-field'
 
 afterEach(() => cleanup())
 
-it('choosing a skeleton mode writes it and keeps the header list', async () => {
+it('choosing a summary mode writes it and keeps the header list', async () => {
   const onChange = vi.fn()
   render(
     <ChannelTraceOverrideField
@@ -33,11 +33,11 @@ it('choosing a skeleton mode writes it and keeps the header list', async () => {
     />
   )
   await userEvent.selectOptions(
-    screen.getByRole('combobox', { name: 'Request skeleton' }),
+    screen.getByRole('combobox', { name: 'Request structure summary' }),
     'all'
   )
   expect(onChange).toHaveBeenLastCalledWith(
-    '{"upstream_request_id_headers":["Cf-Ray"],"skeleton_mode":"all"}'
+    '{"upstream_request_id_headers":["Cf-Ray"],"summary_mode":"all"}'
   )
 })
 
@@ -45,12 +45,12 @@ it('going back to inherit with no headers clears the override', async () => {
   const onChange = vi.fn()
   render(
     <ChannelTraceOverrideField
-      value='{"skeleton_mode":"off"}'
+      value='{"summary_mode":"off"}'
       onChange={onChange}
     />
   )
   await userEvent.selectOptions(
-    screen.getByRole('combobox', { name: 'Request skeleton' }),
+    screen.getByRole('combobox', { name: 'Request structure summary' }),
     ''
   )
   expect(onChange).toHaveBeenLastCalledWith('')

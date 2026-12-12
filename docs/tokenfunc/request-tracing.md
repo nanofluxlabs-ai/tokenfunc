@@ -8,18 +8,19 @@
 |---|---|---|---|
 | 头名列表的存储格式 | JSON 字符串数组 | 一行一个的文本（也接受逗号），与 `response_header_setting.default_allowlist` 一致；渠道覆盖 `trace_override.upstream_request_id_headers` 仍是 JSON 数组 | 与现有响应头名单的编辑体验一致 |
 | L2 写出方式 | 有界队列异步写 | 请求协程只取请求体（上游经 `GetBody` 复制一份、下游取只读引用），形态解析 / 序列化 / 写日志交给 2 个后台协程（队列 256，满则丢弃计数；队列中请求体在途总量 ≤ 64MB，超出不带请求体并标 `skipped_over_budget`）；errors 档只为状态码 ≥ 400 的响应挂 tee | 评审指出同步解析 ≤ 4MB 请求体会推迟非流式响应；本地 230KB agent 请求压测 all 档相对 off 档 p50 约 +5ms（主要是同机 CPU 争用） |
-| L2 请求体获取 | 挂点同步读 storage | 收尾时经 `req.GetBody` 重读上游请求体（字节类与可重放请求体都有），下游用 `BodyStorage.Bytes()`；不预先复制 | 只在需要写骨架时才读 |
+| L2 请求体获取 | 挂点同步读 storage | 收尾时经 `req.GetBody` 重读上游请求体（字节类与可重放请求体都有），下游用 `BodyStorage.Bytes()`；不预先复制 | 只在需要写请求结构摘要时才读 |
 | L3 覆盖 | WS / Realtime 帧级抓取 | **本期未实现**：抓包中间件挂在 `/v1` HTTP、`/v1beta`、`/pg`、task-plugin-protocol-router；WS / Realtime / AWS Bedrock 不抓、不报错 | 控制范围，后续按需补帧过滤点挂点 |
-| 抓包任务的保存 | 页面统一保存 | 可视化的新建 / 停止 / 删除立即保存（带原值做冲突检测）；JSON 模式单独「保存抓包任务」；头部元信息与骨架档位走页面保存按钮 | 抓包任务是有时效的动作，立即生效更符合操作直觉 |
-| 令牌选择 | 下拉 | 数字 ID 输入 | 没有按用户列出令牌的管理接口 |
+| 抓包任务的保存 | 页面统一保存 | 可视化的新建 / 停止 / 删除立即保存（带原值做冲突检测）；JSON 模式单独「保存抓包任务」；请求头开关、黑名单与摘要档位走页面保存按钮 | 抓包任务是有时效的动作，立即生效更符合操作直觉 |
 | 进度计数 | 写出协程逐条 HINCRBY | 内存原子计数，写出协程每 2 秒刷进 Redis（无 Redis 时单实例内存） | 压测发现队列满时进度会跟着丢，改成计数永不丢 |
 | P0 CLS 大行实测 | 生产实测 64KB 单行 | 未在生产实测；实现上每行序列化后 ≤ 15000 字节（8KB 原文分片，转义膨胀时继续对半拆），低于 containerd 16KB 切分阈值 | 生产写操作需单独授权；构造上已规避 |
-| 凭据擦除 | 固定 7 个凭据头只记 present | 头名含 auth / token / key / secret / sign / session / cookie / password / credential / ticket 即只记 present（含 ratelimit 的限流头豁免）；抓包各段与骨架的 URL、头值、正文头尾中出现的当前渠道密钥（及按分隔符拆出的片段）一律替换为 `***` | 评审指出 header_override 常把进货密钥放在自定义头里 |
+| 凭据擦除 | 固定 7 个凭据头只记 present | 头名含 auth / token / key / secret / sign / session / cookie / password / credential / ticket 即只记头名、值 `***`（12-12 前为 present；限流头与请求 ID 头豁免）；抓包各段与请求结构摘要的 URL、头值、正文头尾中出现的当前渠道密钥（及按分隔符拆出的片段）一律替换为 `***` | 评审指出 header_override 常把进货密钥放在自定义头里 |
 | 并发保存 | 比对内存快照 | `debug_captures` 必须带 expected；比对在 `UpdateRequestPolicyOptionsExpect` 的写入事务里加行锁读库完成（不一致返回 409） | 多实例快照有同步延迟，进程内锁挡不住其他实例 |
 | 创建人 / 创建时间 | 客户端提交 | 服务端打戳：新任务记当前管理员与当前时间，已有任务沿用原值 | 防伪造 |
 | 令牌选择 | 令牌下拉 | 选定用户后调只读接口 `GET /api/option/request_policy/debug_captures/tokens?user_id=` 拉该用户令牌（只回 id / 名称 / 状态，不含密钥，最多 500 个）；未选用户时令牌不可选，首项「任意令牌」用于清空 | 手填令牌 ID 易填错或误填成密钥 |
 | 整渠道估算 | 直接统计 | 查询 3 秒超时，失败返回 -1，界面提示「无法估算」仍可确认 | logs 只有 channel_id 单列索引，热门渠道可能很慢 |
 | `attempt` 含义 | 第几次尝试 | 本请求内第几次上游 HTTP 调用（每次 `doRequest` 加一）；adaptor 在一次重试里额外发起辅助请求时会多计一次 | 挂点在 doRequest |
+| 请求头记录（12-12 改版） | L1 白名单头写 logs `other.admin_info.trace` | **不再写调用日志**：每次上游调用把下游请求头 / 上游请求头 / 上游响应头写进系统日志 `upstream_request` 行的 `headers` 字段；一键开关 `trace_setting.record_headers`（默认开）；黑名单 = 内置凭据规则（不可删）+ `trace_setting.header_denylist` 追加，命中只记头名、值 `***`；删除「记录全部上游响应头名」 | 调用日志只放元信息与计费，logs 表不随头信息膨胀；上游响应头手动 curl 即可看到 |
+| 请求结构摘要改名（12-12 改版） | 请求结构摘要 / `summary` | 界面、日志字段、配置键统一叫「请求结构摘要」/ `summary`：字段 `summary`、配置 `trace_setting.summary_mode`、渠道覆盖 `summary_mode`；档位文案 关闭 / 仅失败 / 全部 | 「请求结构摘要」看不懂；界面名与 CLS 查询字段保持一致 |
 | 抓包写出参数 | — | 环境变量 `TOKENFUNC_CAPTURE_MAX_CONCURRENT`（64）、`TOKENFUNC_CAPTURE_QUEUE_SIZE`（256）、`TOKENFUNC_CAPTURE_MAX_BYTES_PER_SEC`（1MB/s） | §6.4 |
 
 
@@ -38,18 +39,18 @@
 | 做 | 不做（后续再定） |
 |---|---|
 | L1 上游请求 ID 提取（含回归修复）与展示：前端日志详情已有 `upstream_request_id` 展示与搜索（`usage-logs/components/dialogs/details-dialog.tsx:769`、`usage-logs/lib/utils.ts:200`），提取修好即可见，无需前端改动 | 复现 curl 脚本 / 后台一键复制 |
-| L1 头部元信息 | 后台读取 CLS 展示骨架 / 抓包 |
-| L2 骨架（写系统日志）与配置 | AWS Bedrock 覆盖 |
+| L1 头部元信息 | 后台读取 CLS 展示请求结构摘要 / 抓包 |
+| L2 请求结构摘要（写系统日志）与配置 | AWS Bedrock 覆盖 |
 | L3 抓包任务与配置界面 | |
 
-排查问题时，骨架与抓包结合 logs 表、CLS 其他日志与上下游上下文一起分析，不追求单一工具闭环。
+排查问题时，请求结构摘要与抓包结合 logs 表、CLS 其他日志与上下游上下文一起分析，不追求单一工具闭环。
 
 ## 2. 设计原则
 
 1. **默认不碰内容**：常开层只记元信息和参数**形态**（类型、长度、是否存在），不记任何客户内容，也不记内容 hash（短内容可被字典反推）。
 2. **内容抓取是受控例外**：只有显式创建的抓包任务才抓原文，必须限定范围、限时（≤24h），留审计；协议补「排障例外」条款（黑鹰负责），条款上线前不对客户流量开放。
 3. **下游只认我们的 ID**：返回给下游的请求 ID 只有 `X-TokenFunc-Request-Id`；上游 ID 头是否透传完全由 12-10 的响应头放行规则决定（默认不透传；总闸关闭 = 全透、渠道 `{"*":true}` = 显式全透，语义不变）。
-4. **按层分存储**：logs 表只放元信息与计费信息（L1，单条 ≤1KB），避免表体积随请求数据膨胀；L2 骨架与 L3 抓包都写系统日志，经 CLS 采集，按 `request_id` + `attempt` 关联查询（7 天自然过期，不进数据库）。
+4. **按层分存储**：logs 表只放元信息与计费信息（L1，单条 ≤1KB），避免表体积随请求数据膨胀；L2 请求结构摘要与 L3 抓包都写系统日志，经 CLS 采集，按 `request_id` + `attempt` 关联查询（7 天自然过期，不进数据库）。
 5. **全局 + 渠道覆盖**：沿用上游错误策略的模式。
 6. **复用优先**：已有的响应头过滤、请求策略快照、`upstream_request_id` 字段与索引、配置变更审计都直接复用。
 7. **上游文件只加一行挂点**：`api_request.go`、`doRequest` 等上游文件只加单行调用，逻辑全部放二开文件。
@@ -61,22 +62,23 @@
 下游 ──请求──► 网关 ────────────── 转换 / 参数覆盖 ──────────────► 上游
                │                                                  │
                │ L3 抓包①：下游原始请求体（GetBodyStorage）         │
-               │ L2 骨架 / L3 抓包②：最终发往上游的请求体（每次尝试） │
+               │ L2 请求结构摘要 / L3 抓包②：最终发往上游的请求体（每次尝试） │
                │                                                  │
 下游 ◄─────────┤◄──────────────────────────── 响应头 + 响应体 ─────┘
   只回           │ L1：按头名列表取上游 ID → upstream_request_id
   X-TokenFunc-   │ L3 抓包③：上游原始响应体　④：客户实际收到的响应体（过滤器之后）
   Request-Id     ▼
           ┌──────────────┐        ┌─────────────────────────────┐
-          │ logs 表（L1） │        │ CLS（L2 骨架、L3 抓包）        │
+          │ logs 表（L1） │        │ CLS（L2 请求头与摘要、L3 抓包） │
           │ 后台日志可查  │        │ CLS 按 request_id 查询         │
           └──────────────┘        └─────────────────────────────┘
 ```
 
 | 层 | 记什么 | 存哪 | 默认 | 开关 |
 |---|---|---|---|---|
-| L1 元信息 | 上游请求 ID、白名单请求头/响应头、上游响应头名 | logs 表 `upstream_request_id` + `other.admin_info.trace` | 开 | 头名列表与白名单可配 |
-| L2 骨架 | 下游请求、上游请求、上游响应三段的形态（参数、结构、finish、usage），不含内容 | CLS `event:"upstream_request"` | **仅报错** | 关 / 仅报错 / 全量，渠道可覆盖 |
+| L1 上游请求 ID | 上游请求 ID | logs 表 `upstream_request_id` | 开 | 头名列表可配，渠道可覆盖 |
+| L2 请求头 | 下游请求头、上游请求头、上游响应头（黑名单头值 `***`） | CLS `event:"upstream_request"` 的 `headers` | **开** | 一键开关 + 黑名单 |
+| L2 请求结构摘要 | 下游请求、上游请求、上游响应三段的结构（参数、消息结构、finish、usage），不含内容 | 同一行的 `summary` | **仅失败** | 关闭 / 仅失败 / 全部，渠道可覆盖 |
 | L3 抓包 | 四段原文（头 32KB + 尾 32KB） | CLS `event:"debug_capture"`（≤12KB 分片） | 关 | 抓包任务（范围 + TTL ≤24h） |
 
 ## 4. L1 元信息
@@ -92,37 +94,43 @@
 1. **提取头名可配**：新增 `trace_setting.upstream_request_id_headers`，按顺序取第一个非空值写入 `upstream_request_id`。
    - 全局默认：`["X-Oneapi-Request-Id","X-Request-Id","Request-Id","X-Trace-Id"]`
    - 渠道覆盖：配置了就整体替换全局列表（自家号池将来回传 ID 时，在号池渠道上配 `X-TokenFunc-Request-Id`）
-   - `X-Request-Id` 可能来自供应商前面的 nginx / ingress，未必是供应商能查的 ID；`Cf-Ray` 是 CF 边缘 ID，不进默认列表。推荐做法：先看 `up_header_names` 观测到的头名，再按渠道配置。
+   - `X-Request-Id` 可能来自供应商前面的 nginx / ingress，未必是供应商能查的 ID；`Cf-Ray` 是 CF 边缘 ID，不进默认列表。推荐做法：先看系统日志 `headers.up_resp` 里上游回了哪些头（或手动 curl 一次），再按渠道配置。
    - 值截断到 128 字符（`logs.upstream_request_id` 是 `varchar(128)`）。
 2. **两处提取收敛成一个函数**：现在 `relay/channel/api_request.go:612` 与 `service/response_header.go:76` 各自按 `RequestIdKey` 提取，改为同一个 `ExtractUpstreamRequestID(c, header)`，避免不一致。
    - **不改透传语义**（黑鹰拍板）：`response_header.go` 对 `X-TokenFunc-Request-Id` 的「只捕获不透出」特判保持原样，不推广到列表中的其他头名。
 
 **配置位置**：现有「响应头与响应体」页面，与默认放行名单相邻。
 
-### 4.2 头部元信息
+### 4.2 请求头记录（12-12 改版：改写系统日志）
+
+调用日志只放元信息与计费，**请求头不再写 `other.admin_info.trace`**，只保留 `upstream_request_id` 列。头信息写进 L2 的同一行系统日志，到 CLS 按 `request_id` 查。
 
 | 配置项 | 默认 | 说明 |
 |---|---|---|
-| `trace_setting.request_header_allowlist` | `User-Agent, Anthropic-Beta, Anthropic-Version, OpenAI-Beta, X-Stainless-*` | 记录下游请求头的值；支持 `*` 后缀通配 |
-| `trace_setting.upstream_response_header_allowlist` | 空 | 记录上游响应头的值 |
-| `trace_setting.record_upstream_header_names` | `true` | 只记上游响应头的**名字**，用于发现上游 ID 头名 |
+| `trace_setting.record_headers` | `true` | 一键开关：每次上游调用记录三组头 `headers.down_req`（客户端发来的）/ `up_req`（实际发给上游的，含渠道头覆盖结果）/ `up_resp`（上游回的） |
+| `trace_setting.header_denylist` | 空 | 在内置凭据规则之外追加的黑名单，一行一个，支持 `X-Foo-*` 前缀 |
 
-- 敏感头（不论白名单）只记「存在」，不记值：`Authorization`、`Proxy-Authorization`、`X-Api-Key`、`Api-Key`、`X-Goog-Api-Key`、`Cookie`、`Set-Cookie`，例如 `"authorization":"present"`。L3 抓包的请求头同样按此处理（原则 8）。
-- 写入 `other.admin_info.trace`，序列化后上限 1KB（超出按字段截断）：
+- **黑名单头只记头名，值写 `***`**：内置规则不可删除，精确名单 `Authorization`、`Proxy-Authorization`、`X-Api-Key`、`Api-Key`、`X-Goog-Api-Key`、`Cookie`、`Set-Cookie`，加关键词 auth / token / key / secret / sign / session / cookie / password / credential / ticket；限流头（含 ratelimit）与请求 ID 头（以 request-id / trace-id 结尾，如 `X-TokenFunc-Request-Id`）豁免。L3 抓包的头同样按此处理。
+- 头值里出现当前渠道密钥原文（header_override 可能用自定义头名带密钥）一律擦成 `***`。
+- 体积：单值 ≤ 512 字节，每组 ≤ 60 个（按头名排序），三组合计序列化 ≤ 9000 字节；超出先把每个值压到 64 字节，仍超出依次丢 `up_resp`、`down_req`。整行（含摘要 ≤ 4KB）不超过 CLS 单行 15000 字节。
+- 没有调到上游就失败的请求（鉴权失败、无可用渠道）没有这一行，看 access 日志。
+- 删除了「记录全部上游响应头名」：要看上游回了哪些头，看 `headers.up_resp` 或手动 curl。
+
+示例（`headers` 字段）：
 
 ```json
-{"trace":{"req_headers":{"user-agent":"claude-cli/2.1.0","anthropic-beta":"claude-code-20250219"},
-          "up_header_names":["content-type","x-oneapi-request-id","cf-ray"],
-          "up_headers":{}}}
+{"down_req":{"user-agent":"claude-cli/2.1.0","anthropic-version":"2023-06-01","x-api-key":"***"},
+ "up_req":{"authorization":"***","content-type":"application/json","x-tokenfunc-request-id":"20261212…"},
+ "up_resp":{"x-oneapi-request-id":"vendor-1","x-ratelimit-remaining":"99"}}
 ```
 
-## 5. L2 骨架
+## 5. L2 请求结构摘要
 
 ### 5.1 目的与边界
 
-骨架负责**定位**：问题出在哪一跳、是不是转换造成的、上游返回了什么形态的结果。需要原文才能复现的问题交给 L3。只记对定位有用的信息，不为记而记。
+请求结构摘要负责**定位**：问题出在哪一跳、是不是转换造成的、上游返回了什么形态的结果。需要原文才能复现的问题交给 L3。只记对定位有用的信息，不为记而记。
 
-| 问题类型 | 实际案例 | 骨架能否定位 |
+| 问题类型 | 实际案例 | 请求结构摘要能否定位 |
 |---|---|---|
 | 协议转换出错（字段类型、字段丢失、参数被改） | stop 被降成字符串；max_tokens 被参数覆盖改掉 | ✅ 对比 `down` / `up` |
 | 消息结构问题（角色顺序、tool_use / tool_result 配对、thinking 块） | #6871 带工具调用时 assistant 文本丢失；tool_result 图片提取 | ✅ 内容块类型序列 |
@@ -148,7 +156,7 @@
 
 - 每次尝试结束时写**一条**系统日志（`event:"upstream_request"`），经 CLS 采集；不写 logs 表（logs 表只放元信息与计费，避免体积膨胀）。
 - 查询：CLS 按 `request_id:"<rid>"` 取全部尝试，按 `attempt` 排序；oncall skill 补充对应查询语句。
-- 代价：后台日志详情看不到骨架；后台展示依赖后端接 CLS 查询 API，后续再定。
+- 代价：后台日志详情看不到请求结构摘要；后台展示依赖后端接 CLS 查询 API，后续再定。
 
 ### 5.3 形态规则
 
@@ -166,7 +174,7 @@
 | `resp` 输出 | finish、内容块类型（长度）、正文是否存在、usage | `"finish_reason":"stop","blocks":"reasoning(58)","text":"absent","usage":{"prompt":20,"completion":13}` |
 
 - **不记 hash**（短内容可被字典反推），不记任何原文字符串。
-- 单条骨架上限 4KB；请求体 > 4MB 时只记顶层数值参数。
+- 单条请求结构摘要上限 4KB；请求体 > 4MB 时只记顶层数值参数。
 - `resp` 流式响应在流结束时取 finish 与 usage（复用现有 usage 解析结果），不额外缓存响应体。
 
 ### 5.4 示例（老曾 stop 案例）
@@ -178,7 +186,7 @@
  "messages":[{"role":"user","content":"Output exactly the single word DONE. No explanation."}]}
 ```
 
-骨架：
+请求结构摘要：
 
 ```json
 {
@@ -198,7 +206,7 @@
 
 - `down`：取 `common.GetBodyStorage`；`up`：`DoApiRequest` 的 `requestBody`（直通模式下是 `common.NewReplayableBodyReader(storage)`，可能已落盘）。
 - 有内存 `[]byte` 时在挂点同步生成（gjson 遍历，开销很小）；否则在挂点读一次 `storage.Bytes()`。
-- 生成后进有界队列异步写日志，队列满就丢弃并计数（`trace_skeleton_dropped`），不阻塞请求。
+- 生成后进有界队列异步写日志，队列满就丢弃并计数（`summaryDropped`），不阻塞请求。
 
 ### 5.6 事件字段（复用未启用的 `logger.EventUpstreamRequest`）
 
@@ -206,14 +214,17 @@
 event: upstream_request
 request_id, attempt（第几次尝试）, channel_id, channel_type
 upstream_url（scheme+host+path，query 只保留参数名）, method
-up_header_names（实际发出的请求头名）, up_headers（白名单内的值）
-upstream_request_id, latency_ms
-skeleton（JSON 字符串：down / up / resp）
+status, is_stream, transport_failed（连接失败时）
+upstream_request_id, latency_ms（整次调用耗时，响应体关闭时写出）
+headers（record_headers 开启时：down_req / up_req / up_resp）
+summary（档位命中时，JSON 字符串：down / up / resp）
+两者都没有就不写这一行
 ```
 
 ### 5.7 开关
 
-- `trace_setting.skeleton_mode`：`off` / `errors` / `all`，**默认 `errors`**（黑鹰拍板）；渠道可覆盖。
+- `trace_setting.summary_mode`：`off`（关闭）/ `errors`（仅失败：上游 ≥ 400 或连接失败）/ `all`（全部），**默认 `errors`**（黑鹰拍板）；渠道可覆盖。每次上游调用记一行，重试会记多行。
+- 只记头、不记摘要时不重读请求体、不解析响应，开销只有三组头的复制。
 - 「200 但内容不对」（如 thinking 截断）要在相关渠道上显式开 `all` 才抓得到。
 - 成本：日均 5k–7.4k 请求，单条 ≤4KB，即使全量开启也约 20MB/天。
 
@@ -335,7 +346,7 @@ last_at          1797040267                                 HSET
 ### 7.1 请求策略 → 新页面「诊断与追踪」（section-registry 新增一节）
 
 1. **调用日志记录的请求头与响应头**（L1 头部元信息）：请求头白名单、上游响应头白名单（记值）、记录上游响应头名开关
-2. **骨架**：档位单选（关 / 仅报错 / 全量），默认仅报错；说明文案列出 down / up / resp 记录的形态与「不含任何原文」
+2. **请求结构摘要**：档位单选（关 / 仅报错 / 全量），默认仅报错；说明文案列出 down / up / resp 记录的形态与「不含任何原文」
 3. **抓包任务**：`[ 可视化 | JSON ]` 双模式
 
 （上游请求 ID 头名列表放在现有「响应头与响应体」页面，见 4.1。）
@@ -362,16 +373,16 @@ last_at          1797040267                                 HSET
 
 ### 7.2 渠道编辑
 
-新增「诊断与追踪覆盖」：上游请求 ID 头名（留空继承全局）、骨架档位（继承 / 关 / 仅报错 / 全量）。存渠道新列 `trace_override`（text，JSON），与 `upstream_error_override` 同模式，列入 channel_authz 非敏感字段。
+新增「诊断与追踪覆盖」：上游请求 ID 头名（留空继承全局）、请求结构摘要档位（继承 / 关 / 仅报错 / 全量）。存渠道新列 `trace_override`（text，JSON），与 `upstream_error_override` 同模式，列入 channel_authz 非敏感字段。
 
 ### 7.3 日志详情
 
-管理员视角展示 `upstream_request_id`（已有）与 `admin_info.trace`。
+管理员视角展示 `upstream_request_id`（已有）。请求头 12-12 起不再写调用日志，到 CLS 查。
 
 ## 8. 排查用法（不新增工具）
 
-- 上游问题：后台日志详情取 `upstream_request_id` → CLS 按 `request_id` 查 `upstream_request` 骨架（down / up / resp）→ 需要原文时开 L3 抓包任务复现 → 把上游请求 ID、时间、参数形态（或抓包原文）发给供应商。
-- 下游问题：客户提供 `X-TokenFunc-Request-Id` → 同上查骨架定位到哪一跳 → 需要原文时按用户 / 令牌开抓包任务与客户联调。
+- 上游问题：后台日志详情取 `upstream_request_id` → CLS 按 `request_id` 查 `upstream_request` 请求结构摘要（down / up / resp）→ 需要原文时开 L3 抓包任务复现 → 把上游请求 ID、时间、参数形态（或抓包原文）发给供应商。
+- 下游问题：客户提供 `X-TokenFunc-Request-Id` → 同上查请求结构摘要定位到哪一跳 → 需要原文时按用户 / 令牌开抓包任务与客户联调。
 - oncall skill（`.claude/skills/oncall/SKILL.md`）补充 `upstream_request` 与 `debug_capture`（按 seq 拼分片）的 CLS 查询语句。
 - 复现 curl 不在本次范围。
 
@@ -380,10 +391,9 @@ last_at          1797040267                                 HSET
 | Key | 类型 | 默认 | 渠道覆盖 |
 |---|---|---|---|
 | `trace_setting.upstream_request_id_headers` | JSON 字符串数组 | 见 4.1（配置在「响应头与响应体」页） | ✅ |
-| `trace_setting.request_header_allowlist` | JSON 字符串数组 | 见 4.2 | ❌ |
-| `trace_setting.upstream_response_header_allowlist` | JSON 字符串数组 | `[]` | ❌ |
-| `trace_setting.record_upstream_header_names` | bool | `true` | ❌ |
-| `trace_setting.skeleton_mode` | `off`/`errors`/`all` | `errors` | ✅ |
+| `trace_setting.record_headers` | bool | `true` | ❌ |
+| `trace_setting.header_denylist` | 一行一个头名 | 空 | ❌ |
+| `trace_setting.summary_mode` | `off`/`errors`/`all` | `errors` | ✅ |
 | `trace_setting.debug_captures` | JSON 数组 | `[]` | — |
 
 全部纳入请求策略快照（`model/request_policy.go` 白名单合并 `trace_setting.OptionKeys`）。
@@ -394,7 +404,7 @@ last_at          1797040267                                 HSET
 |---|---|---|
 | 配置 | `setting/trace_setting/config.go`（类型、默认值、结构校验、OptionKeys） | `model/request_policy.go`；保存接口加时间校验与冲突检测 |
 | L1 | `service/tokenfunc_trace_headers.go`（`ExtractUpstreamRequestID`、头部元信息） | `relay/channel/api_request.go:612`、`service/response_header.go:76`（改调统一函数）、`model/log.go`（admin_info 挂点） |
-| L2 | `service/tokenfunc_trace_skeleton.go`（脱敏、有界队列、事件） | `DoApiRequest`、`DoTaskApiRequest` 挂点 |
+| L2 | `service/tokenfunc_trace_summary.go`（脱敏、有界队列、事件） | `DoApiRequest`、`DoTaskApiRequest` 挂点 |
 | L3 | `service/tokenfunc_debug_capture.go`（匹配、进度、头尾缓冲、分片）、`middleware/tokenfunc_capture_writer.go` | `api_request.go` / `doRequest`（resp.Body tee）、路由（writer tee 注册在响应体过滤器之前）、WS / Realtime 帧过滤点 |
 | 渠道 | `model/tokenfunc_channel_trace.go` | `model/channel.go`（`TraceOverride` 列）、`controller/channel_authz.go`、`controller/channel.go` |
 | 接口 | `controller/tokenfunc_debug_capture.go`（进度只读、整渠道估算、按用户列令牌） | 路由 |
@@ -407,12 +417,12 @@ last_at          1797040267                                 HSET
 | 期 | 内容 | 验证 |
 |---|---|---|
 | P1 | L1：上游 ID 头名可配（含回归修复）+ 两处提取收敛 + 头部元信息；**独立先发** | 单测；本地 mock 上游回 `X-Oneapi-Request-Id`，日志 `upstream_request_id` 有值；默认配置下下游响应头里没有该头（透传语义不变） |
-| P2 | L2：down / up / resp 三段骨架（默认 errors，写系统日志）+ 渠道覆盖 + oncall 查询语句 | 形态规则表驱动单测（含 stop、json_schema、metadata.user_id、未知字段 fail-closed、消息序列压缩、断言输出中不含任何原文）；本地 mock 端到端：stop 案例的骨架能读出 `array[1] → string` 与 `reasoning(58)/text absent` |
+| P2 | L2：down / up / resp 三段请求结构摘要（默认 errors，写系统日志）+ 渠道覆盖 + oncall 查询语句 | 形态规则表驱动单测（含 stop、json_schema、metadata.user_id、未知字段 fail-closed、消息序列压缩、断言输出中不含任何原文）；本地 mock 端到端：stop 案例的请求结构摘要能读出 `array[1] → string` 与 `reasoning(58)/text absent` |
 | P0（P3 前置） | 在 TKE 实测：12KB 分片与 64KB 单行日志能否完整进 CLS | 实测结论写入文档；不通过则改 CLS SDK 直传方案再评审 |
 | P3 | L3：抓包任务（两层校验、并发冲突检测、匹配时机、进度 hash、头尾环形缓冲、分片、压缩处理、writer tee、WS/Realtime 挂点、整渠道估算、§6.4 全部约束） | 单测；本地对 mock 上游开任务四段齐全；**任务过期后快照仍正常刷新**；**tee + 响应体过滤器叠加下 SSE 首字节延迟不变**；AWS / 异步任务 / WS 不报错；**§6.4 验收**：`go test -race` 覆盖抓包路径（第 2 条）；请求结束后异步写出读到的数据与请求一致（第 3 条）；注入客户端断开 / panic / 超时后无残留状态（第 6 条）；压测整渠道抓包下非抓包请求 p99 延迟不变、写出队列满时丢弃计数正确（第 1、8、10 条）；benchmark 无任务时零分配（第 12 条） |
 | P4 | 前端：诊断与追踪页（含双模式抓包任务、冲突提示）+ 渠道覆盖 + 响应头页加头名列表 | vitest；浏览器走一遍新建 → JSON 改 → 切回 → 保存 → 冲突 → 停止 |
 
-上线后用 #34 的 stop 截断做第一次实战（渠道开骨架 all + 内部令牌抓包，把上游请求 ID 与抓包原文发 tokenwoo）。
+上线后用 #34 的 stop 截断做第一次实战（渠道开请求结构摘要 all + 内部令牌抓包，把上游请求 ID 与抓包原文发 tokenwoo）。
 
 ## 12. 风险与待定
 
@@ -420,7 +430,7 @@ last_at          1797040267                                 HSET
 |---|---|
 | 协议条款 | L3 抓客户流量前，用户协议补「排障例外」（黑鹰负责）；条款上线前 L3 只用于内部测试令牌 |
 | CLS 大行 | P0 实测决定分片方案或 SDK 直传 |
-| 骨架性能 | 有界队列 + 4MB 上限，满则丢弃计数 |
+| 请求结构摘要性能 | 有界队列 + 4MB 上限，满则丢弃计数 |
 | 抓包 ④ | writer 委托完整性、与响应体过滤器的顺序、SSE flush 路径，P3 验证 |
 | 抓包性能与内存 | 见 §6.4，12 条约束与 P3 验收项 |
 | 配置同步延迟 | 开启最多 60s 生效；停止靠 `expires_at` 本地判定即时生效 |
@@ -432,7 +442,7 @@ last_at          1797040267                                 HSET
 | # | 级别 | 意见 | 处理 |
 |---|---|---|---|
 | 1 | 高 | 时间相关校验不能进 `BuildRequestPolicy` | 采纳，§6.1 两层校验 |
-| 2 | 高 | 骨架 sha 可反推、多个参数含客户内容、默认 all 冲突 | 采纳：只留形态、不记 hash；默认 errors（黑鹰拍板）；第 4 版进一步改为 down / up / resp 三段并去掉逐条长度，§5 |
+| 2 | 高 | 请求结构摘要 sha 可反推、多个参数含客户内容、默认 all 冲突 | 采纳：只留形态、不记 hash；默认 errors（黑鹰拍板）；第 4 版进一步改为 down / up / resp 三段并去掉逐条长度，§5 |
 | 3 | 高 | 只留前 64KB 判断不了截断 | 采纳，头 32KB + 尾 32KB，§6.2 |
 | 4 | 高 | stdout 超 16KB 行被切分 | 采纳，≤12KB 分片 + P0 实测，§6.2 / §11 |
 | 5 | 中 | writer tee 与响应体过滤器的顺序和委托 | 采纳，§6.2 |

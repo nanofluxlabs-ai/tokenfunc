@@ -114,7 +114,7 @@ func TestResponseShapeAcrossProtocols(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			tee := &skeletonTee{body: io.NopCloser(strings.NewReader(tc.body)), stream: tc.stream, rec: &skeletonRecord{status: 200}}
+			tee := &summaryTee{body: io.NopCloser(strings.NewReader(tc.body)), stream: tc.stream, rec: &summaryRecord{status: 200, withSummary: true}}
 			// 小块读取，覆盖 SSE 行跨块拼接
 			buf := make([]byte, 7)
 			for {
@@ -148,10 +148,10 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// waitSkeletonIdle 骨架由后台协程写出：等写完再断言
-func waitSkeletonIdle(t *testing.T) {
+// waitSummaryIdle 摘要由后台协程写出：等写完再断言
+func waitSummaryIdle(t *testing.T) {
 	t.Helper()
-	require.Eventually(t, func() bool { return skeletonPending.Load() == 0 }, 3*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return summaryPending.Load() == 0 }, 3*time.Second, 5*time.Millisecond)
 }
 
 // captureEventLog 把 info 级日志重定向到缓冲区
@@ -173,27 +173,32 @@ func captureEventLog(t *testing.T) *syncBuffer {
 	return output
 }
 
-func TestSkeletonEmittedPerModeWithoutRawContent(t *testing.T) {
+// 每次上游调用一行 upstream_request：headers 由 record_headers 决定，summary 由档位（渠道可覆盖）决定，两者都没有就不写；
+// 只记头时不重读上游请求体
+func TestUpstreamRequestLinePerSwitchesWithoutRawContent(t *testing.T) {
 	cases := []struct {
-		mode     string
-		override string
-		status   int
-		emitted  bool
+		mode        string
+		override    string
+		headers     bool
+		status      int
+		wantSummary bool
 	}{
-		{mode: trace_setting.SkeletonModeErrors, status: 200, emitted: false},
-		{mode: trace_setting.SkeletonModeErrors, status: 500, emitted: true},
-		{mode: trace_setting.SkeletonModeAll, status: 200, emitted: true},
-		{mode: trace_setting.SkeletonModeAll, override: trace_setting.SkeletonModeOff, status: 500, emitted: false},
-		{mode: trace_setting.SkeletonModeOff, override: trace_setting.SkeletonModeAll, status: 200, emitted: true},
+		{mode: trace_setting.SummaryModeErrors, status: 200},
+		{mode: trace_setting.SummaryModeErrors, headers: true, status: 200},
+		{mode: trace_setting.SummaryModeErrors, status: 500, wantSummary: true},
+		{mode: trace_setting.SummaryModeAll, headers: true, status: 200, wantSummary: true},
+		{mode: trace_setting.SummaryModeAll, override: trace_setting.SummaryModeOff, status: 500},
+		{mode: trace_setting.SummaryModeOff, override: trace_setting.SummaryModeAll, status: 200, wantSummary: true},
 	}
 	for _, tc := range cases {
-		t.Run(fmt.Sprintf("%s_%s_%d", tc.mode, tc.override, tc.status), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s_%s_headers=%v_%d", tc.mode, tc.override, tc.headers, tc.status), func(t *testing.T) {
 			setting := resetTraceSetting(t)
-			setting.SkeletonMode = tc.mode
+			setting.SummaryMode = tc.mode
+			setting.RecordHeaders = tc.headers
 			output := captureEventLog(t)
 			var override *trace_setting.TraceOverride
 			if tc.override != "" {
-				override = &trace_setting.TraceOverride{SkeletonMode: tc.override}
+				override = &trace_setting.TraceOverride{SummaryMode: tc.override}
 			}
 			c := newTraceTestContext(t, override)
 			c.Set(common.RequestIdKey, "rid-1")
@@ -203,19 +208,28 @@ func TestSkeletonEmittedPerModeWithoutRawContent(t *testing.T) {
 			c.Set(common.KeyBodyStorage, storage)
 
 			upBody := `{"model":"glm-5.3","max_tokens":2048,"stop":["DONE"],"messages":[{"role":"user","content":"Output exactly the single word DONE. No explanation."}]}`
-			// 与 DoApiRequest 一致用 http.NewRequest：它为字节类请求体设置 GetBody，骨架靠它重读上游请求体
+			// 与 DoApiRequest 一致用 http.NewRequest：它为字节类请求体设置 GetBody，摘要靠它重读上游请求体
 			req, err := http.NewRequest(http.MethodPost, "https://vendor.example/v1/chat/completions?key=sk-secret", strings.NewReader(upBody))
 			require.NoError(t, err)
 			req.Header.Set("Authorization", "Bearer sk-upstream-secret")
+			req.Header.Set("Content-Type", "application/json")
+			getBody := req.GetBody
+			bodyReads := 0
+			req.GetBody = func() (io.ReadCloser, error) {
+				bodyReads++
+				return getBody()
+			}
+			c.Request.Header.Set("User-Agent", "claude-cli/2.1.0")
+			c.Request.Header.Set("X-Api-Key", "sk-client-secret")
 			info := &relaycommon.RelayInfo{ChannelMeta: &relaycommon.ChannelMeta{ChannelId: 34, ChannelType: 1}, RelayFormat: types.RelayFormatClaude, FinalRequestRelayFormat: types.RelayFormatOpenAI}
-			resp := &http.Response{StatusCode: tc.status, Header: http.Header{"Content-Type": {"application/json"}},
+			resp := &http.Response{StatusCode: tc.status, Header: http.Header{"Content-Type": {"application/json"}, "X-Oneapi-Request-Id": {"vendor-1"}},
 				Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"","reasoning_content":"thinking DONE text"},"finish_reason":"stop"}]}`))}
 
 			BeginUpstreamAttempt(c)
 			CaptureUpstreamResponseTrace(c, info, req, resp)
 			_, _ = io.ReadAll(resp.Body)
 			require.NoError(t, resp.Body.Close())
-			waitSkeletonIdle(t)
+			waitSummaryIdle(t)
 
 			var line string
 			for l := range strings.SplitSeq(output.String(), "\n") {
@@ -223,31 +237,46 @@ func TestSkeletonEmittedPerModeWithoutRawContent(t *testing.T) {
 					line = l
 				}
 			}
-			if !tc.emitted {
+			if !tc.wantSummary && !tc.headers {
 				assert.Empty(t, line)
+				assert.Zero(t, bodyReads)
 				return
 			}
 			require.NotEmpty(t, line)
 			assert.Equal(t, "rid-1", gjson.Get(line, "request_id").String())
 			assert.EqualValues(t, 1, gjson.Get(line, "attempt").Int())
+			assert.EqualValues(t, tc.status, gjson.Get(line, "status").Int())
+			assert.Equal(t, "vendor-1", gjson.Get(line, "upstream_request_id").String())
 			assert.Equal(t, "https://vendor.example/v1/chat/completions?key", gjson.Get(line, "upstream_url").String())
-			assert.Equal(t, "present", gjson.Get(line, "up_headers.authorization").String())
-			skeleton := gjson.Parse(gjson.Get(line, "skeleton").String())
-			assert.Equal(t, "array[1]", skeleton.Get("down.stop_sequences").String())
-			assert.Equal(t, "array[1]", skeleton.Get("up.stop").String())
-			assert.Equal(t, "absent", skeleton.Get("resp.text").String())
-			for _, secret := range []string{"DONE", "Output exactly", "sk-secret", "sk-upstream-secret", "device-abc"} {
+			assert.Equal(t, tc.headers, gjson.Get(line, "headers").Exists())
+			if tc.headers {
+				assert.Equal(t, "***", gjson.Get(line, "headers.down_req.x-api-key").String())
+				assert.Equal(t, "claude-cli/2.1.0", gjson.Get(line, "headers.down_req.user-agent").String())
+				assert.Equal(t, "***", gjson.Get(line, "headers.up_req.authorization").String())
+				assert.Equal(t, "application/json", gjson.Get(line, "headers.up_req.content-type").String())
+				assert.Equal(t, "vendor-1", gjson.Get(line, "headers.up_resp.x-oneapi-request-id").String())
+			}
+			assert.Equal(t, tc.wantSummary, gjson.Get(line, "summary").Exists())
+			if tc.wantSummary {
+				summary := gjson.Parse(gjson.Get(line, "summary").String())
+				assert.Equal(t, "array[1]", summary.Get("down.stop_sequences").String())
+				assert.Equal(t, "array[1]", summary.Get("up.stop").String())
+				assert.Equal(t, "absent", summary.Get("resp.text").String())
+			} else {
+				assert.Zero(t, bodyReads, "headers only must not re-read the upstream request body")
+			}
+			for _, secret := range []string{"DONE", "Output exactly", "sk-secret", "sk-upstream-secret", "sk-client-secret", "device-abc"} {
 				assert.NotContains(t, line, secret)
 			}
 		})
 	}
 }
 
-// 客户端断开时流式处理会从另一个协程关闭 resp.Body：读与关并发，骨架只写一次且无数据竞争（配合 -race）
-func TestSkeletonTeeConcurrentReadAndClose(t *testing.T) {
+// 客户端断开时流式处理会从另一个协程关闭 resp.Body：读与关并发，摘要只写一次且无数据竞争（配合 -race）
+func TestSummaryTeeConcurrentReadAndClose(t *testing.T) {
 	output := captureEventLog(t)
 	reader, writer := io.Pipe()
-	tee := &skeletonTee{body: reader, stream: true, rec: &skeletonRecord{requestID: "rid-race", status: 200}}
+	tee := &summaryTee{body: reader, stream: true, rec: &summaryRecord{requestID: "rid-race", status: 200, withSummary: true}}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -265,20 +294,20 @@ func TestSkeletonTeeConcurrentReadAndClose(t *testing.T) {
 	_ = tee.Close()
 	_ = writer.Close()
 	<-done
-	waitSkeletonIdle(t)
+	waitSummaryIdle(t)
 	assert.Equal(t, 1, strings.Count(output.String(), `"event":"upstream_request"`))
 }
 
-// 队列中请求体在途字节超出预算时不再带请求体，骨架里标注 skipped_over_budget
-func TestSkeletonDropsBodiesOverInflightBudget(t *testing.T) {
+// 队列中请求体在途字节超出预算时不再带请求体，摘要里标注 skipped_over_budget
+func TestSummaryDropsBodiesOverInflightBudget(t *testing.T) {
 	output := captureEventLog(t)
-	skeletonInflightBytes.Add(skeletonInflightBudget)
-	t.Cleanup(func() { skeletonInflightBytes.Add(-skeletonInflightBudget) })
+	summaryInflightBytes.Add(summaryInflightBudget)
+	t.Cleanup(func() { summaryInflightBytes.Add(-summaryInflightBudget) })
 	body := []byte(`{"model":"m","messages":[]}`)
-	rec := &skeletonRecord{requestID: "rid-budget", status: 500, upProtocol: "openai",
+	rec := &summaryRecord{requestID: "rid-budget", status: 500, upProtocol: "openai", withSummary: true,
 		upGetBody: func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil }}
-	emitSkeleton(rec, &responseShape{})
-	waitSkeletonIdle(t)
+	emitSummary(rec, &responseShape{})
+	waitSummaryIdle(t)
 	var line string
 	for l := range strings.SplitSeq(output.String(), "\n") {
 		if gjson.Get(l, "request_id").String() == "rid-budget" {
@@ -286,6 +315,6 @@ func TestSkeletonDropsBodiesOverInflightBudget(t *testing.T) {
 		}
 	}
 	require.NotEmpty(t, line)
-	assert.Equal(t, "skipped_over_budget", gjson.Parse(gjson.Get(line, "skeleton").String()).Get("up.body").String())
-	assert.EqualValues(t, skeletonInflightBudget, skeletonInflightBytes.Load(), "the rejected job releases its share of the budget")
+	assert.Equal(t, "skipped_over_budget", gjson.Parse(gjson.Get(line, "summary").String()).Get("up.body").String())
+	assert.EqualValues(t, summaryInflightBudget, summaryInflightBytes.Load(), "the rejected job releases its share of the budget")
 }

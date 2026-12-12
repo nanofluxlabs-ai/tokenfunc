@@ -21,31 +21,23 @@ For commercial licensing, please contact support@quantumnous.com
 
 export const TRACE_OPTION_KEYS = {
   upstreamRequestIdHeaders: 'trace_setting.upstream_request_id_headers',
-  requestHeaderAllowlist: 'trace_setting.request_header_allowlist',
-  upstreamResponseHeaderAllowlist:
-    'trace_setting.upstream_response_header_allowlist',
-  recordUpstreamHeaderNames: 'trace_setting.record_upstream_header_names',
-  skeletonMode: 'trace_setting.skeleton_mode',
+  recordHeaders: 'trace_setting.record_headers',
+  headerDenylist: 'trace_setting.header_denylist',
+  summaryMode: 'trace_setting.summary_mode',
   debugCaptures: 'trace_setting.debug_captures',
 } as const
 
-// 与后端 trace_setting.DefaultUpstreamRequestIDHeaders / DefaultRequestHeaderAllowlist 一致
+// 与后端 trace_setting.DefaultUpstreamRequestIDHeaders 一致
 export const DEFAULT_UPSTREAM_REQUEST_ID_HEADERS = [
   'X-Oneapi-Request-Id',
   'X-Request-Id',
   'Request-Id',
   'X-Trace-Id',
 ].join('\n')
-export const DEFAULT_REQUEST_HEADER_ALLOWLIST = [
-  'User-Agent',
-  'Anthropic-Beta',
-  'Anthropic-Version',
-  'OpenAI-Beta',
-  'X-Stainless-*',
-].join('\n')
 
-export const SKELETON_MODES = ['off', 'errors', 'all'] as const
-export type SkeletonMode = (typeof SKELETON_MODES)[number]
+// 请求结构摘要档位：关闭 / 仅失败的上游调用 / 全部上游调用
+export const SUMMARY_MODES = ['off', 'errors', 'all'] as const
+export type SummaryMode = (typeof SUMMARY_MODES)[number]
 
 export const MAX_CAPTURE_TTL_SECONDS = 24 * 3600
 export const MAX_ACTIVE_CAPTURES = 20
@@ -236,7 +228,7 @@ export function newCaptureId(nowMs: number): string {
 
 export type TraceOverride = {
   upstream_request_id_headers?: string[]
-  skeleton_mode?: SkeletonMode
+  summary_mode?: SummaryMode
 }
 
 /** 解析渠道 trace_override；不合法时返回 null（调用方提示并保留原文） */
@@ -255,10 +247,10 @@ export function parseTraceOverride(text: string): TraceOverride | null {
         .filter(Boolean)
     }
     if (
-      typeof record.skeleton_mode === 'string' &&
-      (SKELETON_MODES as readonly string[]).includes(record.skeleton_mode)
+      typeof record.summary_mode === 'string' &&
+      (SUMMARY_MODES as readonly string[]).includes(record.summary_mode)
     ) {
-      out.skeleton_mode = record.skeleton_mode as SkeletonMode
+      out.summary_mode = record.summary_mode as SummaryMode
     }
     return out
   } catch {
@@ -272,6 +264,6 @@ export function serializeTraceOverride(override: TraceOverride): string {
   if (override.upstream_request_id_headers?.length) {
     out.upstream_request_id_headers = override.upstream_request_id_headers
   }
-  if (override.skeleton_mode) out.skeleton_mode = override.skeleton_mode
+  if (override.summary_mode) out.summary_mode = override.summary_mode
   return Object.keys(out).length === 0 ? '' : JSON.stringify(out)
 }

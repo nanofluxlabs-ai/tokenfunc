@@ -96,7 +96,8 @@ type captureRig struct {
 func newCaptureRig(t *testing.T, captures string, upstreamBody string) *captureRig {
 	t.Helper()
 	setting := resetTraceSetting(t)
-	setting.SkeletonMode = trace_setting.SkeletonModeOff
+	setting.SummaryMode = trace_setting.SummaryModeOff
+	setting.RecordHeaders = false
 	setting.DebugCaptures = captures
 	previousRedis := common.RedisEnabled
 	common.RedisEnabled = false
@@ -148,7 +149,7 @@ func newCaptureRig(t *testing.T, captures string, upstreamBody string) *captureR
 		req, err := http.NewRequest(http.MethodPost, "https://vendor.example/v1/chat/completions", bytes.NewReader(body))
 		require.NoError(t, err)
 		req.Header.Set("Authorization", "Bearer sk-upstream-secret")
-		// 渠道 header_override 常把供应商密钥放进自定义头：关键词头只记 present，无关键词的头按渠道密钥原文擦除
+		// 渠道 header_override 常把供应商密钥放进自定义头：关键词头只记头名（值 ***），无关键词的头按渠道密钥原文擦除
 		req.Header.Set("Ocp-Apim-Subscription-Key", vendorKey)
 		req.Header.Set("X-Vendor-Route", "pool-a/"+vendorKey)
 		resp := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(upstreamBody))}
@@ -211,7 +212,7 @@ func TestDebugCaptureFourPartsThroughMiddleware(t *testing.T) {
 		}
 	}
 	downReq := parts["down_req"]
-	assert.Equal(t, "present", downReq[0].Get("headers.authorization").String())
+	assert.Equal(t, "***", downReq[0].Get("headers.authorization").String())
 	assert.True(t, downReq[0].Get("truncated").Bool())
 	assert.EqualValues(t, len(`{"model":"glm","echo":"`+vendorKey+`","messages":[{"role":"user","content":"`+big+`END"}]}`)-2*captureHalf, downReq[0].Get("omitted").Int())
 	assert.Equal(t, `END"}]}`, lastSegmentSuffix(downReq, 7), "tail keeps the end of the body")
@@ -220,7 +221,7 @@ func TestDebugCaptureFourPartsThroughMiddleware(t *testing.T) {
 	assert.NotContains(t, joinContent(parts["down_resp"]), "routing", "④ is what the client actually received")
 	assert.EqualValues(t, 200, parts["down_resp"][0].Get("status").Int())
 	assert.Equal(t, "https://vendor.example/v1/chat/completions", parts["up_req"][0].Get("upstream_url").String())
-	assert.Equal(t, "present", parts["up_req"][0].Get("headers.ocp-apim-subscription-key").String())
+	assert.Equal(t, "***", parts["up_req"][0].Get("headers.ocp-apim-subscription-key").String())
 	assert.Equal(t, "pool-a/***", parts["up_req"][0].Get("headers.x-vendor-route").String())
 	assert.Contains(t, joinContent(parts["up_req"]), `"echo":"***"`, "the key inside the upstream body is scrubbed too")
 

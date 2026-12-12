@@ -3015,7 +3015,7 @@ export function ChannelMutateDrawer({
               <FormLabel>{t('Trace override')}</FormLabel>
               <FormDescription>
                 {t(
-                  'Override how upstream request IDs are read and when request skeletons are recorded for this channel'
+                  'Override how upstream request IDs are read and when request structure summaries are recorded for this channel'
                 )}
               </FormDescription>
             </div>

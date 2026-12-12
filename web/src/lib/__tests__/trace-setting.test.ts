@@ -126,15 +126,15 @@ describe('trace override', () => {
     expect(
       serializeTraceOverride({
         upstream_request_id_headers: ['Cf-Ray'],
-        skeleton_mode: 'all',
+        summary_mode: 'all',
       })
-    ).toBe('{"upstream_request_id_headers":["Cf-Ray"],"skeleton_mode":"all"}')
+    ).toBe('{"upstream_request_id_headers":["Cf-Ray"],"summary_mode":"all"}')
   })
 
   it('returns null for invalid JSON so the editor can offer a reset', () => {
     expect(parseTraceOverride('{bad')).toBeNull()
     expect(parseTraceOverride('')).toEqual({})
-    expect(parseTraceOverride('{"skeleton_mode":"sometimes"}')).toEqual({})
+    expect(parseTraceOverride('{"summary_mode":"sometimes"}')).toEqual({})
   })
 })
 

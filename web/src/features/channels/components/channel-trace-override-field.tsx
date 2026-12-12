@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-// TokenFunc 二开：渠道级调用追踪覆盖（上游请求 ID 头名、骨架档位）。留空 / 继承时不写入，沿用全局设置。
+// TokenFunc 二开：渠道级调用追踪覆盖（上游请求 ID 头名、请求结构摘要档位）。留空 / 继承时不写入，沿用全局设置。
 import { useTranslation } from 'react-i18next'
 
 import { TagInput } from '@/components/tag-input'
@@ -28,7 +28,7 @@ import {
   invalidHeaderNames,
   parseTraceOverride,
   serializeTraceOverride,
-  type SkeletonMode,
+  type SummaryMode,
 } from '@/lib/trace-setting'
 
 type ChannelTraceOverrideFieldProps = {
@@ -92,18 +92,20 @@ export function ChannelTraceOverrideField(
         </p>
       </div>
       <div className='grid gap-2'>
-        <Label htmlFor='channel-trace-skeleton'>{t('Request skeleton')}</Label>
+        <Label htmlFor='channel-trace-summary'>
+          {t('Request structure summary')}
+        </Label>
         <NativeSelect
-          id='channel-trace-skeleton'
+          id='channel-trace-summary'
           className='w-full'
           disabled={props.disabled}
-          value={override.skeleton_mode ?? ''}
+          value={override.summary_mode ?? ''}
           onChange={(event) =>
             props.onChange(
               serializeTraceOverride({
                 ...override,
-                skeleton_mode: (event.target.value || undefined) as
-                  | SkeletonMode
+                summary_mode: (event.target.value || undefined) as
+                  | SummaryMode
                   | undefined,
               })
             )
@@ -114,15 +116,13 @@ export function ChannelTraceOverrideField(
           </NativeSelectOption>
           <NativeSelectOption value='off'>{t('Off')}</NativeSelectOption>
           <NativeSelectOption value='errors'>
-            {t('Failed attempts only')}
+            {t('Failed only')}
           </NativeSelectOption>
-          <NativeSelectOption value='all'>
-            {t('All attempts')}
-          </NativeSelectOption>
+          <NativeSelectOption value='all'>{t('All')}</NativeSelectOption>
         </NativeSelect>
         <p className='text-muted-foreground text-xs'>
           {t(
-            'Turn on all attempts on a channel you are investigating to catch replies that succeed but look wrong'
+            'Set the channel you are investigating to All to catch replies that succeed but look wrong'
           )}
         </p>
       </div>

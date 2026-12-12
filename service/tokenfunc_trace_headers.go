@@ -8,39 +8,32 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
-	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/setting/trace_setting"
 
 	"github.com/gin-gonic/gin"
 )
 
-// 调用追踪 L1（TokenFunc 二开）：上游请求 ID 提取与头部元信息，写入日志 other.admin_info.trace（仅管理员可见）。
+// 调用追踪 L1（TokenFunc 二开）：上游请求 ID 提取（写 logs.upstream_request_id），以及写系统日志用的请求头快照。
+// 请求头不写调用日志：调用日志只放元信息与计费，头信息到 CLS 按 request_id 查。
 
-const (
-	ginKeyUpstreamTrace        = "tokenfunc_upstream_trace"
-	ginKeyUpstreamAttemptStart = "tokenfunc_upstream_attempt_start"
-)
+const ginKeyUpstreamAttemptStart = "tokenfunc_upstream_attempt_start"
 
 const (
 	// traceHeaderValueMax 单个头值记录上限，超出截断
-	traceHeaderValueMax = 200
-	// traceHeaderNamesMax 上游响应头名最多记录个数
-	traceHeaderNamesMax = 40
-	// traceAdminInfoMax admin_info.trace 序列化后上限，超出依次丢弃上游头名、上游头值
-	traceAdminInfoMax = 1024
-	// traceCredentialPresent 凭据类头只记「存在」
-	traceCredentialPresent = "present"
+	traceHeaderValueMax = 512
+	// traceHeadersPerGroupMax 每组头（下游请求 / 上游请求 / 上游响应）最多记录个数，按头名排序取前面的
+	traceHeadersPerGroupMax = 60
+	// traceHeadersMax 三组头序列化后的总上限：加上摘要（≤ 4KB）与元信息，整行不超过 CLS 单行 15000 字节
+	traceHeadersMax = 9000
+	// traceHeaderTrimmedValueMax 超出总上限时把每个头值压到这么长
+	traceHeaderTrimmedValueMax = 64
+	// traceMaskedValue 黑名单头（凭据等）只记头名，值固定写成这个
+	traceMaskedValue = "***"
 )
 
-// upstreamTrace 当前尝试从上游响应头里收集到的元信息
-type upstreamTrace struct {
-	headerNames []string
-	headers     map[string]string
-}
-
-// BeginUpstreamAttempt 每次发往上游前调用：尝试序号 +1、记录开始时间，并清掉上一次尝试遗留的
-// 上游请求 ID 与响应头信息，避免本次尝试没拿到响应（连接失败）时错误日志沿用上一次的值。
+// BeginUpstreamAttempt 每次发往上游前调用：调用序号 +1、记录开始时间，并清掉上一次调用遗留的上游请求 ID，
+// 避免本次调用没拿到响应（连接失败）时错误日志沿用上一次的值。
 func BeginUpstreamAttempt(c *gin.Context) {
 	if c == nil {
 		return
@@ -48,51 +41,19 @@ func BeginUpstreamAttempt(c *gin.Context) {
 	c.Set(ginKeyUpstreamAttempt, c.GetInt(ginKeyUpstreamAttempt)+1)
 	c.Set(ginKeyUpstreamAttemptStart, time.Now())
 	c.Set(common.UpstreamRequestIdKey, "")
-	c.Set(ginKeyUpstreamTrace, nil)
 }
 
 // CaptureUpstreamResponseTrace 收到上游响应时调用：按头名列表提取上游请求 ID（渠道覆盖优先于全局），
-// 按配置记录上游响应头名与白名单内的头值，并按骨架档位挂上统计响应形态的 tee。
+// 按开关挂上写系统日志的 tee（请求头 / 请求结构摘要），命中抓包任务时开始抓取。
 func CaptureUpstreamResponseTrace(c *gin.Context, info *relaycommon.RelayInfo, req *http.Request, resp *http.Response) {
 	if c == nil || resp == nil {
 		return
 	}
-	captureUpstreamHeaders(c, resp.Header)
-	attachSkeleton(c, info, req, resp)
-	captureAttempt(c, info, req, resp)
-}
-
-func captureUpstreamHeaders(c *gin.Context, header http.Header) {
-	if header == nil {
-		return
-	}
-	if id := ExtractUpstreamRequestID(c, header); id != "" {
+	if id := ExtractUpstreamRequestID(c, resp.Header); id != "" {
 		c.Set(common.UpstreamRequestIdKey, id)
 	}
-	setting := trace_setting.Current()
-	matcher := trace_setting.UpstreamResponseHeaderMatcher()
-	if !setting.RecordUpstreamHeaderNames && matcher.Empty() {
-		return
-	}
-	trace := &upstreamTrace{}
-	for name, values := range header {
-		lower := strings.ToLower(name)
-		if setting.RecordUpstreamHeaderNames {
-			trace.headerNames = append(trace.headerNames, lower)
-		}
-		if len(values) == 0 || !matcher.Match(name) {
-			continue
-		}
-		if trace.headers == nil {
-			trace.headers = make(map[string]string)
-		}
-		trace.headers[lower] = traceHeaderValue(name, values[0])
-	}
-	slices.Sort(trace.headerNames)
-	if len(trace.headerNames) > traceHeaderNamesMax {
-		trace.headerNames = trace.headerNames[:traceHeaderNamesMax]
-	}
-	c.Set(ginKeyUpstreamTrace, trace)
+	attachSummary(c, info, req, resp)
+	captureAttempt(c, info, req, resp)
 }
 
 // ExtractUpstreamRequestID 按头名列表取第一个非空的上游请求 ID，截断到 logs.upstream_request_id 的列宽。
@@ -114,59 +75,72 @@ func ExtractUpstreamRequestID(c *gin.Context, header http.Header) string {
 	return ""
 }
 
-// AppendTraceAdminInfo 把下游请求头（白名单 + 凭据存在性）与当前尝试的上游响应头信息写进 admin_info.trace。
-func AppendTraceAdminInfo(c *gin.Context, other *model.LogOther) {
-	if c == nil || other == nil {
-		return
-	}
-	trace := map[string]any{}
-	if c.Request != nil {
-		matcher := trace_setting.RequestHeaderMatcher()
-		requestHeaders := map[string]string{}
-		for name, values := range c.Request.Header {
-			if len(values) == 0 {
-				continue
-			}
-			lower := strings.ToLower(name)
-			switch {
-			case trace_setting.IsCredentialHeader(name):
-				requestHeaders[lower] = traceCredentialPresent
-			case matcher.Match(name):
-				requestHeaders[lower] = truncateUTF8(values[0], traceHeaderValueMax)
-			}
-		}
-		if len(requestHeaders) > 0 {
-			trace["req_headers"] = requestHeaders
+// snapshotTraceHeaders 复制一组头写日志用：头名小写、多值用 ", " 拼接；黑名单头只记名（值 ***），
+// 其余截断并擦掉渠道密钥原文（header_override 可能用自定义头名带密钥）。按头名排序，最多 traceHeadersPerGroupMax 个。
+func snapshotTraceHeaders(header http.Header, secrets []string) map[string]string {
+	names := make([]string, 0, len(header))
+	for name, values := range header {
+		if len(values) > 0 {
+			names = append(names, name)
 		}
 	}
-	if value, ok := c.Get(ginKeyUpstreamTrace); ok {
-		if upstream, _ := value.(*upstreamTrace); upstream != nil {
-			if len(upstream.headerNames) > 0 {
-				trace["up_header_names"] = upstream.headerNames
-			}
-			if len(upstream.headers) > 0 {
-				trace["up_headers"] = upstream.headers
-			}
+	if len(names) == 0 {
+		return nil
+	}
+	slices.Sort(names)
+	if len(names) > traceHeadersPerGroupMax {
+		names = names[:traceHeadersPerGroupMax]
+	}
+	out := make(map[string]string, len(names))
+	for _, name := range names {
+		value := traceHeaderValue(name, strings.Join(header[name], ", "))
+		if len(secrets) > 0 && value != traceMaskedValue {
+			value = scrubSecrets(value, secrets)
 		}
+		out[strings.ToLower(name)] = value
 	}
-	// 超出上限时按排查价值从低到高丢弃：上游头名（可再观测）→ 上游头值
-	for _, key := range []string{"up_header_names", "up_headers"} {
-		if encoded, err := common.Marshal(trace); err == nil && len(encoded) <= traceAdminInfoMax {
-			break
-		}
-		delete(trace, key)
-	}
-	if len(trace) > 0 {
-		other.SetAdmin("trace", trace)
-	}
+	return out
 }
 
-// traceHeaderValue 凭据类头只记「存在」，其余截断
+// traceHeaderValue 黑名单头（内置凭据规则 + 管理员追加）只记 ***，其余截断
 func traceHeaderValue(name, value string) string {
-	if trace_setting.IsCredentialHeader(name) {
-		return traceCredentialPresent
+	if trace_setting.IsDeniedHeader(name) {
+		return traceMaskedValue
 	}
 	return truncateUTF8(value, traceHeaderValueMax)
+}
+
+// fitTraceHeaders 去掉空组并保证序列化后不超过 traceHeadersMax：先把每个头值压短，仍超出时依次丢掉
+// 上游响应头（手动 curl 可复现）、下游请求头，最后只剩上游请求头。
+func fitTraceHeaders(groups map[string]map[string]string) map[string]map[string]string {
+	out := make(map[string]map[string]string, len(groups))
+	for key, group := range groups {
+		if len(group) > 0 {
+			out[key] = group
+		}
+	}
+	if len(out) == 0 || traceHeadersSize(out) <= traceHeadersMax {
+		return out
+	}
+	for _, group := range out {
+		for name, value := range group {
+			if len(value) > traceHeaderTrimmedValueMax {
+				group[name] = truncateUTF8(value, traceHeaderTrimmedValueMax) + "…"
+			}
+		}
+	}
+	for _, key := range []string{"up_resp", "down_req"} {
+		if traceHeadersSize(out) <= traceHeadersMax {
+			break
+		}
+		delete(out, key)
+	}
+	return out
+}
+
+func traceHeadersSize(groups map[string]map[string]string) int {
+	encoded, _ := common.Marshal(groups)
+	return len(encoded)
 }
 
 // truncateUTF8 按字节截断且不切断多字节字符

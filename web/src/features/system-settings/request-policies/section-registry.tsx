@@ -51,7 +51,7 @@ const POLICY_SECTIONS = [
       <ResponseHeadersSection defaultValues={settings} />
     ),
   },
-  // TokenFunc 二开：上下游调用追踪（头部元信息、请求骨架、抓包任务）
+  // TokenFunc 二开：上下游调用追踪（请求头、请求结构摘要、抓包任务）
   {
     id: 'trace',
     titleKey: 'Diagnostics and tracing',

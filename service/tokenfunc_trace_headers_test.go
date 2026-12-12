@@ -8,7 +8,6 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
-	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/trace_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -33,9 +32,9 @@ func resetTraceSetting(t *testing.T) *trace_setting.TraceSetting {
 	original := *setting
 	t.Cleanup(func() { *setting = original })
 	setting.UpstreamRequestIDHeaders = strings.Join(trace_setting.DefaultUpstreamRequestIDHeaders, "\n")
-	setting.RequestHeaderAllowlist = strings.Join(trace_setting.DefaultRequestHeaderAllowlist, "\n")
-	setting.UpstreamResponseHeaderAllowlist = ""
-	setting.RecordUpstreamHeaderNames = true
+	setting.RecordHeaders = true
+	setting.HeaderDenylist = ""
+	setting.SummaryMode = trace_setting.SummaryModeErrors
 	return setting
 }
 
@@ -86,68 +85,96 @@ func TestExtractUpstreamRequestID(t *testing.T) {
 	}
 }
 
-func TestTraceAdminInfoRecordsHeaderMetadata(t *testing.T) {
-	setting := resetTraceSetting(t)
-	setting.UpstreamResponseHeaderAllowlist = "X-Ratelimit-*\nSet-Cookie"
+// 新一次上游调用开始时清掉上一次的上游请求 ID：本次连接失败时错误日志不能沿用旧值
+func TestBeginUpstreamAttemptResetsUpstreamID(t *testing.T) {
+	resetTraceSetting(t)
 	c := newTraceTestContext(t, nil)
-	c.Request.Header.Set("User-Agent", "claude-cli/2.1.0")
-	c.Request.Header.Set("Anthropic-Beta", "claude-code-20250219")
-	c.Request.Header.Set("X-Stainless-Os", "MacOS")
-	c.Request.Header.Set("X-Api-Key", "sk-secret")
-	c.Request.Header.Set("X-Custom-Secret", "vendor-secret-value")
-	c.Request.Header.Set("X-Custom-Note", "not-allowlisted")
-
-	// 第一次尝试拿到上游 ID 后，第二次尝试连接失败：不能沿用上一次的值
-	upstream := http.Header{}
-	upstream.Set("X-Oneapi-Request-Id", "vendor-1")
-	captureUpstreamHeaders(c, upstream)
-	require.Equal(t, "vendor-1", c.GetString(common.UpstreamRequestIdKey))
+	c.Set(common.UpstreamRequestIdKey, "vendor-1")
 	BeginUpstreamAttempt(c)
 	assert.Empty(t, c.GetString(common.UpstreamRequestIdKey))
+	assert.Equal(t, 1, c.GetInt(ginKeyUpstreamAttempt))
+}
 
-	upstream = http.Header{}
-	upstream.Set("Content-Type", "text/event-stream")
-	upstream.Set("X-Oneapi-Request-Id", "vendor-2")
-	upstream.Set("X-Ratelimit-Remaining", "99")
-	upstream.Set("Set-Cookie", "session=abc")
-	captureUpstreamHeaders(c, upstream)
+// 头快照：内置凭据规则与追加黑名单只记头名（值 ***），渠道密钥出现在其他头值里也被擦掉
+func TestSnapshotTraceHeadersMasksDeniedAndChannelSecret(t *testing.T) {
+	setting := resetTraceSetting(t)
+	setting.HeaderDenylist = "X-Internal-*\nX-Customer-Phone"
+	header := http.Header{}
+	header.Set("User-Agent", "claude-cli/2.1.0")
+	header.Set("X-Api-Key", "sk-client-secret")
+	header.Set("Authorization", "Bearer sk-channel-secret-1234567890")
+	header.Set("X-Custom-Secret", "vendor-secret-value")
+	header.Set("X-Internal-Route", "pool-a")
+	header.Set("X-Customer-Phone", "13800000000")
+	header.Set("X-Forward-Note", "via sk-channel-secret-1234567890")
+	header.Set("X-Ratelimit-Remaining-Tokens", "99")
+	header.Add("Accept", "text/event-stream")
+	header.Add("Accept", "application/json")
 
-	other := model.NewLogOther()
-	AppendTraceAdminInfo(c, other)
-	adminInfo, ok := other.Snapshot()["admin_info"].(map[string]any)
-	require.True(t, ok)
-	trace, ok := adminInfo["trace"].(map[string]any)
-	require.True(t, ok)
-
+	got := snapshotTraceHeaders(header, appendChannelSecrets(nil, "sk-channel-secret-1234567890"))
 	assert.Equal(t, map[string]string{
-		"user-agent":     "claude-cli/2.1.0",
-		"anthropic-beta": "claude-code-20250219",
-		"x-stainless-os": "MacOS",
-		"x-api-key":      "present",
-		// 头名含 secret / token / key 等关键词即按凭据处理，只记存在；不在白名单的普通头不记
-		"x-custom-secret": "present",
-	}, trace["req_headers"])
-	assert.Equal(t, []string{"content-type", "set-cookie", "x-oneapi-request-id", "x-ratelimit-remaining"}, trace["up_header_names"])
-	assert.Equal(t, map[string]string{"x-ratelimit-remaining": "99", "set-cookie": "present"}, trace["up_headers"])
-	assert.Equal(t, "vendor-2", c.GetString(common.UpstreamRequestIdKey))
+		"user-agent":       "claude-cli/2.1.0",
+		"x-api-key":        "***",
+		"authorization":    "***",
+		"x-custom-secret":  "***",
+		"x-internal-route": "***",
+		"x-customer-phone": "***",
+		"x-forward-note":   "via ***",
+		// 限流头含 token 字样但不是凭据，保留值
+		"x-ratelimit-remaining-tokens": "99",
+		"accept":                       "text/event-stream, application/json",
+	}, got)
+	assert.Nil(t, snapshotTraceHeaders(http.Header{}, nil))
+}
+
+// 头快照上限：单值截断、每组限个数；三组总量超限时压短头值，仍超限再依次丢上游响应头、下游请求头
+func TestFitTraceHeadersBounds(t *testing.T) {
+	resetTraceSetting(t)
+	header := http.Header{}
+	for i := range traceHeadersPerGroupMax + 10 {
+		header.Set("X-H-"+strings.Repeat("a", 3)+string(rune('a'+i%26))+strings.Repeat("b", i), strings.Repeat("v", 2000))
+	}
+	group := snapshotTraceHeaders(header, nil)
+	require.Len(t, group, traceHeadersPerGroupMax)
+	for _, value := range group {
+		assert.LessOrEqual(t, len(value), traceHeaderValueMax)
+	}
+
+	fitted := fitTraceHeaders(map[string]map[string]string{
+		"down_req": cloneStringMap(group), "up_req": cloneStringMap(group), "up_resp": cloneStringMap(group), "empty": {},
+	})
+	assert.LessOrEqual(t, traceHeadersSize(fitted), traceHeadersMax)
+	assert.Contains(t, fitted, "up_req", "what we sent upstream is kept last")
+	assert.NotContains(t, fitted, "empty")
+	assert.NotContains(t, fitted, "up_resp", "upstream response headers are dropped first")
+
+	small := fitTraceHeaders(map[string]map[string]string{"down_req": {"user-agent": "ua"}, "up_resp": nil})
+	assert.Equal(t, map[string]map[string]string{"down_req": {"user-agent": "ua"}}, small)
+}
+
+func cloneStringMap(in map[string]string) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
 }
 
 func TestTraceSettingValidation(t *testing.T) {
 	valid := map[string]string{
-		trace_setting.OptionKeyUpstreamRequestIDHeaders:        "X-Oneapi-Request-Id\nX-Request-Id",
-		trace_setting.OptionKeyRequestHeaderAllowlist:          "User-Agent, X-Stainless-*",
-		trace_setting.OptionKeyUpstreamResponseHeaderAllowlist: "",
-		trace_setting.OptionKeyRecordUpstreamHeaderNames:       "true",
-		trace_setting.OptionKeySkeletonMode:                    "errors",
+		trace_setting.OptionKeyUpstreamRequestIDHeaders: "X-Oneapi-Request-Id\nX-Request-Id",
+		trace_setting.OptionKeyRecordHeaders:            "true",
+		trace_setting.OptionKeyHeaderDenylist:           "X-Internal-*, X-Customer-Phone",
+		trace_setting.OptionKeySummaryMode:              "errors",
 	}
 	require.NoError(t, trace_setting.ValidateOptions(valid))
 
 	cases := map[string]map[string]string{
 		"wildcard not allowed in id headers": {trace_setting.OptionKeyUpstreamRequestIDHeaders: "X-*"},
-		"invalid header characters":          {trace_setting.OptionKeyRequestHeaderAllowlist: "User Agent"},
-		"bare wildcard":                      {trace_setting.OptionKeyUpstreamResponseHeaderAllowlist: "*"},
-		"invalid boolean":                    {trace_setting.OptionKeyRecordUpstreamHeaderNames: "yes"},
-		"invalid skeleton mode":              {trace_setting.OptionKeySkeletonMode: "sometimes"},
+		"invalid denylist characters":        {trace_setting.OptionKeyHeaderDenylist: "User Agent"},
+		"bare wildcard":                      {trace_setting.OptionKeyHeaderDenylist: "*"},
+		"invalid boolean":                    {trace_setting.OptionKeyRecordHeaders: "yes"},
+		"invalid summary mode":               {trace_setting.OptionKeySummaryMode: "sometimes"},
 	}
 	for name, patch := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -170,17 +197,21 @@ func TestTraceSettingValidation(t *testing.T) {
 	assert.Nil(t, override)
 	_, err = trace_setting.ParseTraceOverride(`{"upstream_request_id_headers":["bad header"]}`)
 	assert.Error(t, err)
-	_, err = trace_setting.ParseTraceOverride(`{"skeleton_mode":"sometimes"}`)
+	_, err = trace_setting.ParseTraceOverride(`{"summary_mode":"sometimes"}`)
 	assert.Error(t, err)
 
-	// 凭据判断：精确名单 + 关键词，限流头（含 token 字样）豁免
+	// 内置凭据判断：精确名单 + 关键词，限流头（含 token 字样）豁免；内置规则不受追加黑名单影响
 	for name, want := range map[string]bool{
 		"Authorization":                        true,
 		"Ocp-Apim-Subscription-Key":            true,
 		"X-Auth-Token":                         true,
 		"X-Ratelimit-Remaining-Tokens":         false,
 		"Anthropic-Ratelimit-Tokens-Remaining": false,
-		"User-Agent":                           false,
+		// 请求 ID 头：网关自己的头名里有 token 字样，不能被打码
+		common.RequestIdKey:      false,
+		"X-Token-Trace-Id":       false,
+		"X-Token-Request-Secret": true,
+		"User-Agent":             false,
 	} {
 		assert.Equal(t, want, trace_setting.IsCredentialHeader(name), name)
 	}

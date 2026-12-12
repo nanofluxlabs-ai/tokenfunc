@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-// TokenFunc 二开：请求策略页「诊断与追踪」分区：头部元信息（L1）、请求骨架（L2）、抓包任务（L3）
+// TokenFunc 二开：请求策略页「诊断与追踪」分区：请求头记录与请求结构摘要（每次上游调用一行系统日志）、抓包任务（L3）
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -30,12 +30,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { getChannels } from '@/features/channels/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
-  DEFAULT_REQUEST_HEADER_ALLOWLIST,
   type DebugCapture,
   invalidHeaderNames,
   normalizeHeaderList,
-  SKELETON_MODES,
-  type SkeletonMode,
+  SUMMARY_MODES,
+  type SummaryMode,
   TRACE_OPTION_KEYS,
 } from '@/lib/trace-setting'
 import { useAuthStore } from '@/stores/auth-store'
@@ -71,46 +70,48 @@ export function TraceSection() {
   return <TraceEditor config={query.data} />
 }
 
-type HeaderValues = {
-  requestHeaderAllowlist: string
-  upstreamResponseHeaderAllowlist: string
-  recordUpstreamHeaderNames: boolean
-  skeletonMode: SkeletonMode
+type TraceValues = {
+  recordHeaders: boolean
+  headerDenylist: string
+  summaryMode: SummaryMode
 }
 
-function headerValues(options: Record<string, string>): HeaderValues {
-  const mode = options[TRACE_OPTION_KEYS.skeletonMode]
+function traceValues(options: Record<string, string>): TraceValues {
+  const mode = options[TRACE_OPTION_KEYS.summaryMode]
   return {
-    requestHeaderAllowlist:
-      options[TRACE_OPTION_KEYS.requestHeaderAllowlist] ?? '',
-    upstreamResponseHeaderAllowlist:
-      options[TRACE_OPTION_KEYS.upstreamResponseHeaderAllowlist] ?? '',
-    recordUpstreamHeaderNames:
-      options[TRACE_OPTION_KEYS.recordUpstreamHeaderNames] !== 'false',
-    skeletonMode: (SKELETON_MODES as readonly string[]).includes(mode ?? '')
-      ? (mode as SkeletonMode)
+    recordHeaders: options[TRACE_OPTION_KEYS.recordHeaders] !== 'false',
+    headerDenylist: options[TRACE_OPTION_KEYS.headerDenylist] ?? '',
+    summaryMode: (SUMMARY_MODES as readonly string[]).includes(mode ?? '')
+      ? (mode as SummaryMode)
       : 'errors',
   }
 }
 
-function skeletonModeLabel(t: (key: string) => string, mode: SkeletonMode) {
+function summaryModeLabel(t: (key: string) => string, mode: SummaryMode) {
   if (mode === 'off') return t('Off')
-  if (mode === 'all') return t('All attempts')
-  return t('Failed attempts only')
+  if (mode === 'all') return t('All')
+  return t('Failed only')
 }
 
-function skeletonModeDescription(
-  t: (key: string) => string,
-  mode: SkeletonMode
-) {
-  if (mode === 'off') return t('Record no skeleton')
+function summaryModeDescription(t: (key: string) => string, mode: SummaryMode) {
+  if (mode === 'off') return t('Record no summary')
   if (mode === 'all') {
     return t(
-      'Also catches replies that succeed but look wrong, such as truncated output'
+      'Every upstream call. Needed for replies that succeed but look wrong, such as truncated output'
     )
   }
-  return t('Upstream status 400 and above or connection failures')
+  return t(
+    'Upstream status 400 and above or connection failures. Replies that return 200 but look wrong are not recorded'
+  )
 }
+
+// 请求结构摘要示例（老曾 stop 截断案例）：down 客户端请求、up 转换后发给上游的请求、resp 上游响应。
+// 这是日志里 summary 字段的实际样子，不翻译
+const SUMMARY_EXAMPLE = `{
+  "down": {"protocol":"claude","model":"glm-5.3","max_tokens":2048,"stop_sequences":"array[1]","messages":"2: system[text] user[text]","chars":1832},
+  "up":   {"protocol":"openai","model":"glm-5.3","max_tokens":2048,"stop":"array[1]","messages":"2: system[text] user[text]","chars":1832},
+  "resp": {"status":200,"finish":"stop","reasoning":57,"text":"absent","usage":{"prompt_tokens":20,"completion_tokens":13}}
+}`
 
 /** 每 30 秒刷新一次「当前时间」，用于剩余时间与过期判断；保存后调用 refresh 立即更新 */
 function useNowSeconds() {
@@ -132,10 +133,10 @@ function TraceEditor(props: { config: PolicyConfig }) {
   const currentUserId = useAuthStore((s) => s.auth.user?.id ?? 0)
   const [nowSeconds, refreshNow] = useNowSeconds()
   const defaults = useMemo(
-    () => headerValues(props.config.options),
+    () => traceValues(props.config.options),
     [props.config.options]
   )
-  const [values, setValues] = useState<HeaderValues>(defaults)
+  const [values, setValues] = useState<TraceValues>(defaults)
   useEffect(() => setValues(defaults), [defaults])
 
   const progressQuery = useQuery({
@@ -157,28 +158,19 @@ function TraceEditor(props: { config: PolicyConfig }) {
     [channelsQuery.data]
   )
 
-  const requestInvalid = invalidHeaderNames(values.requestHeaderAllowlist, true)
-  const responseInvalid = invalidHeaderNames(
-    values.upstreamResponseHeaderAllowlist,
-    true
-  )
+  const denylistInvalid = invalidHeaderNames(values.headerDenylist, true)
 
   const save = async () => {
-    if (requestInvalid.length > 0 || responseInvalid.length > 0) {
+    if (denylistInvalid.length > 0) {
       toast.error(t('Correct the invalid settings before saving.'))
       return
     }
     const next: Record<string, string> = {
-      [TRACE_OPTION_KEYS.requestHeaderAllowlist]: normalizeHeaderList(
-        values.requestHeaderAllowlist
+      [TRACE_OPTION_KEYS.recordHeaders]: String(values.recordHeaders),
+      [TRACE_OPTION_KEYS.headerDenylist]: normalizeHeaderList(
+        values.headerDenylist
       ),
-      [TRACE_OPTION_KEYS.upstreamResponseHeaderAllowlist]: normalizeHeaderList(
-        values.upstreamResponseHeaderAllowlist
-      ),
-      [TRACE_OPTION_KEYS.recordUpstreamHeaderNames]: String(
-        values.recordUpstreamHeaderNames
-      ),
-      [TRACE_OPTION_KEYS.skeletonMode]: values.skeletonMode,
+      [TRACE_OPTION_KEYS.summaryMode]: values.summaryMode,
     }
     const delta = Object.fromEntries(
       Object.entries(next).filter(
@@ -225,128 +217,122 @@ function TraceEditor(props: { config: PolicyConfig }) {
       />
       <div className='min-w-0 space-y-4'>
         <SettingsCard
-          title={t('Headers recorded in usage logs')}
+          title={t('Request and response headers')}
           description={t(
-            'Each usage log records the names and values of the headers listed below, visible to admins only, to help investigate issues. Credentials such as Authorization and API keys are only recorded as present, never their values. Request and response bodies are not recorded here; use capture tasks below when needed.'
+            'For every upstream call, writes the downstream request headers, the upstream request headers and the upstream response headers to system logs (CLS); look them up by request ID. They are not written to usage logs.'
           )}
           className='shadow-none'
         >
           <div className='grid gap-4'>
+            <SettingsSwitchField
+              controlId='trace-record-headers'
+              checked={values.recordHeaders}
+              onCheckedChange={(checked) =>
+                setValues((current) => ({ ...current, recordHeaders: checked }))
+              }
+              label={t('Record request and response headers')}
+              description={t(
+                'Off stops recording headers. The upstream request ID is still recorded in usage logs.'
+              )}
+            />
             <div className='grid gap-2'>
-              <Label htmlFor='trace-request-headers'>
-                {t('Downstream request headers (name and value)')}
+              <Label htmlFor='trace-header-denylist'>
+                {t('Header denylist')}
               </Label>
               <Textarea
-                id='trace-request-headers'
-                rows={5}
-                spellCheck={false}
-                className='font-mono text-xs'
-                placeholder={DEFAULT_REQUEST_HEADER_ALLOWLIST}
-                value={values.requestHeaderAllowlist}
-                aria-invalid={requestInvalid.length > 0}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    requestHeaderAllowlist: event.target.value,
-                  }))
-                }
-              />
-              <p className='text-muted-foreground text-xs'>
-                {requestInvalid.length > 0
-                  ? t('Invalid header name: {{names}}', {
-                      names: requestInvalid.join(', '),
-                    })
-                  : t(
-                      'One header name per line; a trailing * matches a prefix, for example X-Stainless-*'
-                    )}
-              </p>
-            </div>
-            <div className='grid gap-2'>
-              <Label htmlFor='trace-response-headers'>
-                {t('Upstream response headers (name and value)')}
-              </Label>
-              <Textarea
-                id='trace-response-headers'
+                id='trace-header-denylist'
                 rows={3}
                 spellCheck={false}
                 className='font-mono text-xs'
-                placeholder='X-Ratelimit-*'
-                value={values.upstreamResponseHeaderAllowlist}
-                aria-invalid={responseInvalid.length > 0}
+                placeholder='X-Internal-*'
+                value={values.headerDenylist}
+                aria-invalid={denylistInvalid.length > 0}
                 onChange={(event) =>
                   setValues((current) => ({
                     ...current,
-                    upstreamResponseHeaderAllowlist: event.target.value,
+                    headerDenylist: event.target.value,
                   }))
                 }
               />
-              {responseInvalid.length > 0 && (
-                <p className='text-destructive text-xs'>
-                  {t('Invalid header name: {{names}}', {
-                    names: responseInvalid.join(', '),
-                  })}
-                </p>
-              )}
+              <p
+                className={
+                  denylistInvalid.length > 0
+                    ? 'text-destructive text-xs'
+                    : 'text-muted-foreground text-xs'
+                }
+              >
+                {denylistInvalid.length > 0
+                  ? t('Invalid header name: {{names}}', {
+                      names: denylistInvalid.join(', '),
+                    })
+                  : t(
+                      'Headers on the denylist are recorded by name only, with the value written as ***. Credentials such as Authorization, X-Api-Key, Cookie and any header whose name contains auth, token, key or secret (except rate-limit and request ID headers) are always on the denylist and cannot be removed. Add more here, one per line; a trailing * matches a prefix.'
+                    )}
+              </p>
             </div>
-            <SettingsSwitchField
-              controlId='trace-record-header-names'
-              checked={values.recordUpstreamHeaderNames}
-              onCheckedChange={(checked) =>
-                setValues((current) => ({
-                  ...current,
-                  recordUpstreamHeaderNames: checked,
-                }))
-              }
-              label={t('Record all upstream response header names')}
-              description={t(
-                'Names only, without values. Use them to find which header carries the upstream request ID.'
-              )}
-            />
           </div>
         </SettingsCard>
 
         <SettingsCard
-          title={t('Request skeleton')}
+          title={t('Request structure summary')}
           description={t(
-            'For each upstream attempt, writes the shape of the client request, the upstream request and the upstream response to system logs (CLS): parameters, message roles and block types, lengths, finish reason and usage. No content is recorded. Channels can override the mode.'
+            'For every upstream call, records the structure of the client request (down), the request sent upstream (up) and the upstream response (resp): parameters, message roles and block types, lengths, finish reason and usage. No content is recorded. Written to the same system log line as the headers. Channels can override the mode.'
           )}
           className='shadow-none'
         >
-          <RadioGroup
-            aria-label={t('Request skeleton')}
-            value={values.skeletonMode}
-            onValueChange={(value) =>
-              setValues((current) => ({
-                ...current,
-                skeletonMode: value as SkeletonMode,
-              }))
-            }
-            className='gap-2 sm:grid-cols-3'
-          >
-            {SKELETON_MODES.map((mode) => (
-              <div key={mode} className='rounded-lg border'>
-                <Label
-                  htmlFor={`trace-skeleton-${mode}`}
-                  className='hover:bg-muted/30 flex h-full cursor-pointer items-start gap-3 rounded-lg px-4 py-3 font-normal'
-                >
-                  <RadioGroupItem
-                    id={`trace-skeleton-${mode}`}
-                    value={mode}
-                    aria-describedby={`trace-skeleton-${mode}-description`}
-                  />
-                  <span className='flex min-w-0 flex-col gap-1'>
-                    <span>{skeletonModeLabel(t, mode)}</span>
-                    <span
-                      id={`trace-skeleton-${mode}-description`}
-                      className='text-muted-foreground text-xs'
-                    >
-                      {skeletonModeDescription(t, mode)}
+          <div className='grid gap-4'>
+            <RadioGroup
+              aria-label={t('Request structure summary')}
+              value={values.summaryMode}
+              onValueChange={(value) =>
+                setValues((current) => ({
+                  ...current,
+                  summaryMode: value as SummaryMode,
+                }))
+              }
+              className='gap-2 sm:grid-cols-3'
+            >
+              {SUMMARY_MODES.map((mode) => (
+                <div key={mode} className='rounded-lg border'>
+                  <Label
+                    htmlFor={`trace-summary-${mode}`}
+                    className='hover:bg-muted/30 flex h-full cursor-pointer items-start gap-3 rounded-lg px-4 py-3 font-normal'
+                  >
+                    <RadioGroupItem
+                      id={`trace-summary-${mode}`}
+                      value={mode}
+                      aria-describedby={`trace-summary-${mode}-description`}
+                    />
+                    <span className='flex min-w-0 flex-col gap-1'>
+                      <span>{summaryModeLabel(t, mode)}</span>
+                      <span
+                        id={`trace-summary-${mode}-description`}
+                        className='text-muted-foreground text-xs'
+                      >
+                        {summaryModeDescription(t, mode)}
+                      </span>
                     </span>
-                  </span>
-                </Label>
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+            {/* 示例默认折叠、弱化展示：主角是档位选择，示例只帮助理解日志长什么样 */}
+            <details className='text-muted-foreground text-xs'>
+              <summary className='hover:text-foreground w-fit cursor-pointer select-none'>
+                {t('View a log example')}
+              </summary>
+              <div className='mt-2 grid gap-2'>
+                <pre className='bg-muted/30 overflow-x-auto rounded-md p-3 font-mono text-[11px] leading-relaxed'>
+                  {SUMMARY_EXAMPLE}
+                </pre>
+                <p>
+                  {t(
+                    'This example shows the client sent one stop sequence and it reached upstream as an array; the reply has 57 characters of reasoning and no text, finishing with stop. That points to the upstream ending the reply early.'
+                  )}
+                </p>
               </div>
-            ))}
-          </RadioGroup>
+            </details>
+          </div>
         </SettingsCard>
 
         <SettingsCard

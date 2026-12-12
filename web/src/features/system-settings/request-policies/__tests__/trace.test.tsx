@@ -43,10 +43,9 @@ let currentOptions: Record<string, string>
 
 function baseOptions(): Record<string, string> {
   return {
-    'trace_setting.request_header_allowlist': 'User-Agent',
-    'trace_setting.upstream_response_header_allowlist': '',
-    'trace_setting.record_upstream_header_names': 'true',
-    'trace_setting.skeleton_mode': 'errors',
+    'trace_setting.record_headers': 'true',
+    'trace_setting.header_denylist': '',
+    'trace_setting.summary_mode': 'errors',
     [CAPTURES_KEY]: JSON.stringify([
       {
         id: 'cap-user',
@@ -206,13 +205,39 @@ it('invalid JSON blocks switching back to the visual editor and saving', async (
   expect(api.patch).not.toHaveBeenCalled()
 })
 
-it('saving the skeleton mode writes only that option', async () => {
+it('saving the summary mode writes only that option', async () => {
   await show()
-  await userEvent.click(screen.getByRole('radio', { name: /All attempts/ }))
+  await userEvent.click(screen.getByRole('radio', { name: /^All/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
   await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
   expect(lastPatch()).toEqual({
-    options: { 'trace_setting.skeleton_mode': 'all' },
+    options: { 'trace_setting.summary_mode': 'all' },
+  })
+})
+
+it('turning headers off and adding a denylist saves both; invalid names block saving', async () => {
+  await show()
+  await userEvent.click(
+    screen.getByRole('switch', { name: 'Record request and response headers' })
+  )
+  const denylist = screen.getByRole('textbox', { name: 'Header denylist' })
+  await userEvent.type(denylist, 'X Bad')
+  expect(denylist).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  expect(api.patch).not.toHaveBeenCalled()
+
+  await userEvent.clear(denylist)
+  await userEvent.type(
+    denylist,
+    'X-Internal-*{Enter}x-internal-*{Enter}X-Phone'
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+  expect(lastPatch()).toEqual({
+    options: {
+      'trace_setting.record_headers': 'false',
+      'trace_setting.header_denylist': 'X-Internal-*\nX-Phone',
+    },
   })
 })
 

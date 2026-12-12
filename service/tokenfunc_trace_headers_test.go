@@ -192,6 +192,18 @@ func TestFitUpstreamRequestLine(t *testing.T) {
 	// summary 是嵌套对象，不是转义后的字符串
 	assert.Contains(t, string(encoded), `"summary":{"resp":{"status":200}}`)
 
+	// 只有上下游请求头、没有上游响应头（连接失败）时，删完不留空的 headers:{}
+	noResp := map[string]any{
+		"request_id":   "rid",
+		"upstream_url": "https://vendor.example/" + strings.Repeat("p", 10000),
+		"headers": map[string]map[string]string{
+			"down_req": cloneStringMap(big), "up_req": cloneStringMap(big),
+		},
+	}
+	fitUpstreamRequestLine(noResp)
+	assert.NotContains(t, noResp, "headers")
+	assert.Equal(t, true, noResp["line_trimmed"])
+
 	untouched := map[string]any{"request_id": "rid"}
 	fitUpstreamRequestLine(untouched)
 	assert.NotContains(t, untouched, "line_trimmed")

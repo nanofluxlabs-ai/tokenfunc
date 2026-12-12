@@ -691,6 +691,11 @@ func fitUpstreamRequestLine(fields map[string]any) {
 		}
 		delete(headers, key)
 		fields["line_trimmed"] = true
+		if len(headers) == 0 {
+			// 上游响应头原本为空时不留空的 headers:{}
+			delete(fields, "headers")
+			headers = nil
+		}
 		if size() <= upstreamRequestLineMax {
 			return
 		}

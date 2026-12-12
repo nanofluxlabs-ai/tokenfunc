@@ -1602,6 +1602,7 @@
     "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Model owner alias for channel type {{key}} must be 1-64 characters without spaces",
     "Updated pricing of {{count}} models": "Updated pricing of {{count}} models",
     "Updated group settings: {{keys}}": "Updated group settings: {{keys}}",
+    "Updated request policy: {{keys}}": "Updated request policy: {{keys}}",
     "Updated channel group pricing of user group {{user_group}}": "Updated channel group pricing of user group {{user_group}}",
     "Created user group {{label}} ({{key}})": "Created user group {{label}} ({{key}})",
     "Updated user group {{label}} ({{key}})": "Updated user group {{label}} ({{key}})",

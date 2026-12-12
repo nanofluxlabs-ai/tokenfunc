@@ -1602,6 +1602,7 @@
     "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "チャネルタイプ {{key}} のエイリアスはスペースを含まない 1〜64 文字である必要があります",
     "Updated pricing of {{count}} models": "{{count}} 件のモデルの価格を更新しました",
     "Updated group settings: {{keys}}": "グループ設定を更新しました：{{keys}}",
+    "Updated request policy: {{keys}}": "リクエストポリシーを更新しました：{{keys}}",
     "Updated channel group pricing of user group {{user_group}}": "ユーザーグループ {{user_group}} のチャネルグループ価格を更新しました",
     "Created user group {{label}} ({{key}})": "ユーザーグループ {{label}}（{{key}}）を作成しました",
     "Updated user group {{label}} ({{key}})": "ユーザーグループ {{label}}（{{key}}）を更新しました",

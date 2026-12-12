@@ -1602,6 +1602,7 @@
     "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "渠道类型 {{key}} 的对外名必须是 1-64 个不含空格的字符",
     "Updated pricing of {{count}} models": "修改 {{count}} 个模型的定价",
     "Updated group settings: {{keys}}": "修改分组设置：{{keys}}",
+    "Updated request policy: {{keys}}": "修改请求策略：{{keys}}",
     "Updated channel group pricing of user group {{user_group}}": "修改用户分组 {{user_group}} 的渠道分组定价",
     "Created user group {{label}} ({{key}})": "新建用户分组 {{label}}（{{key}}）",
     "Updated user group {{label}} ({{key}})": "修改用户分组 {{label}}（{{key}}）",

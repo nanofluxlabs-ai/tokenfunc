@@ -1602,6 +1602,7 @@
     "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Bí danh cho loại kênh {{key}} phải từ 1-64 ký tự và không chứa khoảng trắng",
     "Updated pricing of {{count}} models": "Đã cập nhật giá của {{count}} mô hình",
     "Updated group settings: {{keys}}": "Đã cập nhật cài đặt nhóm: {{keys}}",
+    "Updated request policy: {{keys}}": "Đã cập nhật chính sách yêu cầu: {{keys}}",
     "Updated channel group pricing of user group {{user_group}}": "Đã cập nhật giá nhóm kênh của nhóm người dùng {{user_group}}",
     "Created user group {{label}} ({{key}})": "Đã tạo nhóm người dùng {{label}} ({{key}})",
     "Updated user group {{label}} ({{key}})": "Đã cập nhật nhóm người dùng {{label}} ({{key}})",

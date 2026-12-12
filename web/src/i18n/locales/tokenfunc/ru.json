@@ -1602,6 +1602,7 @@
     "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "Псевдоним для типа канала {{key}} должен содержать 1–64 символа без пробелов",
     "Updated pricing of {{count}} models": "Обновлены цены {{count}} моделей",
     "Updated group settings: {{keys}}": "Обновлены настройки групп: {{keys}}",
+    "Updated request policy: {{keys}}": "Обновлена политика запросов: {{keys}}",
     "Updated channel group pricing of user group {{user_group}}": "Обновлены цены групп каналов для группы пользователей {{user_group}}",
     "Created user group {{label}} ({{key}})": "Создана группа пользователей {{label}} ({{key}})",
     "Updated user group {{label}} ({{key}})": "Обновлена группа пользователей {{label}} ({{key}})",

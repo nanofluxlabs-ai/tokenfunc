@@ -80,6 +80,7 @@ export const TOKENFUNC_AUDIT_TEMPLATES: Record<string, string> = {
     'Viewed the full key of enterprise API key {{name}} (ID: {{token_id}})',
   'model.pricing.update': 'Updated pricing of {{count}} models',
   'group_settings.update': 'Updated group settings: {{keys}}',
+  'request_policy.update': 'Updated request policy: {{keys}}',
   'group_pricing.update':
     'Updated channel group pricing of user group {{user_group}}',
   'user_group.create': 'Created user group {{label}} ({{key}})',

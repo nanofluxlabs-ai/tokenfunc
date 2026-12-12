@@ -1602,6 +1602,7 @@
     "Model owner alias for channel type {{key}} must be 1-64 characters without spaces": "L'alias du type de canal {{key}} doit faire de 1 à 64 caractères sans espaces",
     "Updated pricing of {{count}} models": "Tarification de {{count}} modèles mise à jour",
     "Updated group settings: {{keys}}": "Paramètres de groupe mis à jour : {{keys}}",
+    "Updated request policy: {{keys}}": "Politique de requêtes mise à jour : {{keys}}",
     "Updated channel group pricing of user group {{user_group}}": "Tarification des groupes de canaux du groupe d’utilisateurs {{user_group}} mise à jour",
     "Created user group {{label}} ({{key}})": "Groupe d’utilisateurs {{label}} ({{key}}) créé",
     "Updated user group {{label}} ({{key}})": "Groupe d’utilisateurs {{label}} ({{key}}) mis à jour",

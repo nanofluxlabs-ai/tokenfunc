@@ -127,7 +127,19 @@ function tokenTier(
       fixedPrice: body.args[0].value,
     }
   }
-  for (const term of flattenBinary(node.args[1], '+')) {
+  for (let term of flattenBinary(node.args[1], '+')) {
+    // tokenfunc：人民币口径写成 `p * 4 / 6.8`（单价 ÷ 挂牌汇率），除数为正常量时折算进单价
+    let divisor = 1
+    if (
+      term.kind === 'binary' &&
+      term.operator === '/' &&
+      term.right.kind === 'literal' &&
+      typeof term.right.value === 'number' &&
+      term.right.value > 0
+    ) {
+      divisor = term.right.value
+      term = term.left
+    }
     if (term.kind !== 'binary' || term.operator !== '*') {
       return null
     }
@@ -138,6 +150,7 @@ function tokenTier(
       if (price === null) return null
       input = term.right
     }
+    price /= divisor
     let variable: TokenVariable
     if (
       input.kind === 'variable' &&

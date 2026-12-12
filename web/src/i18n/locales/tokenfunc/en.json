@@ -1846,6 +1846,8 @@
     "Validity must not exceed 24 hours": "Validity must not exceed 24 hours",
     "{{count}}h": "{{count}}h",
     "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.",
-    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "Saving capture tasks requires the value you started editing from. Please refresh and try again."
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "Saving capture tasks requires the value you started editing from. Please refresh and try again.",
+    "Select a user first": "Select a user first",
+    "This user has no tokens": "This user has no tokens"
   }
 }

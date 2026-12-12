@@ -1846,6 +1846,8 @@
     "Validity must not exceed 24 hours": "有效期不能超過 24 小時",
     "{{count}}h": "{{count}} 小時",
     "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "未能及時估算該渠道的流量。任務到期前，每個請求的原文都會被抓取。",
-    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "儲存抓包任務需要附帶編輯前的原值，請重新整理後重試。"
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "儲存抓包任務需要附帶編輯前的原值，請重新整理後重試。",
+    "Select a user first": "請先選擇使用者",
+    "This user has no tokens": "該使用者沒有令牌"
   }
 }

@@ -1846,6 +1846,8 @@
     "Validity must not exceed 24 hours": "La validité ne doit pas dépasser 24 heures",
     "{{count}}h": "{{count}} h",
     "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "Le trafic de ce canal n'a pas pu être estimé à temps. Le contenu brut de chaque requête sera capturé jusqu'à l'expiration de la tâche.",
-    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "L'enregistrement des tâches de capture nécessite la valeur de départ de votre modification. Actualisez et réessayez."
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "L'enregistrement des tâches de capture nécessite la valeur de départ de votre modification. Actualisez et réessayez.",
+    "Select a user first": "Sélectionnez d'abord un utilisateur",
+    "This user has no tokens": "Cet utilisateur n'a aucun jeton"
   }
 }

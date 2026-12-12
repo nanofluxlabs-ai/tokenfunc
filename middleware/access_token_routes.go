@@ -151,6 +151,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"PATCH /api/option/request_policy":                           accessTokenScopeRule("option:write"),
 	"GET /api/option/request_policy/debug_captures/progress":     accessTokenScopeRule("option:read"),
 	"GET /api/option/request_policy/debug_captures/estimate":     accessTokenScopeRule("option:read"),
+	"GET /api/option/request_policy/debug_captures/tokens":       accessTokenScopeRule("option:read"),
 	"PUT /api/option/":                                           accessTokenScopeRule("option:write"),
 	"POST /api/site-assets":                                      accessTokenScopeRule("option:write"),
 	"GET /api/tokenfunc/exchange-rate/reference":                 accessTokenScopeRule("option:read"),

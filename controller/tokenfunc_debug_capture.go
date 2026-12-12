@@ -133,3 +133,18 @@ func GetDebugCaptureEstimate(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": trace_setting.DebugCaptureEstimate{Requests: requests, Users: users}})
 }
+
+// GetDebugCaptureTokens 列出指定用户的令牌（不含密钥），新建抓包任务时按用户下拉选令牌
+func GetDebugCaptureTokens(c *gin.Context) {
+	userID, err := strconv.Atoi(c.Query("user_id"))
+	if err != nil || userID <= 0 {
+		common.ApiErrorT(c, "Invalid user ID")
+		return
+	}
+	options, err := model.ListDebugCaptureTokenOptions(userID)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": options})
+}

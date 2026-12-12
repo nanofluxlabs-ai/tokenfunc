@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 // TokenFunc 二开：新建抓包任务弹窗。只选渠道（整渠道抓取）时，保存前先估算近 24 小时流量并二次确认。
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,7 +25,6 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -38,7 +38,7 @@ import {
   newCaptureId,
 } from '@/lib/trace-setting'
 
-import { getDebugCaptureEstimate } from '../api'
+import { getDebugCaptureEstimate, getDebugCaptureTokens } from '../api'
 
 export type CaptureChannelOption = { value: string; label: string }
 
@@ -54,18 +54,40 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
   const { t } = useTranslation()
   const [channelId, setChannelId] = useState<string | null>(null)
   const [user, setUser] = useState<PickedUser | null>(null)
-  const [tokenId, setTokenId] = useState('')
+  const [tokenId, setTokenId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [hours, setHours] = useState<number>(1)
   const [estimate, setEstimate] = useState<DebugCaptureEstimate | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const tokenNumber = tokenId.trim() === '' ? 0 : Number(tokenId)
-  const tokenInvalid =
-    tokenId.trim() !== '' &&
-    (!Number.isInteger(tokenNumber) || tokenNumber <= 0)
+  const tokenNumber = tokenId ? Number(tokenId) : 0
   const channelNumber = channelId ? Number(channelId) : 0
   const userNumber = user?.id ?? 0
+  // 令牌只能在选定用户后从其令牌列表里选，避免手填 ID 填错或填成密钥
+  const tokensQuery = useQuery({
+    queryKey: ['debug-capture-tokens', userNumber],
+    queryFn: () => getDebugCaptureTokens(userNumber),
+    enabled: props.open && userNumber > 0,
+  })
+  const tokenStatusLabel = (status: number) => {
+    if (status === 2) return t('Disabled')
+    if (status === 3) return t('Expired')
+    if (status === 4) return t('Exhausted')
+    return undefined
+  }
+  const userTokens = tokensQuery.data ?? []
+  // 首项「任意令牌」用于清空已选令牌（下拉框本身不支持清空）；用户没有令牌时留空，显示空状态文案
+  const tokenOptions =
+    userTokens.length === 0
+      ? []
+      : [
+          { value: '', label: t('Any token') },
+          ...userTokens.map((token) => ({
+            value: String(token.id),
+            label: `${token.name || t('Token')} #${token.id}`,
+            description: tokenStatusLabel(token.status),
+          })),
+        ]
   const hasScope = channelNumber > 0 || userNumber > 0 || tokenNumber > 0
   const reasonInvalid =
     reason.trim() === '' || [...reason.trim()].length > MAX_CAPTURE_REASON
@@ -90,7 +112,7 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
   const reset = () => {
     setChannelId(null)
     setUser(null)
-    setTokenId('')
+    setTokenId(null)
     setReason('')
     setHours(1)
     setEstimate(null)
@@ -109,7 +131,7 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
   }
 
   const submit = async () => {
-    if (!hasScope || reasonInvalid || tokenInvalid) return
+    if (!hasScope || reasonInvalid) return
     if (!channelOnly) {
       await create()
       return
@@ -140,7 +162,7 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
             </Button>
             <Button
               onClick={() => void submit()}
-              disabled={busy || !hasScope || reasonInvalid || tokenInvalid}
+              disabled={busy || !hasScope || reasonInvalid}
             >
               {t('Create')}
             </Button>
@@ -163,19 +185,31 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
             <Label>{t('User')}</Label>
             <UserPicker
               value={user}
-              onChange={setUser}
+              onChange={(next) => {
+                setUser(next)
+                // 换用户后原来选的令牌不再属于该用户
+                setTokenId(null)
+              }}
               aria-label={t('User')}
             />
           </div>
           <div className='grid gap-2'>
-            <Label htmlFor='capture-token'>{t('Token ID')}</Label>
-            <Input
+            <Label htmlFor='capture-token'>{t('Token')}</Label>
+            <Combobox
               id='capture-token'
-              inputMode='numeric'
+              options={tokenOptions}
               value={tokenId}
-              onChange={(event) => setTokenId(event.target.value)}
-              placeholder={t('Any token')}
-              aria-invalid={tokenInvalid}
+              onValueChange={setTokenId}
+              disabled={userNumber === 0}
+              className='w-full min-w-0'
+              placeholder={
+                userNumber === 0 ? t('Select a user first') : t('Any token')
+              }
+              emptyText={
+                tokensQuery.isLoading
+                  ? t('Loading...')
+                  : t('This user has no tokens')
+              }
             />
           </div>
           {!hasScope && (

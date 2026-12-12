@@ -17,6 +17,7 @@
 | 凭据擦除 | 固定 7 个凭据头只记 present | 头名含 auth / token / key / secret / sign / session / cookie / password / credential / ticket 即只记 present（含 ratelimit 的限流头豁免）；抓包各段与骨架的 URL、头值、正文头尾中出现的当前渠道密钥（及按分隔符拆出的片段）一律替换为 `***` | 评审指出 header_override 常把进货密钥放在自定义头里 |
 | 并发保存 | 比对内存快照 | `debug_captures` 必须带 expected；比对在 `UpdateRequestPolicyOptionsExpect` 的写入事务里加行锁读库完成（不一致返回 409） | 多实例快照有同步延迟，进程内锁挡不住其他实例 |
 | 创建人 / 创建时间 | 客户端提交 | 服务端打戳：新任务记当前管理员与当前时间，已有任务沿用原值 | 防伪造 |
+| 令牌选择 | 令牌下拉 | 选定用户后调只读接口 `GET /api/option/request_policy/debug_captures/tokens?user_id=` 拉该用户令牌（只回 id / 名称 / 状态，不含密钥，最多 500 个）；未选用户时令牌不可选，首项「任意令牌」用于清空 | 手填令牌 ID 易填错或误填成密钥 |
 | 整渠道估算 | 直接统计 | 查询 3 秒超时，失败返回 -1，界面提示「无法估算」仍可确认 | logs 只有 channel_id 单列索引，热门渠道可能很慢 |
 | `attempt` 含义 | 第几次尝试 | 本请求内第几次上游 HTTP 调用（每次 `doRequest` 加一）；adaptor 在一次重试里额外发起辅助请求时会多计一次 | 挂点在 doRequest |
 | 抓包写出参数 | — | 环境变量 `TOKENFUNC_CAPTURE_MAX_CONCURRENT`（64）、`TOKENFUNC_CAPTURE_QUEUE_SIZE`（256）、`TOKENFUNC_CAPTURE_MAX_BYTES_PER_SEC`（1MB/s） | §6.4 |
@@ -346,7 +347,7 @@ last_at          1797040267                                 HSET
 │ #38 glm aspirinz（整渠道） 对照测试       已过期  412   12:58 2026121104…[复制]  [删除]│
 │                                                              [+ 新建抓包任务]    │
 └──────────────────────────────────────────────────────────────────────────────┘
-新建弹窗：渠道（下拉）/ 用户（搜索）/ 令牌（下拉）—— 至少一项
+新建弹窗：渠道（下拉）/ 用户（搜索）/ 令牌（先选用户，再从其令牌下拉选）—— 至少一项
           原因（必填）/ 有效期 [1h][4h][12h][24h]
           只选渠道时：保存前弹窗「近 24 小时约 N 个请求、M 个用户，将抓取全部原文」→ 确认
 ```
@@ -396,7 +397,7 @@ last_at          1797040267                                 HSET
 | L2 | `service/tokenfunc_trace_skeleton.go`（脱敏、有界队列、事件） | `DoApiRequest`、`DoTaskApiRequest` 挂点 |
 | L3 | `service/tokenfunc_debug_capture.go`（匹配、进度、头尾缓冲、分片）、`middleware/tokenfunc_capture_writer.go` | `api_request.go` / `doRequest`（resp.Body tee）、路由（writer tee 注册在响应体过滤器之前）、WS / Realtime 帧过滤点 |
 | 渠道 | `model/tokenfunc_channel_trace.go` | `model/channel.go`（`TraceOverride` 列）、`controller/channel_authz.go`、`controller/channel.go` |
-| 接口 | `controller/tokenfunc_debug_capture.go`（进度只读、整渠道估算） | 路由 |
+| 接口 | `controller/tokenfunc_debug_capture.go`（进度只读、整渠道估算、按用户列令牌） | 路由 |
 | 前端 | `request-policies/trace/*`、`channels/.../trace-override-*` | section-registry、api.ts、渠道表单、7 个 locale |
 | oncall | — | `.claude/skills/oncall/SKILL.md`（补 CLS 查询语句） |
 | 文档 | `docs/tokenfunc/request-tracing.md`、worklog | — |

@@ -53,6 +53,19 @@ export async function getDebugCaptureProgress() {
   >('/api/option/request_policy/debug_captures/progress')
   return requireServerSuccess(response.data).data
 }
+export type DebugCaptureTokenOption = {
+  id: number
+  name: string
+  status: number
+}
+// 新建抓包任务时按用户列出其令牌（不含密钥）
+export async function getDebugCaptureTokens(userId: number) {
+  const response = await api.get<Response<DebugCaptureTokenOption[]>>(
+    '/api/option/request_policy/debug_captures/tokens',
+    { params: { user_id: userId } }
+  )
+  return requireServerSuccess(response.data).data
+}
 export async function getDebugCaptureEstimate(channelId: number) {
   const response = await api.get<Response<{ requests: number; users: number }>>(
     '/api/option/request_policy/debug_captures/estimate',

@@ -215,3 +215,71 @@ it('saving the skeleton mode writes only that option', async () => {
     options: { 'trace_setting.skeleton_mode': 'all' },
   })
 })
+
+it('picks the token from the selected user and creates a task scoped to it', async () => {
+  const get = vi.mocked(api.get)
+  const fallback = get.getMockImplementation()
+  if (!fallback) throw new Error('api.get mock missing')
+  get.mockImplementation(async (url, config) => {
+    if (url.startsWith('/api/user/search')) {
+      return {
+        data: {
+          success: true,
+          data: {
+            items: [{ id: 22, username: 'alice', display_name: '', role: 1 }],
+            total: 1,
+          },
+        },
+      }
+    }
+    if (url.endsWith('/debug_captures/tokens')) {
+      expect(config).toEqual({ params: { user_id: 22 } })
+      return {
+        data: {
+          success: true,
+          data: [
+            { id: 5, name: 'claude code', status: 1 },
+            { id: 3, name: 'old', status: 2 },
+          ],
+        },
+      }
+    }
+    return fallback(url, config)
+  })
+  await show()
+  await userEvent.click(
+    screen.getByRole('button', { name: 'New capture task' })
+  )
+  const dialog = await screen.findByRole('dialog')
+  const tokenInput = dialog.querySelector<HTMLInputElement>('#capture-token')
+  if (!tokenInput) throw new Error('token input not found')
+  // 没选用户前令牌不可选
+  expect(tokenInput).toBeDisabled()
+
+  await userEvent.click(within(dialog).getByRole('combobox', { name: 'User' }))
+  await userEvent.click(
+    await screen.findByRole('option', { name: /alice #22/ })
+  )
+  await waitFor(() => expect(tokenInput).toBeEnabled())
+
+  await userEvent.click(tokenInput)
+  expect(
+    await screen.findByRole('option', { name: /old #3/ })
+  ).toHaveTextContent('Disabled')
+  await userEvent.click(screen.getByRole('option', { name: /claude code #5/ }))
+  await userEvent.type(
+    within(dialog).getByRole('textbox', { name: 'Reason' }),
+    'truncated replies'
+  )
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Create' }))
+
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+  const saved = JSON.parse(lastPatch().options[CAPTURES_KEY]) as Array<{
+    user_id: number
+    token_id: number
+    reason: string
+  }>
+  expect(
+    saved.find((item) => item.reason === 'truncated replies')
+  ).toMatchObject({ user_id: 22, token_id: 5 })
+})

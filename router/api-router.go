@@ -220,9 +220,10 @@ func SetApiRouter(router *gin.Engine) {
 			optionRoute.GET("/", middleware.FreshOptions(), controller.GetOptions) // 先从库重载，见 FreshOptions
 			optionRoute.GET("/request_policy", controller.GetRequestPolicy)
 			optionRoute.PATCH("/request_policy", controller.UpdateRequestPolicy)
-			// TokenFunc 二开：L3 抓包任务进度与整渠道抓取估算
+			// TokenFunc 二开：L3 抓包任务进度、整渠道抓取估算、按用户选令牌
 			optionRoute.GET("/request_policy/debug_captures/progress", controller.GetDebugCaptureProgress)
 			optionRoute.GET("/request_policy/debug_captures/estimate", controller.GetDebugCaptureEstimate)
+			optionRoute.GET("/request_policy/debug_captures/tokens", controller.GetDebugCaptureTokens)
 			optionRoute.PUT("/", controller.UpdateOption)
 			optionRoute.PUT("/passkey/domains", controller.UpdatePasskeyDomains)
 			optionRoute.GET("/model_pricing", controller.GetModelPricingConfig)

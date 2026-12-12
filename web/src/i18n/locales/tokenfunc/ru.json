@@ -1846,6 +1846,8 @@
     "Validity must not exceed 24 hours": "Срок действия не должен превышать 24 часа",
     "{{count}}h": "{{count}} ч",
     "The traffic of this channel could not be estimated in time. The raw content of every request will be captured until the task expires.": "Не удалось вовремя оценить трафик этого канала. Исходное содержимое каждого запроса будет захватываться до истечения задачи.",
-    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "Для сохранения задач захвата нужно исходное значение, с которого вы начали редактирование. Обновите страницу и повторите попытку."
+    "Saving capture tasks requires the value you started editing from. Please refresh and try again.": "Для сохранения задач захвата нужно исходное значение, с которого вы начали редактирование. Обновите страницу и повторите попытку.",
+    "Select a user first": "Сначала выберите пользователя",
+    "This user has no tokens": "У этого пользователя нет токенов"
   }
 }

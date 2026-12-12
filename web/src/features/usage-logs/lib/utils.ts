@@ -162,6 +162,11 @@ export function buildApiParams(config: {
   isAdmin: boolean
 }): GetLogsParams {
   const { page, pageSize, searchParams, columnFilters = [], isAdmin } = config
+  // TokenFunc 二开：请求 ID / 上游请求 ID 是全局唯一的精确键，按它查时不再叠加时间范围，
+  // 否则跨天的请求会被页面默认的「今天」窗口过滤掉
+  const byRequestId = Boolean(
+    searchParams.requestId || searchParams.upstreamRequestId
+  )
 
   // Helper to process type parameter (single value from array)
   const processType = (value: unknown): number | undefined => {
@@ -199,7 +204,7 @@ export function buildApiParams(config: {
     ...(searchParams.upstreamRequestId
       ? { upstream_request_id: String(searchParams.upstreamRequestId) }
       : {}),
-    ...buildTimeRangeParams(searchParams, false),
+    ...(byRequestId ? {} : buildTimeRangeParams(searchParams, false)),
   }
 
   // Override with column filters if present

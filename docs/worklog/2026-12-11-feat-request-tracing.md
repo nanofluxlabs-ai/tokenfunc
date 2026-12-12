@@ -57,4 +57,7 @@
 - 「骨架」统一改名「请求结构摘要」：日志字段 `summary`、配置 `trace_setting.summary_mode`、渠道覆盖 `summary_mode`、代码 `tokenfunc_trace_summary.go`；界面加示例与解读，档位文案改为 关闭 / 仅失败 / 全部。
 - 修正：请求 ID 类头（`X-TokenFunc-Request-Id` 品牌名含 token）原先被关键词规则打码，改为豁免。
 - 验证：追踪单测 `-race` 通过；端到端（mock 上游）确认默认只带 headers、关开关不写行、all 档同一行带 headers + summary、500 带摘要、客户密钥与黑名单值不出现在日志、调用日志无 trace。
+- 评审（tokenfunc 会话复核 6d8d2c931：0 高 2 中 4 低）修复：
+  - 中：summary 改为嵌套对象写入日志（不再作为字符串二次转义膨胀）；`upstream_request` 行写出前整行兜底（≤ 14700 字节，依次丢 up_req → down_req → 压缩摘要 → up_resp，标 line_trimmed）。
+  - 低：请求头超限丢弃顺序改为先丢 up_req、再丢 down_req，保留 up_resp；不带摘要时请求头上限放宽到 13000；令牌下拉接口的访问令牌作用域从 option:read 改为 user:read；文档残留修正。
 

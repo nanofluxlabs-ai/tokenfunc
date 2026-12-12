@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -652,20 +653,65 @@ func writeSummary(job *summaryJob) {
 		}
 		fields["summary"] = fitSummary(summary)
 	}
-	if headers := fitTraceHeaders(rec.headers); len(headers) > 0 {
+	// 没有摘要时把摘要的份额让给请求头
+	headersMax := traceHeadersMaxWithoutSummary
+	if rec.withSummary {
+		headersMax = traceHeadersMax
+	}
+	if headers := fitTraceHeaders(rec.headers, headersMax); len(headers) > 0 {
 		fields["headers"] = headers
 	}
 	if rec.upstreamRequestID != "" {
 		fields[logger.FieldUpstreamReqID] = rec.upstreamRequestID
 	}
+	fitUpstreamRequestLine(fields)
 	logger.LogEvent(context.Background(), logger.EventUpstreamRequest, fields)
 }
 
-// fitSummary 序列化摘要并保证不超过上限：依次压缩消息序列、丢弃下游段、只保留顶层数值参数
-func fitSummary(summary map[string]any) string {
+const (
+	// upstreamRequestLineMax 业务字段序列化后的整行上限：再加 logger 信封（event / level / service / msg / ts，约 150 字节）
+	// 也低于 15000，离 containerd 16384 字节的切行阈值留足余量（与 L3 抓包行同一口径）
+	upstreamRequestLineMax = 14700
+)
+
+// fitUpstreamRequestLine 整行兜底：分组上限之外，url 等字段也计入整行，组合超线时依次丢上游请求头
+// （多半能由渠道配置复原）、下游请求头，再把摘要压成只剩标记，最后丢上游响应头
+func fitUpstreamRequestLine(fields map[string]any) {
+	size := func() int {
+		encoded, _ := common.Marshal(fields)
+		return len(encoded)
+	}
+	if size() <= upstreamRequestLineMax {
+		return
+	}
+	headers, _ := fields["headers"].(map[string]map[string]string)
+	for _, key := range []string{"up_req", "down_req"} {
+		if headers == nil {
+			break
+		}
+		delete(headers, key)
+		fields["line_trimmed"] = true
+		if size() <= upstreamRequestLineMax {
+			return
+		}
+	}
+	if _, ok := fields["summary"]; ok {
+		fields["summary"] = json.RawMessage(`{"trimmed":true}`)
+		fields["line_trimmed"] = true
+		if size() <= upstreamRequestLineMax {
+			return
+		}
+	}
+	delete(fields, "headers")
+	fields["line_trimmed"] = true
+}
+
+// fitSummary 序列化摘要并保证不超过上限：依次压缩消息序列、丢弃下游段、只保留顶层数值参数。
+// 返回 RawMessage，日志里 summary 是嵌套对象（可按 summary.resp.status 查询），不会被二次转义膨胀
+func fitSummary(summary map[string]any) json.RawMessage {
 	encoded, _ := common.Marshal(summary)
 	if len(encoded) <= summaryMax {
-		return string(encoded)
+		return encoded
 	}
 	for _, key := range []string{"down", "up"} {
 		if shape, ok := summary[key].(map[string]any); ok {
@@ -677,11 +723,11 @@ func fitSummary(summary map[string]any) string {
 		}
 	}
 	if encoded, _ = common.Marshal(summary); len(encoded) <= summaryMax {
-		return string(encoded)
+		return encoded
 	}
 	delete(summary, "down")
 	if encoded, _ = common.Marshal(summary); len(encoded) <= summaryMax {
-		return string(encoded)
+		return encoded
 	}
 	if up, ok := summary["up"].(map[string]any); ok {
 		for field, value := range up {
@@ -694,7 +740,7 @@ func fitSummary(summary map[string]any) string {
 		up["trimmed"] = true
 	}
 	encoded, _ = common.Marshal(summary)
-	return string(encoded)
+	return encoded
 }
 
 func shapesEqualIgnoringProtocol(a, b map[string]any) bool {

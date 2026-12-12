@@ -24,8 +24,10 @@ const (
 	traceHeaderValueMax = 512
 	// traceHeadersPerGroupMax 每组头（下游请求 / 上游请求 / 上游响应）最多记录个数，按头名排序取前面的
 	traceHeadersPerGroupMax = 60
-	// traceHeadersMax 三组头序列化后的总上限：加上摘要（≤ 4KB）与元信息，整行不超过 CLS 单行 15000 字节
+	// traceHeadersMax 带摘要时三组头序列化后的总上限：加上摘要（≤ 4KB）与元信息，整行不超过 15000 字节
 	traceHeadersMax = 9000
+	// traceHeadersMaxWithoutSummary 不带摘要时把摘要的份额让给请求头
+	traceHeadersMaxWithoutSummary = 13000
 	// traceHeaderTrimmedValueMax 超出总上限时把每个头值压到这么长
 	traceHeaderTrimmedValueMax = 64
 	// traceMaskedValue 黑名单头（凭据等）只记头名，值固定写成这个
@@ -110,16 +112,16 @@ func traceHeaderValue(name, value string) string {
 	return truncateUTF8(value, traceHeaderValueMax)
 }
 
-// fitTraceHeaders 去掉空组并保证序列化后不超过 traceHeadersMax：先把每个头值压短，仍超出时依次丢掉
-// 上游响应头（手动 curl 可复现）、下游请求头，最后只剩上游请求头。
-func fitTraceHeaders(groups map[string]map[string]string) map[string]map[string]string {
+// fitTraceHeaders 去掉空组并保证序列化后不超过 limit：先把每个头值压短，仍超出时依次丢掉
+// 上游请求头（多半能由渠道配置复原）、下游请求头（找客户时有用），最后保留上游响应头（限流头与上游 ID，找供应商时最有用）。
+func fitTraceHeaders(groups map[string]map[string]string, limit int) map[string]map[string]string {
 	out := make(map[string]map[string]string, len(groups))
 	for key, group := range groups {
 		if len(group) > 0 {
 			out[key] = group
 		}
 	}
-	if len(out) == 0 || traceHeadersSize(out) <= traceHeadersMax {
+	if len(out) == 0 || traceHeadersSize(out) <= limit {
 		return out
 	}
 	for _, group := range out {
@@ -129,8 +131,8 @@ func fitTraceHeaders(groups map[string]map[string]string) map[string]map[string]
 			}
 		}
 	}
-	for _, key := range []string{"up_resp", "down_req"} {
-		if traceHeadersSize(out) <= traceHeadersMax {
+	for _, key := range []string{"up_req", "down_req"} {
+		if traceHeadersSize(out) <= limit {
 			break
 		}
 		delete(out, key)

@@ -20,7 +20,7 @@
 | 整渠道估算 | 直接统计 | 查询 3 秒超时，失败返回 -1，界面提示「无法估算」仍可确认 | logs 只有 channel_id 单列索引，热门渠道可能很慢 |
 | `attempt` 含义 | 第几次尝试 | 本请求内第几次上游 HTTP 调用（每次 `doRequest` 加一）；adaptor 在一次重试里额外发起辅助请求时会多计一次 | 挂点在 doRequest |
 | 请求头记录（12-12 改版） | L1 白名单头写 logs `other.admin_info.trace` | **不再写调用日志**：每次上游调用把下游请求头 / 上游请求头 / 上游响应头写进系统日志 `upstream_request` 行的 `headers` 字段；一键开关 `trace_setting.record_headers`（默认开）；黑名单 = 内置凭据规则（不可删）+ `trace_setting.header_denylist` 追加，命中只记头名、值 `***`；删除「记录全部上游响应头名」 | 调用日志只放元信息与计费，logs 表不随头信息膨胀；上游响应头手动 curl 即可看到 |
-| 请求结构摘要改名（12-12 改版） | 请求结构摘要 / `summary` | 界面、日志字段、配置键统一叫「请求结构摘要」/ `summary`：字段 `summary`、配置 `trace_setting.summary_mode`、渠道覆盖 `summary_mode`；档位文案 关闭 / 仅失败 / 全部 | 「请求结构摘要」看不懂；界面名与 CLS 查询字段保持一致 |
+| 骨架改名（12-12 改版） | 骨架 / `skeleton` | 界面、日志字段、配置键统一叫「请求结构摘要」/ `summary`：字段 `summary`、配置 `trace_setting.summary_mode`、渠道覆盖 `summary_mode`；档位文案 关闭 / 仅失败 / 全部 | 「骨架」看不懂；界面名与 CLS 查询字段保持一致 |
 | 抓包写出参数 | — | 环境变量 `TOKENFUNC_CAPTURE_MAX_CONCURRENT`（64）、`TOKENFUNC_CAPTURE_QUEUE_SIZE`（256）、`TOKENFUNC_CAPTURE_MAX_BYTES_PER_SEC`（1MB/s） | §6.4 |
 
 
@@ -39,7 +39,7 @@
 | 做 | 不做（后续再定） |
 |---|---|
 | L1 上游请求 ID 提取（含回归修复）与展示：前端日志详情已有 `upstream_request_id` 展示与搜索（`usage-logs/components/dialogs/details-dialog.tsx:769`、`usage-logs/lib/utils.ts:200`），提取修好即可见，无需前端改动 | 复现 curl 脚本 / 后台一键复制 |
-| L1 头部元信息 | 后台读取 CLS 展示请求结构摘要 / 抓包 |
+| L2 请求头记录（12-12 起写系统日志，一键开关 + 黑名单） | 后台读取 CLS 展示请求结构摘要 / 抓包 |
 | L2 请求结构摘要（写系统日志）与配置 | AWS Bedrock 覆盖 |
 | L3 抓包任务与配置界面 | |
 
@@ -54,7 +54,7 @@
 5. **全局 + 渠道覆盖**：沿用上游错误策略的模式。
 6. **复用优先**：已有的响应头过滤、请求策略快照、`upstream_request_id` 字段与索引、配置变更审计都直接复用。
 7. **上游文件只加一行挂点**：`api_request.go`、`doRequest` 等上游文件只加单行调用，逻辑全部放二开文件。
-8. **凭据不落盘**：API key 等凭据在 logs 表与系统日志中都只记「存在」。令牌身份已由 `token_id` 标识，key 原文无排查价值，落盘只会增加泄露面（CLS 读权限范围大于后台；部分渠道允许客户透传自己的上游 key）。
+8. **凭据不落盘**：API key 等凭据在 logs 表与系统日志中都不记值：系统日志只记头名、值写 `***`（12-12 前写 present）。令牌身份已由 `token_id` 标识，key 原文无排查价值，落盘只会增加泄露面（CLS 读权限范围大于后台；部分渠道允许客户透传自己的上游 key）。
 
 ## 3. 总览
 
@@ -112,7 +112,8 @@
 
 - **黑名单头只记头名，值写 `***`**：内置规则不可删除，精确名单 `Authorization`、`Proxy-Authorization`、`X-Api-Key`、`Api-Key`、`X-Goog-Api-Key`、`Cookie`、`Set-Cookie`，加关键词 auth / token / key / secret / sign / session / cookie / password / credential / ticket；限流头（含 ratelimit）与请求 ID 头（以 request-id / trace-id 结尾，如 `X-TokenFunc-Request-Id`）豁免。L3 抓包的头同样按此处理。
 - 头值里出现当前渠道密钥原文（header_override 可能用自定义头名带密钥）一律擦成 `***`。
-- 体积：单值 ≤ 512 字节，每组 ≤ 60 个（按头名排序），三组合计序列化 ≤ 9000 字节；超出先把每个值压到 64 字节，仍超出依次丢 `up_resp`、`down_req`。整行（含摘要 ≤ 4KB）不超过 CLS 单行 15000 字节。
+- 体积：单值 ≤ 512 字节，每组 ≤ 60 个（按头名排序），三组合计序列化 ≤ 9000 字节（不带摘要时 ≤ 13000）；超出先把每个值压到 64 字节，仍超出依次丢 `up_req`（多半能由渠道配置复原）、`down_req`，最后保留 `up_resp`（限流头与上游 ID）。
+- 整行兜底：写出前对整行序列化，业务字段超过 14700 字节（加 logger 信封后仍低于 15000，离 containerd 16384 切行线留余量）时依次丢 `up_req`、`down_req`、把摘要压成 `{"trimmed":true}`、丢 `up_resp`，并标 `line_trimmed:true`，与 L3 抓包行同一口径。
 - 没有调到上游就失败的请求（鉴权失败、无可用渠道）没有这一行，看 access 日志。
 - 删除了「记录全部上游响应头名」：要看上游回了哪些头，看 `headers.up_resp` 或手动 curl。
 
@@ -217,8 +218,9 @@ upstream_url（scheme+host+path，query 只保留参数名）, method
 status, is_stream, transport_failed（连接失败时）
 upstream_request_id, latency_ms（整次调用耗时，响应体关闭时写出）
 headers（record_headers 开启时：down_req / up_req / up_resp）
-summary（档位命中时，JSON 字符串：down / up / resp）
+summary（档位命中时，嵌套对象：down / up / resp，可按 summary.resp.status 查询；≤ 4096 字节）
 两者都没有就不写这一行
+line_trimmed（整行兜底触发时为 true）
 ```
 
 ### 5.7 开关
@@ -345,7 +347,7 @@ last_at          1797040267                                 HSET
 
 ### 7.1 请求策略 → 新页面「诊断与追踪」（section-registry 新增一节）
 
-1. **调用日志记录的请求头与响应头**（L1 头部元信息）：请求头白名单、上游响应头白名单（记值）、记录上游响应头名开关
+1. **请求头与响应头**（12-12 改版）：一键开关「记录请求头与响应头」+ 请求头黑名单（内置凭据规则不可删）
 2. **请求结构摘要**：档位单选（关 / 仅报错 / 全量），默认仅报错；说明文案列出 down / up / resp 记录的形态与「不含任何原文」
 3. **抓包任务**：`[ 可视化 | JSON ]` 双模式
 

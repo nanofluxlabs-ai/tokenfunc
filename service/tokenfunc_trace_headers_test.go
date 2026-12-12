@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -142,14 +143,58 @@ func TestFitTraceHeadersBounds(t *testing.T) {
 
 	fitted := fitTraceHeaders(map[string]map[string]string{
 		"down_req": cloneStringMap(group), "up_req": cloneStringMap(group), "up_resp": cloneStringMap(group), "empty": {},
-	})
+	}, traceHeadersMax)
 	assert.LessOrEqual(t, traceHeadersSize(fitted), traceHeadersMax)
-	assert.Contains(t, fitted, "up_req", "what we sent upstream is kept last")
+	assert.Contains(t, fitted, "up_resp", "upstream response headers (rate limits, vendor ids) are kept last")
 	assert.NotContains(t, fitted, "empty")
-	assert.NotContains(t, fitted, "up_resp", "upstream response headers are dropped first")
+	assert.NotContains(t, fitted, "up_req", "upstream request headers are dropped first")
 
-	small := fitTraceHeaders(map[string]map[string]string{"down_req": {"user-agent": "ua"}, "up_resp": nil})
+	// 不带摘要时上限更宽，同样的输入能多保留一组（每组 30 个头、值压短后约 3.5KB）
+	half := http.Header{}
+	for i := range 30 {
+		half.Set(fmt.Sprintf("X-Half-%02d-%s", i, strings.Repeat("n", 30)), strings.Repeat("v", 2000))
+	}
+	halfGroup := snapshotTraceHeaders(half, nil)
+	three := func() map[string]map[string]string {
+		return map[string]map[string]string{
+			"down_req": cloneStringMap(halfGroup), "up_req": cloneStringMap(halfGroup), "up_resp": cloneStringMap(halfGroup),
+		}
+	}
+	narrow := fitTraceHeaders(three(), traceHeadersMax)
+	wider := fitTraceHeaders(three(), traceHeadersMaxWithoutSummary)
+	assert.LessOrEqual(t, traceHeadersSize(narrow), traceHeadersMax)
+	assert.LessOrEqual(t, traceHeadersSize(wider), traceHeadersMaxWithoutSummary)
+	assert.Greater(t, len(wider), len(narrow))
+
+	small := fitTraceHeaders(map[string]map[string]string{"down_req": {"user-agent": "ua"}, "up_resp": nil}, traceHeadersMax)
 	assert.Equal(t, map[string]map[string]string{"down_req": {"user-agent": "ua"}}, small)
+}
+
+// 整行兜底：组合超线时依次丢上游请求头、下游请求头、压缩摘要、丢上游响应头，并标记 line_trimmed
+func TestFitUpstreamRequestLine(t *testing.T) {
+	big := map[string]string{"x-long": strings.Repeat("v", 5000)}
+	fields := map[string]any{
+		"request_id":   "rid",
+		"upstream_url": "https://vendor.example/" + strings.Repeat("p", 3000),
+		"summary":      fitSummary(map[string]any{"resp": map[string]any{"status": 200}}),
+		"headers": map[string]map[string]string{
+			"down_req": cloneStringMap(big), "up_req": cloneStringMap(big), "up_resp": cloneStringMap(big),
+		},
+	}
+	fitUpstreamRequestLine(fields)
+	encoded, err := common.Marshal(fields)
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(encoded), upstreamRequestLineMax)
+	assert.Equal(t, true, fields["line_trimmed"])
+	headers := fields["headers"].(map[string]map[string]string)
+	assert.NotContains(t, headers, "up_req")
+	assert.Contains(t, headers, "up_resp")
+	// summary 是嵌套对象，不是转义后的字符串
+	assert.Contains(t, string(encoded), `"summary":{"resp":{"status":200}}`)
+
+	untouched := map[string]any{"request_id": "rid"}
+	fitUpstreamRequestLine(untouched)
+	assert.NotContains(t, untouched, "line_trimmed")
 }
 
 func cloneStringMap(in map[string]string) map[string]string {

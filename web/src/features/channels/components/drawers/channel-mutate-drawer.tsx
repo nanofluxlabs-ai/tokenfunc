@@ -216,6 +216,7 @@ import {
 import type { Channel } from '../../types'
 import { ChannelPluginExtensions } from '../channel-plugin-extensions'
 import { ChannelQuickOptions } from '../channel-quick-options'
+import { ChannelTraceOverrideField } from '../channel-trace-override-field'
 import { ChannelTypeLogo } from '../channel-type-badge'
 import { useChannels } from '../channels-provider'
 import { AdvancedCustomEditorDialog } from '../dialogs/advanced-custom-editor-dialog'
@@ -2997,6 +2998,32 @@ export function ChannelMutateDrawer({
                   'Leave empty to follow the global upstream error policy'
                 )}
                 heightClassName='h-40 min-h-40 max-h-40'
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      {/* TokenFunc 二开：调用追踪渠道覆盖（非敏感，只影响排障信息记录） */}
+      <FormField
+        control={form.control}
+        name='trace_override'
+        render={({ field }) => (
+          <FormItem className='space-y-3 border-t pt-4'>
+            <div className='space-y-1'>
+              <FormLabel>{t('Trace override')}</FormLabel>
+              <FormDescription>
+                {t(
+                  'Override how upstream request IDs are read and when request structure summaries are recorded for this channel'
+                )}
+              </FormDescription>
+            </div>
+            <FormControl>
+              <ChannelTraceOverrideField
+                value={field.value || ''}
+                onChange={field.onChange}
+                disabled={isSubmitting}
               />
             </FormControl>
             <FormMessage />

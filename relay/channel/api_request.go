@@ -584,6 +584,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
 	setGatewayRequestIDHeaders(c, req.Header)
+	service.BeginUpstreamAttempt(c) // TokenFunc 二开：清掉上一次尝试的上游追踪信息
 	resp, err := relayClient.Do(req)
 	if err != nil {
 		// A url.Error quotes the request URL, whose query may carry a
@@ -594,6 +595,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 			reason = fmt.Sprintf("%s %s: %v", urlErr.Op, req.URL.Host, urlErr.Err)
 		}
 		logger.LogError(c, common2.LogText("do request failed: %s", reason))
+		service.RecordUpstreamAttemptFailure(c, info, req) // TokenFunc 二开：连接失败也记一行（请求头 / 请求结构摘要）
 		return nil, types.NewError(err, types.ErrorCodeDoRequestFailed, types.ErrOptionWithHideErrMsg("upstream error: do request failed"))
 	}
 	if resp == nil {
@@ -609,9 +611,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 			resp.Proto)
 	}
 
-	if upID := resp.Header.Get(common2.RequestIdKey); upID != "" {
-		c.Set(common2.UpstreamRequestIdKey, upID)
-	}
+	service.CaptureUpstreamResponseTrace(c, info, req, resp) // TokenFunc 二开：上游请求 ID、请求头与请求结构摘要、抓包
 
 	// The transport closes req.Body once it has written it. Closing it here
 	// would abort a body still being written after an early response and

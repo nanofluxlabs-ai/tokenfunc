@@ -21,6 +21,7 @@ import { ChannelHealthSection } from './channel-health-section'
 import type { RequestPolicySettings } from './defaults'
 import { ResponseHeadersSection } from './response-headers-section'
 import { RoutingPolicySection } from './routing-section'
+import { TraceSection } from './trace/trace-section'
 import { UpstreamErrorsSection } from './upstream-errors/upstream-errors-section'
 
 const POLICY_SECTIONS = [
@@ -49,6 +50,12 @@ const POLICY_SECTIONS = [
     build: (settings: RequestPolicySettings) => (
       <ResponseHeadersSection defaultValues={settings} />
     ),
+  },
+  // TokenFunc 二开：上下游调用追踪（请求头、请求结构摘要、抓包任务）
+  {
+    id: 'trace',
+    titleKey: 'Diagnostics and tracing',
+    build: () => <TraceSection />,
   },
 ] as const
 

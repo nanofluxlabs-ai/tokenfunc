@@ -28,8 +28,8 @@ var DefaultStripFields = []string{
 	"**.usage_semantic",
 	"**.usage_source",
 	"**.usage.cost",
-	"routing",
-	"**.usage.latency_checkpoint",
+	"**.routing",
+	"**.latency_checkpoint",
 }
 
 type ResponseBodySetting struct {

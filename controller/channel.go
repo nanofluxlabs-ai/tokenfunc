@@ -26,6 +26,7 @@ import (
 	"github.com/QuantumNous/new-api/service/authz"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/request_plugin_setting"
+	"github.com/QuantumNous/new-api/setting/trace_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -660,6 +661,14 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 			return common.NewMessage("Invalid upstream error override: {{error}}", map[string]any{"error": err.Error()})
 		}
 		channel.UpstreamErrorOverride = &trimmed
+	}
+	// TokenFunc 二开：渠道级调用追踪覆盖
+	if channel.TraceOverride != nil {
+		trimmed := strings.TrimSpace(*channel.TraceOverride)
+		if _, err := trace_setting.ParseTraceOverride(trimmed); err != nil {
+			return common.NewMessage("Invalid trace override: {{error}}", map[string]any{"error": err.Error()})
+		}
+		channel.TraceOverride = &trimmed
 	}
 	// TokenFunc 二开：外部渠道必须有测试模型（定时测试拿它探活）；留空时自动选基准价最低的模型
 	if channel.GetIsExternal() && (channel.TestModel == nil || strings.TrimSpace(*channel.TestModel) == "") {

@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { DEFAULT_UPSTREAM_REQUEST_ID_HEADERS } from '@/lib/trace-setting'
+
 import type { ChannelAffinitySettings } from '../general/channel-affinity/types'
 
 export type RetrySettings = {
@@ -77,8 +79,8 @@ export const DEFAULT_RESPONSE_BODY_STRIP_FIELDS = [
   '**.usage_semantic',
   '**.usage_source',
   '**.usage.cost',
-  'routing',
-  '**.usage.latency_checkpoint',
+  '**.routing',
+  '**.latency_checkpoint',
 ].join('\n')
 export type ResponseBodySettings = {
   'response_body_setting.filter_enabled': boolean
@@ -86,10 +88,15 @@ export type ResponseBodySettings = {
   'response_body_setting.restore_model_name': boolean
   'response_body_setting.replace_response_id': boolean
 }
+// TokenFunc 二开：上游请求 ID 头名（与「响应头与响应体」页一起维护），其余追踪选项在「诊断与追踪」页
+export type TraceHeaderSettings = {
+  'trace_setting.upstream_request_id_headers': string
+}
 export type RequestPolicySettings = RetrySettings &
   HealthSettings &
   ResponseHeaderSettings &
   ResponseBodySettings &
+  TraceHeaderSettings &
   Pick<ChannelAffinitySettings, keyof ChannelAffinitySettings>
 
 export const defaultRequestPolicySettings: RequestPolicySettings = {
@@ -130,4 +137,6 @@ export const defaultRequestPolicySettings: RequestPolicySettings = {
   'response_body_setting.strip_fields': DEFAULT_RESPONSE_BODY_STRIP_FIELDS,
   'response_body_setting.restore_model_name': true,
   'response_body_setting.replace_response_id': false,
+  'trace_setting.upstream_request_id_headers':
+    DEFAULT_UPSTREAM_REQUEST_ID_HEADERS,
 }

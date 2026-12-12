@@ -59,6 +59,10 @@ type Channel struct {
 	// TokenFunc 二开：上游错误识别规则与动作的渠道级覆盖（JSON，见 operation_setting.UpstreamErrorOverride）
 	UpstreamErrorOverride *string `json:"upstream_error_override" gorm:"type:text"`
 	Remark                *string `json:"remark" gorm:"type:varchar(255)" validate:"max=255"`
+
+	// TokenFunc 二开：调用追踪的渠道级覆盖（JSON，见 trace_setting.TraceOverride）
+	TraceOverride *string `json:"trace_override" gorm:"type:text"`
+
 	// add after v0.8.5
 	ChannelInfo ChannelInfo `json:"channel_info" gorm:"type:json"`
 

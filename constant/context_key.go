@@ -99,3 +99,6 @@ const ContextKeyChannelResponseHeaderOverride ContextKey = "response_header_over
 
 // TokenFunc 二开：当前尝试渠道的上游错误策略覆盖（*operation_setting.UpstreamErrorOverride，可能为 nil）
 const ContextKeyChannelUpstreamErrorOverride ContextKey = "upstream_error_override"
+
+// TokenFunc 二开：当前尝试渠道的调用追踪覆盖（*trace_setting.TraceOverride，可能为 nil）
+const ContextKeyChannelTraceOverride ContextKey = "trace_override"

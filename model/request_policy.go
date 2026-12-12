@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -17,7 +18,9 @@ import (
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/response_body_setting"
 	"github.com/QuantumNous/new-api/setting/response_header_setting"
+	"github.com/QuantumNous/new-api/setting/trace_setting"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // RequestPolicySnapshot is the validated read model behind the request policy
@@ -46,6 +49,8 @@ func requestPolicyDefaultOptions() map[string]string {
 		"monitor_setting.":          operation_setting.GetMonitorSetting(),
 		// TokenFunc 二开：上游错误策略
 		"tokenfunc_upstream_error_setting.": operation_setting.GetUpstreamErrorSetting(),
+		// TokenFunc 二开：上下游调用追踪
+		"trace_setting.": new(trace_setting.Current()),
 	} {
 		fields, err := config.ConfigToMap(value)
 		if err != nil {
@@ -86,7 +91,8 @@ func IsRequestPolicyOption(key string) bool {
 	return slices.Contains(response_header_setting.OptionKeys, key) ||
 		slices.Contains(response_body_setting.OptionKeys, key) ||
 		slices.Contains(operation_setting.ExternalProbeOptionKeys, key) ||
-		slices.Contains(operation_setting.UpstreamErrorOptionKeys, key)
+		slices.Contains(operation_setting.UpstreamErrorOptionKeys, key) ||
+		slices.Contains(trace_setting.OptionKeys, key)
 }
 
 func CurrentRequestPolicy() *RequestPolicySnapshot {
@@ -186,6 +192,10 @@ func BuildRequestPolicy(options map[string]string) (*RequestPolicySnapshot, erro
 	if snapshot.UpstreamError, err = operation_setting.ParseUpstreamErrorOptions(raw); err != nil {
 		return nil, err
 	}
+	// TokenFunc 二开：上下游调用追踪只做结构校验（与时间相关的规则只在保存接口校验）
+	if err := trace_setting.ValidateOptions(raw); err != nil {
+		return nil, err
+	}
 
 	if snapshot.Affinity.MaxEntries < 0 || snapshot.Affinity.DefaultTTLSeconds < 0 {
 		return nil, fmt.Errorf("invalid affinity cache limits")
@@ -233,9 +243,19 @@ func refreshRequestPolicySnapshot() error {
 	return err
 }
 
+// ErrRequestPolicyConflict 保存时库中当前值与客户端编辑时看到的原值不一致（TokenFunc 二开）
+var ErrRequestPolicyConflict = errors.New("request policy option was modified concurrently")
+
 // UpdateRequestPolicyOptions validates the entire resulting policy before any
 // write. Unknown JSON rule fields stay in the original option string.
 func UpdateRequestPolicyOptions(values map[string]string) error {
+	return UpdateRequestPolicyOptionsExpect(values, nil)
+}
+
+// UpdateRequestPolicyOptionsExpect 同 UpdateRequestPolicyOptions，另在写入事务里对 expected 中的选项
+// 加行锁读取库中当前值并比对（TokenFunc 二开）：不一致返回 ErrRequestPolicyConflict。
+// 比对在库里做而不是比内存快照：多实例之间快照同步有延迟，进程内锁也挡不住其他实例。
+func UpdateRequestPolicyOptionsExpect(values, expected map[string]string) error {
 	requestPolicyOptionMutex.Lock()
 	defer requestPolicyOptionMutex.Unlock()
 	options := maps.Clone(CurrentRequestPolicy().Options)
@@ -250,6 +270,26 @@ func UpdateRequestPolicyOptions(values map[string]string) error {
 		return err
 	}
 	if err := DB.Transaction(func(tx *gorm.DB) error {
+		for key, want := range expected {
+			current, ok := requestPolicyDefaults[key]
+			// 行不存在时 FOR UPDATE 锁不到任何东西：先插入默认值（已存在则忽略）再加锁读取，首次并发保存也能互斥
+			if ok {
+				if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&Option{Key: key, Value: current}).Error; err != nil {
+					return err
+				}
+			}
+			var option Option
+			err := lockForUpdate(tx).Where(&Option{Key: key}).Take(&option).Error
+			switch {
+			case err == nil:
+				current, ok = option.Value, true
+			case !errors.Is(err, gorm.ErrRecordNotFound):
+				return err
+			}
+			if !ok || current != want {
+				return ErrRequestPolicyConflict
+			}
+		}
 		for key, value := range values {
 			option := Option{Key: key}
 			if err := tx.FirstOrCreate(&option, Option{Key: key}).Error; err != nil {

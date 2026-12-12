@@ -151,4 +151,7 @@ var channelNonSensitiveFields = map[string]struct{}{
 	"channel_info":            {},
 	"multi_key_mode":          {},
 	"is_external":             {},
+
+	// TokenFunc 二开：只影响排障信息记录（上游请求 ID 头名等），不改请求去向与内容
+	"trace_override": {},
 }

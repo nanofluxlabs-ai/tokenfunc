@@ -49,6 +49,10 @@ var auditContentTemplates = map[string]string{
 	"option.update":             "Updated system setting ${key}",
 	"model.pricing.update":      "Updated pricing of ${count} models",
 
+	// TokenFunc 二开：L3 抓包任务 / 请求策略逐键变更
+	"trace.debug_capture.update": "Updated debug capture tasks: created ${created}, changed ${changed}, stopped ${stopped}",
+	"request_policy.update":      "Updated request policy: ${keys}",
+
 	"group_settings.update": "Updated group settings: ${keys}",
 	"group_pricing.update":  "Updated channel group pricing of user group ${user_group}",
 	"user_group.create":     "Created user group ${label} (${key})",

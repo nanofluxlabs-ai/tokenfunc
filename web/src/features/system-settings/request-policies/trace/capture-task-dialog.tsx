@@ -208,7 +208,11 @@ export function CaptureTaskDialog(props: CaptureTaskDialogProps) {
               variant='outline'
             >
               {CAPTURE_TTL_PRESETS_HOURS.map((preset) => (
-                <ToggleGroupItem key={preset} value={String(preset)}>
+                <ToggleGroupItem
+                  key={preset}
+                  value={String(preset)}
+                  className='aria-pressed:border-primary/30 aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15'
+                >
                   {t('{{count}}h', { count: preset })}
                 </ToggleGroupItem>
               ))}

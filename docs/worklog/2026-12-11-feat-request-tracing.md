@@ -14,7 +14,7 @@
 - L1：上游请求 ID 按 `trace_setting.upstream_request_id_headers` 提取（渠道 `trace_override` 可覆盖），两处提取收敛到 `CaptureUpstreamResponseTrace`；`admin_info.trace` 记白名单下游请求头、凭据头只记 present、上游响应头名与白名单值。
 - L2：每次上游尝试写系统日志 `event:"upstream_request"`，记 down / up / resp 三段形态（参数、消息角色与内容块类型、长度、finish、usage），不含原文、不记 hash；档位 off / errors / all，默认 errors，渠道可覆盖。
 - L3：抓包任务存请求策略选项 `trace_setting.debug_captures`（不建表），范围（渠道 / 用户 / 令牌）+ 有效期 ≤ 24h；抓四段原文各头尾 32KB，写 `event:"debug_capture"`（每行 ≤ 15KB）；保存带原值冲突检测（409）、写管理审计；进度、整渠道估算接口。
-- 前端：「响应头与响应体」页加上游请求 ID 头名；新页「诊断与追踪」（头部元信息、骨架档位、抓包任务可视化 / JSON 双模式）；渠道编辑加「调用追踪覆盖」；7 种语言。
+- 前端：「响应头与响应体」页加上游请求 ID 头名；新页「诊断与追踪」（调用日志记录的请求头与响应头、骨架档位、抓包任务可视化 / JSON 双模式）；渠道编辑加「调用追踪覆盖」；7 种语言。
 
 ## Bug 根因
 

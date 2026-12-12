@@ -225,16 +225,16 @@ function TraceEditor(props: { config: PolicyConfig }) {
       />
       <div className='min-w-0 space-y-4'>
         <SettingsCard
-          title={t('Header metadata')}
+          title={t('Headers recorded in usage logs')}
           description={t(
-            'Recorded in the admin-only part of each request log. Credentials such as Authorization and API keys are only recorded as present, never their values.'
+            'Each usage log records the names and values of the headers listed below, visible to admins only, to help investigate issues. Credentials such as Authorization and API keys are only recorded as present, never their values. Request and response bodies are not recorded here; use capture tasks below when needed.'
           )}
           className='shadow-none'
         >
           <div className='grid gap-4'>
             <div className='grid gap-2'>
               <Label htmlFor='trace-request-headers'>
-                {t('Client request headers to record')}
+                {t('Downstream request headers (name and value)')}
               </Label>
               <Textarea
                 id='trace-request-headers'
@@ -263,7 +263,7 @@ function TraceEditor(props: { config: PolicyConfig }) {
             </div>
             <div className='grid gap-2'>
               <Label htmlFor='trace-response-headers'>
-                {t('Upstream response headers to record')}
+                {t('Upstream response headers (name and value)')}
               </Label>
               <Textarea
                 id='trace-response-headers'
@@ -297,7 +297,7 @@ function TraceEditor(props: { config: PolicyConfig }) {
                   recordUpstreamHeaderNames: checked,
                 }))
               }
-              label={t('Record upstream response header names')}
+              label={t('Record all upstream response header names')}
               description={t(
                 'Names only, without values. Use them to find which header carries the upstream request ID.'
               )}
